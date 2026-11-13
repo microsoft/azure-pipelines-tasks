@@ -156,6 +156,7 @@
         "NpmAuthenticateV0",
         "NuGetAuthenticateV0",
         "NuGetAuthenticateV1",
+        "NuGetTrustedPublishingV0",
         "NuGetInstallerV0",
         "NuGetV0",
         "NuGetCommandV2",

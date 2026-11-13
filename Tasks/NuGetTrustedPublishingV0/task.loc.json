@@ -1,0 +1,82 @@
+{
+  "id": "6b2f0c1e-3d4a-4e7b-9a58-2c1f8d7e5b94",
+  "name": "NuGetTrustedPublishing",
+  "friendlyName": "ms-resource:loc.friendlyName",
+  "description": "ms-resource:loc.description",
+  "author": "Microsoft Corporation",
+  "helpUrl": "https://aka.ms/NuGetTrustedPublishing",
+  "helpMarkDown": "ms-resource:loc.helpMarkDown",
+  "category": "Package",
+  "runsOn": [
+    "Agent"
+  ],
+  "version": {
+    "Major": 0,
+    "Minor": 283,
+    "Patch": 0
+  },
+  "minimumAgentVersion": "2.144.0",
+  "instanceNameFormat": "ms-resource:loc.instanceNameFormat",
+  "inputs": [
+    {
+      "name": "user",
+      "type": "string",
+      "label": "ms-resource:loc.input.label.user",
+      "required": true,
+      "helpMarkDown": "ms-resource:loc.input.help.user"
+    },
+    {
+      "name": "audience",
+      "type": "string",
+      "label": "ms-resource:loc.input.label.audience",
+      "required": false,
+      "defaultValue": "c0ffee3b-811e-410f-b52d-08ceefd7fd35",
+      "helpMarkDown": "ms-resource:loc.input.help.audience",
+      "groupName": "advanced"
+    },
+    {
+      "name": "tokenServiceUrl",
+      "type": "string",
+      "label": "ms-resource:loc.input.label.tokenServiceUrl",
+      "required": false,
+      "defaultValue": "https://www.nuget.org/api/v2/token",
+      "helpMarkDown": "ms-resource:loc.input.help.tokenServiceUrl",
+      "groupName": "advanced"
+    }
+  ],
+  "groups": [
+    {
+      "name": "advanced",
+      "displayName": "ms-resource:loc.group.displayName.advanced",
+      "isExpanded": false
+    }
+  ],
+  "outputVariables": [
+    {
+      "name": "apiKey",
+      "description": "The short-lived NuGet API key (secret)."
+    }
+  ],
+  "execution": {
+    "Node20_1": {
+      "target": "main.js",
+      "argumentFormat": ""
+    },
+    "Node24": {
+      "target": "main.js",
+      "argumentFormat": ""
+    }
+  },
+  "messages": {
+    "Error_MissingAccessToken": "ms-resource:loc.messages.Error_MissingAccessToken",
+    "Error_MissingOidcUri": "ms-resource:loc.messages.Error_MissingOidcUri",
+    "Error_InvalidTokenService": "ms-resource:loc.messages.Error_InvalidTokenService",
+    "Error_OidcRequestFailed": "ms-resource:loc.messages.Error_OidcRequestFailed",
+    "Error_OidcTokenMissing": "ms-resource:loc.messages.Error_OidcTokenMissing",
+    "Error_TokenExchangeFailed": "ms-resource:loc.messages.Error_TokenExchangeFailed",
+    "Error_ApiKeyMissing": "ms-resource:loc.messages.Error_ApiKeyMissing",
+    "Info_RequestingToken": "ms-resource:loc.messages.Info_RequestingToken",
+    "Info_Exchanging": "ms-resource:loc.messages.Info_Exchanging",
+    "Info_Success": "ms-resource:loc.messages.Info_Success"
+  }
+}

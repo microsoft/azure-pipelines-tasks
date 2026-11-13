@@ -363,6 +363,8 @@ Tasks/NuGetCommandV2/      @microsoft/azure-artifacts-packages
 
 Tasks/NuGetAuthenticateV1/      @microsoft/azure-artifacts-packages
 
+Tasks/NuGetTrustedPublishingV0/      @microsoft/azure-artifacts-packages
+
 Tasks/NuGetInstallerV0/      @microsoft/azure-artifacts-packages
 
 Tasks/NuGetPackagerV0/     @microsoft/azure-artifacts-packages

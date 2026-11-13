@@ -1,0 +1,82 @@
+{
+  "id": "6b2f0c1e-3d4a-4e7b-9a58-2c1f8d7e5b94",
+  "name": "NuGetTrustedPublishing",
+  "friendlyName": "NuGet trusted publishing",
+  "description": "Exchange the pipeline identity for a short-lived NuGet API key using NuGet trusted publishing",
+  "author": "Microsoft Corporation",
+  "helpUrl": "https://aka.ms/NuGetTrustedPublishing",
+  "helpMarkDown": "[Learn more about this task](https://aka.ms/NuGetTrustedPublishing)",
+  "category": "Package",
+  "runsOn": [
+    "Agent"
+  ],
+  "version": {
+    "Major": 0,
+    "Minor": 283,
+    "Patch": 0
+  },
+  "minimumAgentVersion": "2.144.0",
+  "instanceNameFormat": "NuGet trusted publishing login for $(user)",
+  "inputs": [
+    {
+      "name": "user",
+      "type": "string",
+      "label": "NuGet.org user",
+      "required": true,
+      "helpMarkDown": "The NuGet.org account that owns the trusted publishing policy. This is an identifier, not a credential."
+    },
+    {
+      "name": "audience",
+      "type": "string",
+      "label": "Audience",
+      "required": false,
+      "defaultValue": "c0ffee3b-811e-410f-b52d-08ceefd7fd35",
+      "helpMarkDown": "The Azure first-party app ID for which Azure DevOps issues the attributed token. Must match an approved token service endpoint.",
+      "groupName": "advanced"
+    },
+    {
+      "name": "tokenServiceUrl",
+      "type": "string",
+      "label": "Token service URL",
+      "required": false,
+      "defaultValue": "https://www.nuget.org/api/v2/token",
+      "helpMarkDown": "The approved endpoint that exchanges the attributed token for a short-lived NuGet API key.",
+      "groupName": "advanced"
+    }
+  ],
+  "groups": [
+    {
+      "name": "advanced",
+      "displayName": "Advanced",
+      "isExpanded": false
+    }
+  ],
+  "outputVariables": [
+    {
+      "name": "apiKey",
+      "description": "The short-lived NuGet API key (secret)."
+    }
+  ],
+  "execution": {
+    "Node20_1": {
+      "target": "main.js",
+      "argumentFormat": ""
+    },
+    "Node24": {
+      "target": "main.js",
+      "argumentFormat": ""
+    }
+  },
+  "messages": {
+    "Error_MissingAccessToken": "System.AccessToken is not available. Ensure the job has access to the OAuth token.",
+    "Error_MissingOidcUri": "The Azure Pipelines system endpoint or job context is unavailable or invalid.",
+    "Error_InvalidTokenService": "The token service URL and audience do not match an approved environment.",
+    "Error_OidcRequestFailed": "Failed to obtain attributed token from Azure DevOps (HTTP %s).",
+    "Error_OidcTokenMissing": "Azure DevOps response did not contain an attributed token.",
+    "Error_TokenExchangeFailed": "Token service request failed (HTTP %s).",
+    "Error_ApiKeyMissing": "Token service response did not contain an API key.",
+    "Info_RequestingToken": "Requesting an attributed token.",
+    "Info_Exchanging": "Exchanging the attributed token for a NuGet API key.",
+    "Info_Success": "Obtained short-lived NuGet API key; available as output variable 'apiKey'."
+  }
+}
