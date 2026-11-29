@@ -74,7 +74,7 @@
       "label": "Architecture",
       "defaultValue": "x64",
       "required": true,
-      "helpMarkDown": "The target architecture (x86, x64, arm64) of the Python interpreter.",
+      "helpMarkDown": "The target architecture (x86, x64, arm64, x64-freethreaded, arm64-freethreaded) of the Python interpreter.",
       "groupName": "advanced",
       "options": {
         "x86": "x86",
