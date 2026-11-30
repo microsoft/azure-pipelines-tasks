@@ -1031,6 +1031,19 @@ describe('Azure Resource Group Deployment', function () {
             delete process.env.ENDPOINT_DATA_AzureRM_ENVIRONMENT
         }
     });
+    it('Select Resource Group neutralizes logging commands in the output variable name', async () => {
+        let tp = path.join(__dirname, 'selectResourceGroup.js');
+        process.env["outputVariable"] = "out ##vso[task.logissue type=error]injected";
+        let tr = new ttm.MockTestRunner(tp);
+        await tr.runAsync();
+        try {
+            assert(tr.stdout.indexOf("##vso[task.logissue type=error]injected") < 0, "Logging command in the output variable name should have been neutralized");
+        }
+        catch (error) {
+            console.log("STDERR", tr.stderr);
+            console.log("STDOUT", tr.stdout); throw error;
+        }
+    });
     it('Select Resource Group failed on empty output Variable', async () => {
         let tp = path.join(__dirname, 'selectResourceGroup.js');
         process.env["outputVariable"] = "";
