@@ -1037,7 +1037,9 @@ describe('Azure Resource Group Deployment', function () {
         let tr = new ttm.MockTestRunner(tp);
         await tr.runAsync();
         try {
-            assert(tr.stdout.indexOf("##vso[task.logissue type=error]injected") < 0, "Logging command in the output variable name should have been neutralized");
+            // The mock runner echoes the raw name in its own debug lines, so only a command at the start of a line counts as injected.
+            assert(!/^##vso\[task\.logissue/m.test(tr.stdout), "Logging command in the output variable name should have been neutralized");
+            assert(tr.stdout.indexOf("loc_mock_AddedToOutputVariable out #vso[task.logissue type=error]injected") >= 0, "Log message should contain the neutralized output variable name");
         }
         catch (error) {
             console.log("STDERR", tr.stderr);
