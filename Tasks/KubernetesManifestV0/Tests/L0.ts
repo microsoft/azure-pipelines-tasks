@@ -546,6 +546,7 @@ describe('Kubernetes Manifests Suite', function () {
         process.env[shared.TestEnvVars.dockerComposeFile] = dockerComposeFilePath;
         tr.run();
         assert(tr.succeeded, 'the injected task.complete command delivered via a bare \\r should not be processed as a real agent command');
+        assert(tr.stdout.indexOf('%0D##vso[task.complete') > -1, 'the \\r should have been escaped to %0D in the logged command line, proving the sanitization path actually ran');
         done();
     });
 
@@ -559,6 +560,7 @@ describe('Kubernetes Manifests Suite', function () {
         process.env[shared.TestEnvVars.dockerComposeFile] = dockerComposeFilePath;
         tr.run();
         assert(tr.succeeded, 'a pre-encoded %0A payload should not be double-decoded into a real newline that triggers the injected command');
+        assert(tr.stdout.indexOf('%AZP250A##vso[task.complete') > -1, 'the literal % should have been escaped to %AZP25 first, leaving the pre-encoded 0A inert (not later unescaped into a real newline)');
         done();
     });
 
@@ -571,6 +573,10 @@ describe('Kubernetes Manifests Suite', function () {
         process.env[shared.TestEnvVars.dockerComposeFile] = dockerComposeFilePath;
         tr.run();
         assert(tr.succeeded, 'none of the injected commands (setvariable, setsecret, complete) should be processed as real agent commands');
+        assert(tr.stdout.indexOf('%0A##vso[task.setvariable') > -1, 'the setvariable injection newline should have been escaped to %0A in the logged command line');
+        assert(tr.stdout.indexOf('%0A##vso[task.setsecret') > -1, 'the setsecret injection newline should have been escaped to %0A in the logged command line');
+        assert(tr.stdout.indexOf('%0A##vso[task.complete') > -1, 'the complete injection newline should have been escaped to %0A in the logged command line');
+        assert(process.env['PROOF_FLAG'] === undefined, 'the injected setvariable command must not have actually set a task variable');
         done();
     });
 
