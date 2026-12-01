@@ -75,13 +75,13 @@ async function getAttributedToken(audience: string): Promise<string> {
     }
     const attributedToken = readCredential(response.body, "accessToken", "Error_OidcTokenMissing");
     console.log("Azure DevOps attributed token received and registered as a secret.");
-    logTokenClaims(attributedToken);
     return attributedToken;
 }
 
 // Send the already-masked attributed token to the previously validated NuGet
 // endpoint and obtain the short-lived API key for the named account.
 async function exchangeToken(tokenServiceUrl: string, user: string, attributedToken: string): Promise<string> {
+
     console.log(tl.loc("Info_Exchanging"));
 
     let response;
