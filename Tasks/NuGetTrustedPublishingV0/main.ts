@@ -26,6 +26,24 @@ function readCredential(responseBody: string, property: string, errorKey: string
     return value;
 }
 
+// Logs selected, non-secret claims from a JWT so the issuing tenant and identity
+// can be diagnosed. Never logs the signature or the token itself, so the logged
+// claims cannot be replayed as a credential.
+function logTokenClaims(token: string): void {
+    try {
+        const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+        for (const claim of ["iss", "tid", "aud", "appid", "azp", "sub", "exp"]) {
+            const value = payload[claim];
+            if (typeof value === "string" || typeof value === "number") {
+                // Strip characters that could form an agent logging command.
+                console.log(`Attributed token claim ${claim}: ${String(value).replace(/[\x00-\x1f\x7f#\[\]]/g, "")}`);
+            }
+        }
+    } catch {
+        console.log("Attributed token is not a readable JWT; claims not logged.");
+    }
+}
+
 // Exchange the job's Azure DevOps credential for an attributed token bound to
 // the selected audience. The NuGet service evaluates the token's identity.
 async function getAttributedToken(audience: string): Promise<string> {
@@ -89,6 +107,7 @@ async function getAttributedToken(audience: string): Promise<string> {
     }
     const attributedToken = readCredential(response.body, "accessToken", "Error_OidcTokenMissing");
     console.log("Azure DevOps attributed token received and registered as a secret.");
+    logTokenClaims(attributedToken);
     return attributedToken;
 }
 
