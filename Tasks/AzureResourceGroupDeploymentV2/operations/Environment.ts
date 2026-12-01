@@ -108,7 +108,7 @@ export class EnvironmentHelper {
         var azureUtilObject = new azureUtil.AzureUtil(this.taskParameters);
         var resourceGroupDetails = await azureUtilObject.getResourceGroupDetails();
         this.instantiateEnvironment(resourceGroupDetails);
-        console.log(tl.loc("AddedToOutputVariable", this.taskParameters.outputVariable));
+        console.log(tl.loc("AddedToOutputVariable", sanitizeAzureResourceNameForLog(this.taskParameters.outputVariable)));
     }
 
     private instantiateEnvironment(resourceGroupDetails: azureUtil.ResourceGroupDetails): void {
