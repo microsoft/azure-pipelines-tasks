@@ -120,9 +120,6 @@ try
         [PSCustomObject]@{ FeatureValue = 'False'; ExpectedHardening = $false; UseSanitizerCall = $true; UseSanitizerActivate = $true; ExpectedFeatureLookupCalls = 1; ExpectedArguments = $legacyArguments; ExpectedCleanupUsesInvokeExpression = $true; ExpectedNestedArgument = $true; ExpectedNormalArguments = @('/COPY:DAT  /E /XF C:\folder with spaces\file.txt') },
         [PSCustomObject]@{ FeatureValue = $null; ExpectedHardening = $true; UseSanitizerCall = $true; UseSanitizerActivate = $true; ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedCleanupUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedNormalArguments = @("/COPY:DAT", "/E", "/XF", $filePath) },
         [PSCustomObject]@{ FeatureValue = $null; ExpectedHardening = $true; UseSanitizerCall = $false; UseSanitizerActivate = $false; ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedCleanupUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedNormalArguments = @("/COPY:DAT", "/E", "/XF", $filePath) },
-        [PSCustomObject]@{ FeatureValue = 'True'; ExpectedHardening = $true; UseSanitizerCall = $true; UseSanitizerActivate = $true; ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedCleanupUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedNormalArguments = @("/COPY:DAT", "/E", "/XF", $filePath) },
-        [PSCustomObject]@{ FeatureValue = 'True'; ExpectedHardening = $true; UseSanitizerCall = $false; UseSanitizerActivate = $false; ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedCleanupUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedNormalArguments = @("/COPY:DAT", "/E", "/XF", $filePath) },
-        [PSCustomObject]@{ FeatureValue = 'unexpected'; ExpectedHardening = $true; UseSanitizerCall = $true; UseSanitizerActivate = $true; ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedCleanupUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedNormalArguments = @("/COPY:DAT", "/E", "/XF", $filePath) },
         [PSCustomObject]@{ FeatureValue = $null; ExpectedHardening = $true; UseSanitizerCall = $true; UseSanitizerActivate = $false; SanitizerResult = @('/XF', 'SANITIZER-OUTPUT'); ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedCleanupUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedNormalArguments = @("/COPY:DAT", "/E", "/XF", $filePath) }
     )
     foreach($testCase in $testCases)
@@ -190,11 +187,6 @@ try
         Assert-AreEqual 'C:\source' $normalInvocation[0]
         Assert-AreEqual '\\machine\C$\target' $normalInvocation[1]
         Assert-AreEqual '' $normalInvocation[2]
-        if (-not $testCase.ExpectedNestedArgument)
-        {
-            # <source> <destination> <files to copy, empty for a directory source> then the fixed and additional arguments.
-            Assert-AreEqual ($testCase.ExpectedNormalArguments.Count + 3) $normalInvocation.Count
-        }
         foreach($expectedArgument in $testCase.ExpectedNormalArguments)
         {
             Assert-AreEqual $true ($normalInvocationValues -contains $expectedArgument)

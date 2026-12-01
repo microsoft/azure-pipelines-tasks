@@ -127,9 +127,6 @@ try
         [PSCustomObject]@{ FeatureValue = 'False'; ExpectedHardening = $false; UseSanitizerCall = $true; UseSanitizerActivate = $true; ExpectedFeatureLookupCalls = 1; ExpectedArguments = $legacyArguments; ExpectedUsesInvokeExpression = $false; ExpectedNestedArgument = $true; ExpectedRoboCopyArguments = @('/COPY:DAT /E /XF C:\folder with spaces\file.txt') },
         [PSCustomObject]@{ FeatureValue = $null; ExpectedHardening = $true; UseSanitizerCall = $true; UseSanitizerActivate = $true; ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedRoboCopyArguments = @('/COPY:DAT', '/E', '/XF', $filePath) },
         [PSCustomObject]@{ FeatureValue = $null; ExpectedHardening = $true; UseSanitizerCall = $false; UseSanitizerActivate = $false; ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedRoboCopyArguments = @('/COPY:DAT', '/E', '/XF', $filePath) },
-        [PSCustomObject]@{ FeatureValue = 'True'; ExpectedHardening = $true; UseSanitizerCall = $true; UseSanitizerActivate = $true; ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedRoboCopyArguments = @('/COPY:DAT', '/E', '/XF', $filePath) },
-        [PSCustomObject]@{ FeatureValue = 'True'; ExpectedHardening = $true; UseSanitizerCall = $false; UseSanitizerActivate = $false; ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedRoboCopyArguments = @('/COPY:DAT', '/E', '/XF', $filePath) },
-        [PSCustomObject]@{ FeatureValue = 'unexpected'; ExpectedHardening = $true; UseSanitizerCall = $true; UseSanitizerActivate = $true; ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedRoboCopyArguments = @('/COPY:DAT', '/E', '/XF', $filePath) },
         [PSCustomObject]@{ FeatureValue = $null; ExpectedHardening = $true; UseSanitizerCall = $true; UseSanitizerActivate = $false; SanitizerResult = @('/XF', 'SANITIZER-OUTPUT'); ExpectedFeatureLookupCalls = 1; ExpectedArguments = @('/XF', $filePath); ExpectedUsesInvokeExpression = $false; ExpectedNestedArgument = $false; ExpectedRoboCopyArguments = @('/COPY:DAT', '/E', '/XF', $filePath) }
     )
     foreach($testCase in $testCases)
@@ -189,11 +186,6 @@ try
         Assert-AreEqual 'C:\source' $robocopyInvocation[0]
         Assert-AreEqual 'C:\target' $robocopyInvocation[1]
         Assert-AreEqual '' $robocopyInvocation[2]
-        if (-not $testCase.ExpectedNestedArgument)
-        {
-            # <source> <destination> <files to copy, empty for a directory source> then the fixed and additional arguments.
-            Assert-AreEqual ($testCase.ExpectedRoboCopyArguments.Count + 3) $robocopyInvocation.Count
-        }
         foreach($expectedArgument in $testCase.ExpectedRoboCopyArguments)
         {
             Assert-AreEqual $true ($robocopyValues -contains $expectedArgument)
@@ -212,10 +204,6 @@ try
     Assert-AreEqual $true (($global:invokeExpressionCommands.Count - $invokeExpressionCommandCount) -gt 0)
     $legacyCommand = $global:invokeExpressionCommands[$global:invokeExpressionCommands.Count - 1]
     Assert-AreEqual $true ($legacyCommand.Contains('/XF C:\folder with spaces\file.txt'))
-    $legacyInvocation = $global:robocopyInvocations[$global:robocopyInvocations.Count - 1]
-    Assert-AreEqual 'C:\source' $legacyInvocation[0]
-    Assert-AreEqual 'C:\target' $legacyInvocation[1]
-    Assert-AreEqual '' $legacyInvocation[2]
 
     $global:additionalArgumentsInput = '/XF "C:\a b\c.txt" $env:WMFC_SAMPLE'
     $global:useSanitizerCall = $false

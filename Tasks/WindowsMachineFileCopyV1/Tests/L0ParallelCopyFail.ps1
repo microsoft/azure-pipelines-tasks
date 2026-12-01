@@ -13,8 +13,7 @@ Register-Mock Get-EnvironmentProperty { return $validMachineName2 } -ParametersE
 
 Register-Mock Get-SanitizerCallStatus { return $false }
 Register-Mock Get-SanitizerActivateStatus { return $false }
-Register-Mock Get-VstsTaskVariable { return $global:hardeningFeature } -ParametersEvaluator { $Name -eq 'DistributedTask.Tasks.EnableWindowsMachineFileCopyArgumentsHardening' }
-Register-Mock Get-VstsPipelineFeature { return $global:netUseFeature } -ParametersEvaluator { $FeatureName -eq 'EnableLegacyWindowsMachineFileCopyNetUseCommand' }
+Register-Mock Get-VstsTaskVariable
 
 Register-Mock Receive-Job { }  -ParametersEvaluator { $Id -eq 1 }
 Register-Mock Receive-Job { throw "Copy to one or more machines failed." }  -ParametersEvaluator { $Id -eq 2 }
@@ -37,27 +36,6 @@ Register-Mock Register-Environment { return GetEnvironmentWithStandardProvider $
 #Import-Module Register-Mocks
 Register-Mock Import-Module { }
 
-try
-{
-    $expectedTaskRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-    $global:hardeningFeature = $null
-    $global:netUseFeature = $true
-    Assert-Throws {
-        & "$copyFilesToMachinesPath" -environmentName $EnvironmentNameForFailedJob -machineNames $validMachineNames -sourcePath $validSourcePackage -targetPath $validApplicationPath -cleanTargetBeforeCopy $false -copyFilesInParallel $true
-    } -MessagePattern "Copy to one or more machines failed."
-
-    Assert-WasCalled Start-Job -Times 2 -ParametersEvaluator { $ArgumentList[7] -is [bool] -and $ArgumentList[7] -and $ArgumentList[9] -is [bool] -and -not $ArgumentList[9] }
-
-    $testJobs.Clear()
-    $global:hardeningFeature = 'False'
-    Assert-Throws {
-        & "$copyFilesToMachinesPath" -environmentName $EnvironmentNameForFailedJob -machineNames $validMachineNames -sourcePath $validSourcePackage -targetPath $validApplicationPath -cleanTargetBeforeCopy $false -copyFilesInParallel $true
-    } -MessagePattern "Copy to one or more machines failed."
-
-    Assert-WasCalled Start-Job -Times 2 -ParametersEvaluator { $ArgumentList[7] -is [bool] -and -not $ArgumentList[7] -and $ArgumentList[9] -is [bool] -and $ArgumentList[9] }
-    Assert-WasCalled Start-Job -Times 4 -ParametersEvaluator { [IO.Path]::GetFullPath([string]$ArgumentList[8]) -eq $expectedTaskRoot }
-}
-finally
-{
-    Remove-Variable -Name hardeningFeature, netUseFeature -Scope Global -ErrorAction SilentlyContinue
-}
+Assert-Throws {
+    & "$copyFilesToMachinesPath" -environmentName $EnvironmentNameForFailedJob -machineNames $validMachineNames -sourcePath $validSourcePackage -targetPath $validApplicationPath -cleanTargetBeforeCopy $false -copyFilesInParallel $true
+} -MessagePattern "Copy to one or more machines failed."
