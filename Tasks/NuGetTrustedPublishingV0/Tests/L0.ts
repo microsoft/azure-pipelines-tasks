@@ -17,6 +17,11 @@ describe("NuGet trusted publishing endpoint security", function () {
         validateTokenService("https://www.nuget.org:443/api/v2/token", audience);
     });
 
+    it("accepts the DEV endpoint and audience", function () {
+        validateTokenService("https://dev.nugettest.org/api/v2/token", audience);
+        validateTokenService("https://dev.nugettest.org:443/api/v2/token", audience);
+    });
+
     it("rejects unapproved endpoint and audience combinations", function () {
         const urls = [
             "http://www.nuget.org/api/v2/token",
@@ -32,6 +37,23 @@ describe("NuGet trusted publishing endpoint security", function () {
             assert.throws(() => validateTokenService(url, audience));
         }
         assert.throws(() => validateTokenService(endpoint, "https://dev.nuget.org"));
+    });
+
+    it("rejects DEV look-alikes", function () {
+        const urls = [
+            "http://dev.nugettest.org/api/v2/token",
+            "https://dev.nugettest.org:444/api/v2/token",
+            "https://dev.nugettest.org/api/v2/other",
+            "https://dev.nugettest.org/api/v2/token?",
+            "https://dev.nugettest.org/api/v2/token#",
+            "https://user@dev.nugettest.org/api/v2/token",
+            "https://dev.nugettest.org.evil.example/api/v2/token",
+            "https://int.nugettest.org/api/v2/token"
+        ];
+        for (const url of urls) {
+            assert.throws(() => validateTokenService(url, audience));
+        }
+        assert.throws(() => validateTokenService("https://dev.nugettest.org/api/v2/token", "https://dev.nugettest.org"));
     });
 
     it("verifies TLS and does not follow redirects", async function () {
