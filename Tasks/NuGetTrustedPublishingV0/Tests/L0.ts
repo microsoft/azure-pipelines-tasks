@@ -22,6 +22,11 @@ describe("NuGet trusted publishing endpoint security", function () {
         validateTokenService("https://dev.nugettest.org:443/api/v2/token", audience);
     });
 
+    it("accepts the INT endpoint and audience", function () {
+        validateTokenService("https://int.nugettest.org/api/v2/token", audience);
+        validateTokenService("https://int.nugettest.org:443/api/v2/token", audience);
+    });
+
     it("rejects unapproved endpoint and audience combinations", function () {
         const urls = [
             "http://www.nuget.org/api/v2/token",
@@ -47,8 +52,7 @@ describe("NuGet trusted publishing endpoint security", function () {
             "https://dev.nugettest.org/api/v2/token?",
             "https://dev.nugettest.org/api/v2/token#",
             "https://user@dev.nugettest.org/api/v2/token",
-            "https://dev.nugettest.org.evil.example/api/v2/token",
-            "https://int.nugettest.org/api/v2/token"
+            "https://dev.nugettest.org.evil.example/api/v2/token"
         ];
         for (const url of urls) {
             assert.throws(() => validateTokenService(url, audience));

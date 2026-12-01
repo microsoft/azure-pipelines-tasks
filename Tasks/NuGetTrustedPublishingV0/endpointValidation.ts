@@ -1,19 +1,23 @@
-export const productionAudience = "c0ffee3b-811e-410f-b52d-08ceefd7fd35";
-export const productionTokenServiceUrl = "https://www.nuget.org/api/v2/token";
+export const audience = "c0ffee3b-811e-410f-b52d-08ceefd7fd35";
 
 // Each approved environment is an exact token service URL and audience pair.
 // Both the default and explicit :443 forms are listed so that URL spelling,
 // not URL parsing, decides what is allowed.
 const approvedEnvironments: ReadonlyArray<{ urls: string[]; audience: string }> = [
     {
-        // Production
-        urls: [productionTokenServiceUrl, "https://www.nuget.org:443/api/v2/token"],
-        audience: productionAudience
-    },
-    {
         // DEV
         urls: ["https://dev.nugettest.org/api/v2/token", "https://dev.nugettest.org:443/api/v2/token"],
-        audience: "c0ffee3b-811e-410f-b52d-08ceefd7fd35"
+        audience: audience 
+    },
+    {
+        // INT
+        urls: ["https://int.nugettest.org/api/v2/token", "https://int.nugettest.org:443/api/v2/token"],
+        audience: audience
+    },
+    {
+        // PROD
+        urls: ["https://www.nuget.org/api/v2/token", "https://www.nuget.org:443/api/v2/token"],
+        audience: audience
     }
 ];
 
