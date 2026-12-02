@@ -19,7 +19,7 @@
   "version": {
     "Major": 2,
     "Minor": 283,
-    "Patch": 3
+    "Patch": 4
   },
   "groups": [
     {
@@ -378,7 +378,8 @@
     "OperationFailed": "ms-resource:loc.messages.OperationFailed",
     "RetryingOperation": "ms-resource:loc.messages.RetryingOperation",
     "ExpiredServicePrincipal": "ms-resource:loc.messages.ExpiredServicePrincipal",
-    "ZipEntryOutsideTargetDirectory": "ms-resource:loc.messages.ZipEntryOutsideTargetDirectory"
+    "ZipEntryOutsideTargetDirectory": "ms-resource:loc.messages.ZipEntryOutsideTargetDirectory",
+    "InvalidAzureStorageContainerName": "ms-resource:loc.messages.InvalidAzureStorageContainerName"
   },
   "minimumAgentVersion": "2.144.0"
 }

@@ -19,7 +19,7 @@
   "version": {
     "Major": 2,
     "Minor": 283,
-    "Patch": 3
+    "Patch": 4
   },
   "groups": [
     {
@@ -378,7 +378,8 @@
     "OperationFailed": "Failed in %s with error: %s",
     "RetryingOperation": "Error: in %s, retrying the operation => retries pending: %s",
     "ExpiredServicePrincipal": "Could not fetch access token for Azure. Verify if the Service Principal used is valid and not expired.",
-    "ZipEntryOutsideTargetDirectory": "Archive entry '%s' resolves outside of the target directory."
+    "ZipEntryOutsideTargetDirectory": "Archive entry '%s' resolves outside of the target directory.",
+    "InvalidAzureStorageContainerName": "The Azure Storage container name is invalid. Container names must be 3-63 characters long and contain only lowercase letters, numbers, and single hyphens, starting and ending with a letter or number."
   },
   "minimumAgentVersion": "2.144.0"
 }
