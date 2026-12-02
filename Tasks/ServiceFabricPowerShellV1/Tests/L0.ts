@@ -51,5 +51,17 @@ describe('ServiceFabricPowerShell Suite', function () {
         it('throws when invalid script path', (done) => {
             psr.run(path.join(__dirname, 'ThrowsWhenInvalidScriptPath.ps1'), done);
         })
+        it('passes script arguments as values', (done) => {
+            psr.run(path.join(__dirname, 'PassesScriptArgumentsAsValues.ps1'), done);
+        })
+        it('rejects unsupported script arguments', (done) => {
+            psr.run(path.join(__dirname, 'RejectsUnsupportedScriptArguments.ps1'), done);
+        })
+        it('publishes script argument list telemetry', (done) => {
+            psr.run(path.join(__dirname, 'PublishesScriptArgumentListTelemetry.ps1'), done);
+        })
+        it('validates arguments for the invocation mode', (done) => {
+            psr.run(path.join(__dirname, 'ValidatesArgumentsForInvocationMode.ps1'), done);
+        })
     }
 });
