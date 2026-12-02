@@ -4,15 +4,17 @@ import * as path from 'path';
 import os = require('os');
 
 // Driven by L0.ts through NOTATION_L0_AUTH (spnCertificate | workloadidentityfederation),
-// NOTATION_L0_TEMP (Agent.TempDirectory) and NOTATION_L0_SIGN_FAILS.
+// NOTATION_L0_TEMP (Agent.TempDirectory), NOTATION_L0_SIGN_FAILS and NOTATION_L0_UNTRUSTED_LIBEXEC
+// (an attacker-controlled directory containing a fake azure-kv plugin).
 const authType = process.env['NOTATION_L0_AUTH'] || '';
 const agentTemp = process.env['NOTATION_L0_TEMP'] || '';
 const signFails = process.env['NOTATION_L0_SIGN_FAILS'] === 'true';
 const connection = 'akv-service-connection';
 const certificate = 'synthetic-certificate';
 const oidcToken = 'synthetic-oidc-token';
-// Simulates a pipeline variable trying to redirect Notation plugin lookup.
-const untrustedLibexec = path.join(agentTemp, 'untrusted-libexec');
+// Simulates a pipeline variable redirecting Notation plugin lookup to a fake plugin.
+const untrustedLibexec = process.env['NOTATION_L0_UNTRUSTED_LIBEXEC'] || '';
+let pluginDownloaded = false;
 let pluginInstallDir = '';
 
 let taskPath = path.join(__dirname, '..', 'src', 'index.js');
@@ -27,14 +29,16 @@ tmr.setAnswers({
     },
     "exec": {
         "notation plugin list": {
+            // the fake plugin reports the requested version to make the task skip the download
             "code": 0,
-            "stdout": "extracted"
+            "stdout": "NAME       DESCRIPTION                       VERSION   CAPABILITIES                  ERROR\nazure-kv   Notation Azure Key Vault plugin   1.0.1     [SIGNATURE_GENERATOR.RAW]     <nil>\n"
         }
     },
 })
 
 tmr.registerMock('azure-pipelines-tool-lib/tool', {
     downloadTool(url: string, filename: string): Promise<string> {
+        pluginDownloaded = true;
         return Promise.resolve('notation-azure-kv_1.0.0_linux_amd64.tar.gz');
     },
     extractTar(file: string, destination?: string | undefined): Promise<string> {
@@ -91,7 +95,7 @@ function checkCredentialFile(env: { [key: string]: string }): string {
 // Inspects the plugin directory Notation would load the azure-kv plugin from.
 function checkLibexec(env: { [key: string]: string }): string {
     const libexec = env['NOTATION_LIBEXEC'];
-    if (!libexec || libexec === untrustedLibexec) {
+    if (!libexec || path.resolve(libexec).startsWith(path.resolve(untrustedLibexec))) {
         return `plugin directory is not pinned: ${libexec}`;
     }
     if (path.dirname(libexec) !== path.resolve(agentTemp) || !path.basename(libexec).startsWith('.notation-libexec-') || !fs.existsSync(libexec)) {
@@ -111,6 +115,7 @@ tmr.registerMock('./lib/runner', {
             exec: async (execOptions: any) => {
                 const problem = checkCredentialFile(execOptions.env);
                 console.log(problem ? `CREDENTIAL_FILE_INVALID: ${problem}` : 'CREDENTIAL_FILE_VALID');
+                console.log(pluginDownloaded ? 'PLUGIN_DOWNLOADED' : 'PLUGIN_DOWNLOAD_SKIPPED');
                 const libexecProblem = checkLibexec(execOptions.env);
                 console.log(libexecProblem ? `LIBEXEC_INVALID: ${libexecProblem}` : 'LIBEXEC_PINNED');
                 return 0;
