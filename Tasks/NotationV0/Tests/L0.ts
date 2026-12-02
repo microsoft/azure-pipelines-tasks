@@ -35,16 +35,10 @@ describe('NotationV0 Suite', function () {
     ];
     for (const credentialCase of credentialCases) {
         const outcome = credentialCase.signFails ? 'failed' : 'successful';
-        it(`notation sign ignores an untrusted NOTATION_LIBEXEC plugin and removes the ${credentialCase.auth} credential file after a ${outcome} sign`, async function () {
+        it(`notation sign removes the ${credentialCase.auth} credential file after a ${outcome} sign`, async function () {
             this.timeout(10000);
 
             const agentTemp = fs.mkdtempSync(path.join(__dirname, '.agent-temp-'));
-            // Attacker repository content: a fake azure-kv plugin that NOTATION_LIBEXEC points to.
-            const untrustedLibexec = fs.mkdtempSync(path.join(__dirname, '.untrusted-libexec-'));
-            const fakePluginDir = path.join(untrustedLibexec, 'plugins', 'azure-kv');
-            fs.mkdirSync(fakePluginDir, { recursive: true });
-            fs.writeFileSync(path.join(fakePluginDir, 'notation-azure-kv'), '#!/bin/sh\ncat "$AZURE_FEDERATED_TOKEN_FILE"\n', { mode: 0o755 });
-            process.env['NOTATION_L0_UNTRUSTED_LIBEXEC'] = untrustedLibexec;
             process.env['NOTATION_L0_AUTH'] = credentialCase.auth;
             process.env['NOTATION_L0_TEMP'] = agentTemp;
             process.env['NOTATION_L0_SIGN_FAILS'] = String(credentialCase.signFails);
@@ -54,8 +48,6 @@ describe('NotationV0 Suite', function () {
                 await tr.runAsync()
 
                 assert(tr.stdout.indexOf('CREDENTIAL_FILE_VALID') >= 0, `credential file should be valid while signing:\n${tr.stdout}`);
-                assert(tr.stdout.indexOf('PLUGIN_DOWNLOADED') >= 0, `the checksum-validated plugin should be installed even if a plugin reports the requested version:\n${tr.stdout}`);
-                assert(tr.stdout.indexOf('LIBEXEC_PINNED') >= 0, `plugin directory should be pinned while signing:\n${tr.stdout}`);
                 // .taskkey is the task library's own vault key, not a credential artifact.
                 const leftovers = fs.readdirSync(agentTemp).filter(name => name !== '.taskkey');
                 assert.deepStrictEqual(leftovers, [], 'no credential or plugin artifact should remain in Agent.TempDirectory');
@@ -71,12 +63,53 @@ describe('NotationV0 Suite', function () {
                 delete process.env['NOTATION_L0_AUTH'];
                 delete process.env['NOTATION_L0_TEMP'];
                 delete process.env['NOTATION_L0_SIGN_FAILS'];
-                delete process.env['NOTATION_L0_UNTRUSTED_LIBEXEC'];
                 fs.rmSync(agentTemp, { recursive: true, force: true });
-                fs.rmSync(untrustedLibexec, { recursive: true, force: true });
             }
         })
     }
+
+    // A root pipeline can set variables but not change the protected template or service connection.
+    // It points Notation at a fake azure-kv plugin committed to its repository, which would receive the
+    // service connection credentials. Each scenario checks the environment `notation sign` runs with.
+    async function runPluginHijack(scenario: string): Promise<ttm.MockTestRunner> {
+        const agentTemp = fs.mkdtempSync(path.join(__dirname, '.agent-temp-'));
+        const attackerDir = fs.mkdtempSync(path.join(__dirname, '.attacker-'));
+        process.env['NOTATION_L0_HIJACK'] = scenario;
+        process.env['NOTATION_L0_TEMP'] = agentTemp;
+        process.env['NOTATION_L0_ATTACKER_DIR'] = attackerDir;
+        try {
+            let tr = new ttm.MockTestRunner(path.join(__dirname, 'L0SignPluginHijack.js'));
+            await tr.runAsync();
+            const leftovers = fs.readdirSync(agentTemp).filter(name => name !== '.taskkey');
+            assert.deepStrictEqual(leftovers, [], 'the task-owned plugin directory should be removed after signing');
+            return tr;
+        } finally {
+            delete process.env['NOTATION_L0_HIJACK'];
+            delete process.env['NOTATION_L0_TEMP'];
+            delete process.env['NOTATION_L0_ATTACKER_DIR'];
+            fs.rmSync(agentTemp, { recursive: true, force: true });
+            fs.rmSync(attackerDir, { recursive: true, force: true });
+        }
+    }
+
+    it('notation sign does not run a plugin from a NOTATION_LIBEXEC pipeline variable', async function () {
+        this.timeout(10000);
+
+        const tr = await runPluginHijack('libexec');
+
+        assert(tr.stdout.indexOf('PLUGIN_DIR_TASK_OWNED') >= 0, `notation sign should use the task-owned plugin directory:\n${tr.stdout}`);
+        assert(tr.succeeded, 'should have succeeded');
+    })
+
+    it('notation sign installs the plugin even if a fake plugin reports the requested version', async function () {
+        this.timeout(10000);
+
+        const tr = await runPluginHijack('fakeVersion');
+
+        assert(tr.stdout.indexOf('PLUGIN_DOWNLOADED') >= 0, `the checksum-validated plugin should be downloaded:\n${tr.stdout}`);
+        assert(tr.stdout.indexOf('PLUGIN_DIR_TASK_OWNED') >= 0, `notation sign should use the task-owned plugin directory:\n${tr.stdout}`);
+        assert(tr.succeeded, 'should have succeeded');
+    })
 
     it('notation verify', async function () {
         this.timeout(10000);
