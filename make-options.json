@@ -1,6 +1,5 @@
 {
     "tasks": [
-        "AndroidSigningV2",
         "AndroidSigningV3",
         "ANTV1",
         "AppCenterDistributeV3",
