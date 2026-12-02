@@ -54,8 +54,11 @@ let pluginDownloaded = false;
 let pluginInstallDir = '';
 tmr.registerMock('azure-pipelines-tool-lib/tool', {
     downloadTool(url: string, filename: string): Promise<string> {
+        // like the real downloadTool: relative names are saved in Agent.TempDirectory
+        const destination = path.isAbsolute(filename) ? filename : path.join(agentTemp, filename);
+        fs.writeFileSync(destination, 'archive', { flag: 'wx' });
         pluginDownloaded = true;
-        return Promise.resolve('notation-azure-kv_1.0.1_linux_amd64.tar.gz');
+        return Promise.resolve(destination);
     },
     extractTar(file: string, destination?: string | undefined): Promise<string> {
         pluginInstallDir = destination || '';

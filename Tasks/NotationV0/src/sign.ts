@@ -86,7 +86,9 @@ async function installAzureKV(versionPrefix: string, libexecDir: string, env: { 
     const pluginDir = path.join(libexecDir, PLUGINS, 'azure-kv');
     const downloadInfo = getDownloadInfo(versionPrefix, AZURE_KV_PLUGIN_VERSION_FILE);
 
-    await installFromURL(downloadInfo.url, downloadInfo.checksum, pluginDir);
+    // keep the archive in the task-owned directory so it is removed with it and repeated sign steps
+    // in the same job do not collide on the download path
+    await installFromURL(downloadInfo.url, downloadInfo.checksum, pluginDir, libexecDir);
     taskLib.tool(NOTATION_BINARY).arg(['plugin', 'list']).execSync({ env });
     return downloadInfo.version;
 }
