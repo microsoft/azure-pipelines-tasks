@@ -21,8 +21,8 @@
   "dependencies": {
     "@types/mocha": "^5.2.7",
     "@types/node": "^20.3.1",
-    "azure-pipelines-task-lib": "^5.283.3",
-    "azure-pipelines-tasks-securefiles-common": "2.284.0"
+    "azure-pipelines-task-lib": "^5.280.3",
+    "azure-pipelines-tasks-securefiles-common": "2.281.0"
   },
   "devDependencies": {
     "typescript": "5.1.6"
