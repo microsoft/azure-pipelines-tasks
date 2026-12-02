@@ -11,6 +11,9 @@ const signFails = process.env['NOTATION_L0_SIGN_FAILS'] === 'true';
 const connection = 'akv-service-connection';
 const certificate = 'synthetic-certificate';
 const oidcToken = 'synthetic-oidc-token';
+// Simulates a pipeline variable trying to redirect Notation plugin lookup.
+const untrustedLibexec = path.join(agentTemp, 'untrusted-libexec');
+let pluginInstallDir = '';
 
 let taskPath = path.join(__dirname, '..', 'src', 'index.js');
 let tmr = new tmrm.TaskMockRunner(taskPath);
@@ -35,6 +38,7 @@ tmr.registerMock('azure-pipelines-tool-lib/tool', {
         return Promise.resolve('notation-azure-kv_1.0.0_linux_amd64.tar.gz');
     },
     extractTar(file: string, destination?: string | undefined): Promise<string> {
+        pluginInstallDir = destination || '';
         return Promise.resolve('extracted');
     },
 });
@@ -84,6 +88,21 @@ function checkCredentialFile(env: { [key: string]: string }): string {
     return '';
 }
 
+// Inspects the plugin directory Notation would load the azure-kv plugin from.
+function checkLibexec(env: { [key: string]: string }): string {
+    const libexec = env['NOTATION_LIBEXEC'];
+    if (!libexec || libexec === untrustedLibexec) {
+        return `plugin directory is not pinned: ${libexec}`;
+    }
+    if (path.dirname(libexec) !== path.resolve(agentTemp) || !path.basename(libexec).startsWith('.notation-libexec-') || !fs.existsSync(libexec)) {
+        return `plugin directory is not task-owned: ${libexec}`;
+    }
+    if (pluginInstallDir !== path.join(libexec, 'plugins', 'azure-kv')) {
+        return `plugin was not installed into the pinned directory: ${pluginInstallDir}`;
+    }
+    return '';
+}
+
 tmr.registerMock('./lib/runner', {
     notationRunner: async (artifactRefs: string[], runCommand: (notation: any, artifactRef: string, execOptions: any) => Promise<number>) => {
         const notation: any = {
@@ -92,6 +111,8 @@ tmr.registerMock('./lib/runner', {
             exec: async (execOptions: any) => {
                 const problem = checkCredentialFile(execOptions.env);
                 console.log(problem ? `CREDENTIAL_FILE_INVALID: ${problem}` : 'CREDENTIAL_FILE_VALID');
+                const libexecProblem = checkLibexec(execOptions.env);
+                console.log(libexecProblem ? `LIBEXEC_INVALID: ${libexecProblem}` : 'LIBEXEC_PINNED');
                 return 0;
             }
         };
@@ -113,6 +134,7 @@ os.arch = () => {
 tmr.registerMock('os', os);
 
 process.env['AGENT_TEMPDIRECTORY'] = agentTemp;
+process.env['NOTATION_LIBEXEC'] = untrustedLibexec;
 process.env['SYSTEM_JOBID'] = 'job-id';
 process.env['SYSTEM_PLANID'] = 'plan-id';
 process.env['SYSTEM_TEAMPROJECTID'] = 'project-id';

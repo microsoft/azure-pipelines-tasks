@@ -1,11 +1,10 @@
 import * as taskLib from 'azure-pipelines-task-lib/task';
 import { IExecOptions, ToolRunner } from 'azure-pipelines-task-lib/toolrunner';
-import * as os from 'os';
 import * as path from 'path';
-import { AZURE_KV_PLUGIN_VERSION_FILE, NOTATION, NOTATION_BINARY, PLUGINS } from './lib/constants';
+import { AZURE_KV_PLUGIN_VERSION_FILE, NOTATION_BINARY, PLUGINS } from './lib/constants';
 import { removeCredentialFile } from './lib/credentialFile';
 import { getVaultCredentials } from './lib/credentials';
-import { getConfigHome } from './lib/fs';
+import { createLibexecDir, getPinnedNotationEnv, removeLibexecDir } from './lib/env';
 import { getDownloadInfo, installFromURL } from './lib/install';
 import { notationRunner } from './lib/runner';
 import { getArtifactReferences } from './lib/variables';
@@ -16,49 +15,59 @@ export async function sign(): Promise<void> {
     const signatureFormat = taskLib.getInput('signatureFormat', false) || 'cose';
     const allowReferrerAPI = taskLib.getBoolInput('allowReferrersAPI', false);
     const debug = taskLib.getVariable('system.debug');
-    let env = { ...process.env };
-    if (allowReferrerAPI) {
-        env["NOTATION_EXPERIMENTAL"] = "1";
-    }
 
     const pluginName = taskLib.getInput('plugin', true);
     switch (pluginName) {
         case 'azureKeyVault':
-            // install akv plugin 
-            const akvPluginVersion = taskLib.getInput('akvPluginVersion', true) || '';
-            const installedVersion = await installAzureKV(akvPluginVersion);
-
-            // get plugin config
-            const caCertBundle = taskLib.getInput('caCertBundle', false) || '';
-            const selfSignedCert = taskLib.getBoolInput('selfSigned', false);
-
-            // get timestamp flags
-            const timestampURL = taskLib.getInput('timestampURL', false) || '';
-            const timestampRootCert = taskLib.getInput('timestampRootCert', false) || '';
-
-            // setup env
-            const credentials = await getVaultCredentials();
+            const tempDirectory = taskLib.getVariable('Agent.TempDirectory');
+            if (!tempDirectory) {
+                throw new Error(taskLib.loc('TempDirectoryNotSet'));
+            }
+            const libexecDir = createLibexecDir(tempDirectory);
             try {
-                const keyVaultPluginEnv = { ...env, ...credentials.env };
+                let env = getPinnedNotationEnv(libexecDir);
+                if (allowReferrerAPI) {
+                    env["NOTATION_EXPERIMENTAL"] = "1";
+                }
 
-                await notationRunner(artifactRefs, async (notation: ToolRunner, artifactRef: string, execOptions: IExecOptions) => {
-                    execOptions.env = keyVaultPluginEnv;
-                    return notation
-                        .arg(['sign', artifactRef,
-                            '--plugin', 'azure-kv',
-                            '--id', keyid,
-                            '--signature-format', signatureFormat])
-                        .argIf(timestampURL, `--timestamp-url=${timestampURL}`)
-                        .argIf(timestampRootCert, `--timestamp-root-cert=${timestampRootCert}`)
-                        .argIf(allowReferrerAPI, '--allow-referrers-api')
-                        .argIf(caCertBundle, `--plugin-config=ca_certs=${caCertBundle}`)
-                        .argIf(selfSignedCert, '--plugin-config=self_signed=true')
-                        .argIf(isSupportCredentialType(installedVersion), `--plugin-config=credential_type=${credentials.credentialType}`)
-                        .argIf(debug && debug.toLowerCase() === 'true', '--debug')
-                        .exec(execOptions);
-                })
+                // install akv plugin
+                const akvPluginVersion = taskLib.getInput('akvPluginVersion', true) || '';
+                const installedVersion = await installAzureKV(akvPluginVersion, libexecDir, env);
+
+                // get plugin config
+                const caCertBundle = taskLib.getInput('caCertBundle', false) || '';
+                const selfSignedCert = taskLib.getBoolInput('selfSigned', false);
+
+                // get timestamp flags
+                const timestampURL = taskLib.getInput('timestampURL', false) || '';
+                const timestampRootCert = taskLib.getInput('timestampRootCert', false) || '';
+
+                // setup env
+                const credentials = await getVaultCredentials();
+                try {
+                    const keyVaultPluginEnv = { ...env, ...credentials.env };
+
+                    await notationRunner(artifactRefs, async (notation: ToolRunner, artifactRef: string, execOptions: IExecOptions) => {
+                        execOptions.env = keyVaultPluginEnv;
+                        return notation
+                            .arg(['sign', artifactRef,
+                                '--plugin', 'azure-kv',
+                                '--id', keyid,
+                                '--signature-format', signatureFormat])
+                            .argIf(timestampURL, `--timestamp-url=${timestampURL}`)
+                            .argIf(timestampRootCert, `--timestamp-root-cert=${timestampRootCert}`)
+                            .argIf(allowReferrerAPI, '--allow-referrers-api')
+                            .argIf(caCertBundle, `--plugin-config=ca_certs=${caCertBundle}`)
+                            .argIf(selfSignedCert, '--plugin-config=self_signed=true')
+                            .argIf(isSupportCredentialType(installedVersion), `--plugin-config=credential_type=${credentials.credentialType}`)
+                            .argIf(debug && debug.toLowerCase() === 'true', '--debug')
+                            .exec(execOptions);
+                    })
+                } finally {
+                    removeCredentialFile(credentials.credentialFile);
+                }
             } finally {
-                removeCredentialFile(credentials.credentialFile);
+                removeLibexecDir(libexecDir);
             }
             break;
         default:
@@ -66,28 +75,19 @@ export async function sign(): Promise<void> {
     }
 }
 
-// install azurekv plugin and return the installed version
+// install azurekv plugin into the task-owned libexec directory and return the installed version
+//
+// The plugin is always installed from the checksum-validated download, because any plugin already
+// present on the agent may have been placed there by an untrusted earlier step.
 //
 // the versionPrefix is the version range to match the version of the plugin
 // For example: 1, 1.1, 1.1.0
-async function installAzureKV(versionPrefix: string): Promise<string> {
-    // check if the plugin is already installed
-    let binaryName = 'notation-azure-kv';
-    if (os.platform() == 'win32') {
-        binaryName += '.exe';
-    }
-    const pluginDir = path.join(getConfigHome(), NOTATION, PLUGINS, 'azure-kv');
+async function installAzureKV(versionPrefix: string, libexecDir: string, env: { [key: string]: string }): Promise<string> {
+    const pluginDir = path.join(libexecDir, PLUGINS, 'azure-kv');
     const downloadInfo = getDownloadInfo(versionPrefix, AZURE_KV_PLUGIN_VERSION_FILE);
 
-    // check if the plugin is already installed
-    const currentVersion = await getPluginVersion('azure-kv');
-    if (currentVersion === downloadInfo.version) {
-        console.log(taskLib.loc('AzureKVPluginAlreadyInstalled', currentVersion));
-        return currentVersion;
-    }
-
     await installFromURL(downloadInfo.url, downloadInfo.checksum, pluginDir);
-    taskLib.tool(NOTATION_BINARY).arg(['plugin', 'list']).execSync();
+    taskLib.tool(NOTATION_BINARY).arg(['plugin', 'list']).execSync({ env });
     return downloadInfo.version;
 }
 
@@ -111,32 +111,4 @@ function isSupportCredentialType(version: string): boolean {
     }
 
     return false
-}
-
-// getPluginVersion returns the version of the plugin by running
-// the notation plugin list command
-//
-// if the plugin or version is not found, return empty string
-function getPluginVersion(pluginName: string): string {
-    const result = taskLib.tool(NOTATION).arg(['plugin', 'list']).execSync();
-    if (result.code !== 0) {
-        return '';
-    }
-
-    const lines = result.stdout.split('\n');
-    for (const line of lines.slice(1)) {
-        // example:
-        // azure-kv  Notation Azure Key Vault plugin  1.1.0  [SIGNATURE_GENERATOR.RAW]  <nil> 
-        if (line.startsWith(pluginName)) {
-            const parts = line.trim().split('  ');
-            let nonEmptyParts = parts.filter(part => part !== '');
-            if (nonEmptyParts.length < 3) {
-                // version is not found
-                return '';
-            }
-
-            return nonEmptyParts.slice(-3)[0].trim();
-        }
-    }
-    return '';
 }
