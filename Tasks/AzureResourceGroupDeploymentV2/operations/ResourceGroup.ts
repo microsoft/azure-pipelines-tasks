@@ -147,7 +147,10 @@ export class ResourceGroup {
                 console.log(tl.loc("DeletingResourceGroup", this.taskParameters.resourceGroupName));
                 armClient.resourceGroup.deleteMethod((error, result, request, response) => {
                     if (error) {
-                        return reject(tl.loc("CouldNotDeletedResourceGroup", this.taskParameters.resourceGroupName, utils.getError(error)));
+                        return reject(tl.loc(
+                            "CouldNotDeletedResourceGroup",
+                            sanitizeForLoggingCommand(this.taskParameters.resourceGroupName),
+                            sanitizeForLoggingCommand(utils.getError(error))));
                     }
                     console.log(tl.loc("DeletedResourceGroup", this.taskParameters.resourceGroupName));
                     resolve();
@@ -170,9 +173,9 @@ export class ResourceGroup {
     }
 
     private writeDeploymentErrors(error): void {
-        console.log(tl.loc("ErrorsInYourDeployment", error.code));
+        console.log(tl.loc("ErrorsInYourDeployment", sanitizeForLoggingCommand(String(error.code))));
         if (error.message) {
-            tl.error(error.message);
+            tl.error(sanitizeForLoggingCommand(String(error.message)));
             if (error.details) {
                 tl.error(tl.loc("Details"));
 
@@ -195,16 +198,19 @@ export class ResourceGroup {
                         }
                     }
 
-                    tl.error(errorMessage);
+                    tl.error(sanitizeForLoggingCommand(String(errorMessage)));
                     if (policyLink) {
-                        tl.error(util.format("[%s](%s)", tl.loc("MoreInformationOnAzurePortal"), policyLink));
+                        tl.error(sanitizeForLoggingCommand(util.format(
+                            "[%s](%s)",
+                            tl.loc("MoreInformationOnAzurePortal"),
+                            policyLink)));
                     }
                 }
 
 
             }
         } else {
-            tl.error(error);
+            tl.error(sanitizeForLoggingCommand(String(error)));
         }
     }
 
@@ -271,7 +277,9 @@ export class ResourceGroup {
         return new Promise<boolean>((resolve, reject) => {
             armClient.resourceGroup.checkExistence((error, exists, request, response) => {
                 if (error) {
-                    return reject(tl.loc("ResourceGroupStatusFetchFailed", utils.getError(error)));
+                    return reject(tl.loc(
+                        "ResourceGroupStatusFetchFailed",
+                        sanitizeForLoggingCommand(utils.getError(error))));
                 }
                 console.log(tl.loc("ResourceGroupStatus", exists));
                 resolve(exists);
@@ -327,7 +335,7 @@ export class ResourceGroup {
 
         var overrideParameters: NameValuePair[] = PowerShellParameters.parse(this.taskParameters.overrideParameters, true, "\\");
         for (var overrideParameter of overrideParameters) {
-            tl.debug("Overriding key: " + overrideParameter.name);
+            tl.debug("Overriding key: " + sanitizeForLoggingCommand(overrideParameter.name));
             if (this.taskParameters.addSpnToEnvironment) {
                 if (overrideParameter.value === "$servicePrincipalId") {
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(this.taskParameters.connectedService, 'serviceprincipalid', true);
@@ -340,7 +348,10 @@ export class ResourceGroup {
             try {
                 overrideParameter.value = this.castToType(overrideParameter.value, template.parameters[overrideParameter.name].type);
             } catch (error) {
-                console.log(tl.loc("ErrorWhileParsingParameter", overrideParameter.name, error.toString()));
+                console.log(tl.loc(
+                    "ErrorWhileParsingParameter",
+                    sanitizeForLoggingCommand(overrideParameter.name),
+                    sanitizeForLoggingCommand(String(error))));
             }
             parameters[overrideParameter.name] = {
                 value: overrideParameter.value
@@ -354,7 +365,9 @@ export class ResourceGroup {
             console.log(tl.loc("CreatingNewRG", this.taskParameters.resourceGroupName));
             armClient.resourceGroup.createOrUpdate({ "name": this.taskParameters.resourceGroupName, "location": this.taskParameters.location }, (error, result, request, response) => {
                 if (error) {
-                    return reject(tl.loc("ResourceGroupCreationFailed", utils.getError(error)));
+                    return reject(tl.loc(
+                        "ResourceGroupCreationFailed",
+                        sanitizeForLoggingCommand(utils.getError(error))));
                 }
                 console.log(tl.loc("CreatedRG"));
                 resolve();
@@ -371,15 +384,23 @@ export class ResourceGroup {
                         contents = await response.readBody();
                         contents = contents.replace(/^\uFEFF/, ''); // Remove UTF-8 BOM if present.
                     } catch (error) {
-                        reject(tl.loc("UnableToReadResponseBody", error));
+                        reject(tl.loc(
+                            "UnableToReadResponseBody",
+                            sanitizeForLoggingCommand(String(error))));
                     }
                     resolve(contents);
                 } else {
                     var errorMessage = response.message.statusCode.toString() + ": " + response.message.statusMessage;
-                    return reject(tl.loc("FileFetchFailed", url, errorMessage));
+                    return reject(tl.loc(
+                        "FileFetchFailed",
+                        sanitizeForLoggingCommand(String(url)),
+                        sanitizeForLoggingCommand(errorMessage)));
                 }
             }, (error) => {
-                return reject(tl.loc("FileFetchFailed", url, error));
+                return reject(tl.loc(
+                    "FileFetchFailed",
+                    sanitizeForLoggingCommand(String(url)),
+                    sanitizeForLoggingCommand(String(error))));
             });
         });
     }
@@ -388,47 +409,61 @@ export class ResourceGroup {
         var template: TemplateObject;
         var fileMatches = tl.findMatch(tl.getVariable("System.DefaultWorkingDirectory"), this.escapeBlockCharacters(this.taskParameters.csmFile));
         if (fileMatches.length > 1) {
-            throw new Error(tl.loc("TemplateFilePatternMatchingMoreThanOneFile", fileMatches));
+            throw new Error(tl.loc(
+                "TemplateFilePatternMatchingMoreThanOneFile",
+                sanitizeForLoggingCommand(String(fileMatches))));
         }
         if (fileMatches.length < 1) {
             throw new Error(tl.loc("TemplateFilePatternMatchingNoFile"));
         }
         var csmFilePath = fileMatches[0];
         if (!fs.lstatSync(csmFilePath).isDirectory()) {
-            tl.debug("Loading CSM Template File.. " + csmFilePath);
+            tl.debug("Loading CSM Template File.. " + sanitizeForLoggingCommand(csmFilePath));
             try {
                 template = JSON.parse(stripJsonComments(fileEncoding.readFileContentsAsText(csmFilePath)));
             }
             catch (error) {
-                throw new Error(tl.loc("TemplateParsingFailed", csmFilePath, utils.getError(error.message)));
+                throw new Error(tl.loc(
+                    "TemplateParsingFailed",
+                    sanitizeForLoggingCommand(csmFilePath),
+                    sanitizeForLoggingCommand(utils.getError(error.message))));
             }
             tl.debug("Loaded CSM File");
         } else {
-            throw new Error(tl.loc("CsmFilePatternMatchesADirectoryInsteadOfAFile", csmFilePath));
+            throw new Error(tl.loc(
+                "CsmFilePatternMatchesADirectoryInsteadOfAFile",
+                sanitizeForLoggingCommand(csmFilePath)));
         }
 
         var parameters: Map<string, ParameterValue> = {} as Map<string, ParameterValue>;
         if (utils.isNonEmpty(this.taskParameters.csmParametersFile)) {
             var fileMatches = tl.findMatch(tl.getVariable("System.DefaultWorkingDirectory"), this.escapeBlockCharacters(this.taskParameters.csmParametersFile));
             if (fileMatches.length > 1) {
-                throw new Error(tl.loc("TemplateParameterFilePatternMatchingMoreThanOneFile", fileMatches));
+                throw new Error(tl.loc(
+                    "TemplateParameterFilePatternMatchingMoreThanOneFile",
+                    sanitizeForLoggingCommand(String(fileMatches))));
             }
             if (fileMatches.length < 1) {
                 throw new Error(tl.loc("TemplateParameterFilePatternMatchingNoFile"));
             }
             var csmParametersFilePath = fileMatches[0];
             if (!fs.lstatSync(csmParametersFilePath).isDirectory()) {
-                tl.debug("Loading Parameters File.. " + csmParametersFilePath);
+                tl.debug("Loading Parameters File.. " + sanitizeForLoggingCommand(csmParametersFilePath));
                 try {
                     var parameterFile = JSON.parse(stripJsonComments(fileEncoding.readFileContentsAsText(csmParametersFilePath)));
                     tl.debug("Loaded Parameters File");
                     parameters = parameterFile["parameters"] as Map<string, ParameterValue>;
                 } catch (error) {
-                    throw new Error(tl.loc("ParametersFileParsingFailed", csmParametersFilePath, utils.getError(error.message)));
+                    throw new Error(tl.loc(
+                        "ParametersFileParsingFailed",
+                        sanitizeForLoggingCommand(csmParametersFilePath),
+                        sanitizeForLoggingCommand(utils.getError(error.message))));
                 }
             } else {
                 if (tl.filePathSupplied("csmParametersFile")) {
-                    throw new Error(tl.loc("ParametersPatternMatchesADirectoryInsteadOfAFile", csmParametersFilePath));
+                    throw new Error(tl.loc(
+                        "ParametersPatternMatchesADirectoryInsteadOfAFile",
+                        sanitizeForLoggingCommand(csmParametersFilePath)));
                 }
             }
         }
@@ -487,7 +522,7 @@ export class ResourceGroup {
         }
 
         if (utils.isNonEmpty(this.taskParameters.overrideParameters)) {
-            tl.debug("Downloading CSM Template File.. " + this.taskParameters.csmFileLink);
+            tl.debug("Downloading CSM Template File.. " + sanitizeForLoggingCommand(this.taskParameters.csmFileLink));
             var templateFile = await this.downloadFile(this.taskParameters.csmFileLink);
             var template;
             try {
@@ -495,7 +530,9 @@ export class ResourceGroup {
                 tl.debug("Loaded CSM File");
             }
             catch (error) {
-                throw new Error(tl.loc("TemplateParsingFailed", utils.getError(error.message)));
+                throw new Error(tl.loc(
+                    "TemplateParsingFailed",
+                    sanitizeForLoggingCommand(utils.getError(error.message))));
             }
             parameters = this.updateOverrideParameters(template, parameters);
             parameters = this.sanitizeParameters(parameters);
@@ -517,7 +554,9 @@ export class ResourceGroup {
             console.log(tl.loc("LogDeploymentName", this.taskParameters.deploymentName));
             armClient.deployments.validate(this.taskParameters.deploymentName, deployment, (error, result, request, response) => {
                 if (error) {
-                    return reject(tl.loc("CreateTemplateDeploymentValidationFailed", utils.getError(error)));
+                    return reject(tl.loc(
+                        "CreateTemplateDeploymentValidationFailed",
+                        sanitizeForLoggingCommand(utils.getError(error))));
                 }
                 if (result.error) {
                     this.writeDeploymentErrors(result.error);
@@ -542,7 +581,7 @@ export class ResourceGroup {
             try {
                 await this.validateDeployment(armClient, deployment);
             } catch (error) {
-                tl.warning(tl.loc("TemplateValidationFailure", error));
+                tl.warning(tl.loc("TemplateValidationFailure", sanitizeForLoggingCommand(String(error))));
             }
             console.log(tl.loc("StartingDeployment"));
             return new Promise<void>((resolve, reject) => {
@@ -619,7 +658,7 @@ export class ResourceGroup {
             var servicePrincipalObject = await graphClient.servicePrincipals.GetServicePrincipal(null);
             return !!servicePrincipalObject ? servicePrincipalObject.appDisplayName : "";    
         } catch (error) {
-            tl.debug(tl.loc("ServicePrincipalFetchFailed", error));
+            tl.debug(tl.loc("ServicePrincipalFetchFailed", sanitizeForLoggingCommand(String(error))));
             return "";
         }
     }
@@ -640,7 +679,7 @@ export class ResourceGroup {
             let subscriptionSpecificURL = "/subscriptions/" + this.taskParameters.subscriptionId + "/resourceGroups/" + this.taskParameters.resourceGroupName + "/providers/Microsoft.Resources/deployments/" + this.taskParameters.deploymentName;
             return portalUrl + subscriptionSpecificURL.replace(/\//g, '%2F');
         } catch (error) {
-            tl.error(error);
+            tl.error(sanitizeForLoggingCommand(String(error)));
             return null;
         }
     }

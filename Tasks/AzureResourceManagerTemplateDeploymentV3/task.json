@@ -6,7 +6,7 @@
   "helpUrl": "https://docs.microsoft.com/azure/devops/pipelines/tasks/deploy/azure-resource-group-deployment",
   "helpMarkDown": "[Learn more about this task](https://aka.ms/armtaskreadme)",
   "category": "Deploy",
-  "releaseNotes": "- Added support for bicepparam.",
+  "releaseNotes": "- Hardened Bicep build command and diagnostic output handling.",
   "visibility": [
     "Build",
     "Release"
@@ -14,8 +14,8 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 3,
-    "Minor": 282,
-    "Patch": 2
+    "Minor": 284,
+    "Patch": 0
   },
   "demands": [],
   "minimumAgentVersion": "2.119.1",
@@ -341,6 +341,9 @@
     "FailedToFetchAzureCLIVersion": "Failed to fetch az cli version from agent. Error: %s",
     "BicepBuildFailed": "\"az bicep build\" failed. Error: %s",
     "BicepFileCleanupFailed": "Failed to delete Bicep file. Error: %s",
+    "BicepBuildDisabled": "Bicep compilation is disabled by pipeline feature '%s'.",
+    "AzureCliDirectLauncherNotFound": "The Azure CLI Windows command shim would require cmd.exe. The bundled python.exe launcher was not found, so Bicep compilation was stopped.",
+    "AzureLogoutFailed": "Failed to clear Azure CLI state after Bicep compilation. Error: %s",
     "LoginFailed": "Azure login failed: %s",
     "MSILoginFailed": "Azure login failed using Managed Service Identity: %s",
     "AuthSchemeNotSupported": "Auth Scheme %s is not supported",

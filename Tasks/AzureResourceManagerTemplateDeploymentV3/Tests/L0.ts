@@ -695,6 +695,9 @@ describe('Azure Resource Manager Template Deployment', function () {
 
     it('Successfully triggered createOrUpdate deployment using bicep file', async () => {
         let tp = path.join(__dirname, 'createOrUpdate.js');
+        const killSwitch = "DISTRIBUTEDTASK_TASKS_DISABLEBICEPFORARMTEMPLATEDEPLOYMENT";
+        const originalKillSwitch = process.env[killSwitch];
+        process.env[killSwitch] = "false";
         process.env["csmFile"] = "CSMwithBicep.bicep";
         process.env["csmParametersFile"] = "";
         process.env["deploymentOutputs"] = "someVar";
@@ -714,6 +717,75 @@ describe('Azure Resource Manager Template Deployment', function () {
             console.log("STDERR", tr.stderr);
             console.log("STDOUT", tr.stdout);
             throw error;
+        }
+        finally {
+            if (originalKillSwitch === undefined) {
+                delete process.env[killSwitch];
+            } else {
+                process.env[killSwitch] = originalKillSwitch;
+            }
+        }
+    });
+
+    it('Fails closed when the Bicep killer switch is enabled', async () => {
+        const killSwitch = "DISTRIBUTEDTASK_TASKS_DISABLEBICEPFORARMTEMPLATEDEPLOYMENT";
+        const originalKillSwitch = process.env[killSwitch];
+        process.env[killSwitch] = "true";
+        process.env["csmFile"] = "**/*.bicep";
+        process.env["csmParametersFile"] = "";
+        process.env["deploymentOutputs"] = "";
+        const tr = new ttm.MockTestRunner(path.join(__dirname, 'createOrUpdate.js'));
+        try {
+            await tr.runAsync();
+            assert(tr.failed, "Bicep compilation should be blocked");
+            assert(
+                /BicepBuildDisabled|Bicep compilation is disabled/.test(tr.stdout),
+                "the task should report the killer-switch fallback");
+            assert(
+                tr.stdout.indexOf(" login --service-principal") < 0,
+                "the task should stop before Azure authentication");
+            assert(
+                tr.stdout.indexOf(" bicep build") < 0,
+                "the task should not start Bicep compilation");
+            assert(
+                tr.stdout.indexOf("resourceGroup.checkExistence is called") < 0,
+                "the task should stop before any resource-group read");
+            assert(
+                tr.stdout.indexOf("resourceGroup.createOrUpdate is called") < 0,
+                "the task should stop before any resource-group write");
+        }
+        finally {
+            if (originalKillSwitch === undefined) {
+                delete process.env[killSwitch];
+            } else {
+                process.env[killSwitch] = originalKillSwitch;
+            }
+        }
+    });
+
+    it('Neutralizes a command-shaped Bicep filename on build failure', async () => {
+        const fileName = '##vso[task.setvariable variable=SYNTHETIC_BICEP_MARKER;]payload;.bicep';
+        const filePath = path.join(__dirname, fileName);
+        fs.writeFileSync(filePath, 'output x string =');
+        process.env["csmFile"] = fileName;
+        process.env["csmParametersFile"] = "";
+        process.env["deploymentOutputs"] = "";
+        const tp = path.join(__dirname, 'createOrUpdate.js');
+        const tr = new ttm.MockTestRunner(tp);
+        try {
+            await tr.runAsync();
+            assert(tr.failed, "The invalid Bicep file should fail the task");
+            const commands = parseAgentCommands(`${tr.stdout}\n${tr.stderr}`);
+            const injected = commands.filter(command =>
+                command.area === 'task' &&
+                command.event === 'setvariable' &&
+                command.properties.variable === 'SYNTHETIC_BICEP_MARKER');
+            assert.strictEqual(injected.length, 0, "the Bicep path must not become an executable logging command");
+        }
+        finally {
+            if (fs.existsSync(filePath)) {
+                fs.unlinkSync(filePath);
+            }
         }
     });
 

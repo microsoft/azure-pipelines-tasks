@@ -79,26 +79,35 @@ export function detectFileEncoding(fileName: string, buffer: Buffer): FileEncodi
     var fileEncoding: FileEncoding = detectFileEncodingWithBOM(buffer);
     if (fileEncoding == null) {
         if (buffer.length < 4) {
-            tl.debug('Short file buffer error on file' + fileName + '. length: ' + buffer.length);
+            tl.debug('Short file buffer error on file ' + sanitizeForLoggingCommand(fileName) + '. length: ' + buffer.length);
         }
         fileEncoding = detectFileEncodingWithoutBOM(buffer);
     }
 
     if (fileEncoding == null) {
-        throw new Error(tl.loc("CouldNotDetectEncoding", fileName));
+        throw new Error(tl.loc("CouldNotDetectEncoding", sanitizeForLoggingCommand(fileName)));
     }
     console.log(tl.loc("DetectedFileEncoding", sanitizeForLoggingCommand(fileName), fileEncoding.type));
     return fileEncoding;
 }
 
 export function readFileContentsAsText(fileName: string): string {
-    var buffer = fs.readFileSync(fileName);
+    var buffer: Buffer;
+    try {
+        buffer = fs.readFileSync(fileName);
+    } catch (error) {
+        throw new Error(sanitizeForLoggingCommand(
+            error && error.message ? error.message : String(error)));
+    }
     var supportedFileEncodings = ["utf-8", "utf-16le"]
     var fileEncoding = detectFileEncoding(fileName, buffer);
     if (supportedFileEncodings.indexOf(fileEncoding.type) < 0) {
-        throw new Error(tl.loc('EncodingNotSupported', fileName, fileEncoding.type));
+        throw new Error(tl.loc(
+            'EncodingNotSupported',
+            sanitizeForLoggingCommand(fileName),
+            fileEncoding.type));
     }
-    var fileContents: string = buffer.toString(fileEncoding.type);
+    var fileContents: string = buffer.toString(fileEncoding.type as BufferEncoding);
     if (fileEncoding.usesBOM) {
         fileContents = fileContents.slice(1);
     }

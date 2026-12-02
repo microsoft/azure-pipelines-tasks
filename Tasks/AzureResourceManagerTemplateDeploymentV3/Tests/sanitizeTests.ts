@@ -7,10 +7,12 @@ import tl = require("azure-pipelines-task-lib");
 import { sanitizeForLoggingCommand, wasTruncatedByLegacyCommandFormat } from "../operations/sanitize";
 import { detectFileEncoding, readFileContentsAsText } from "../operations/FileEncoding";
 import { parseAgentCommands } from "./agentCommandParser";
+import Utils = require("../operations/Utils");
 
 // Unit tests for sanitizeForLoggingCommand - prevents ##vso[ logging-command injection
 // through ARM deployment output names and values that reach the build log.
 export function runSanitizeTests() {
+    before(() => tl.setResourcePath(path.join(__dirname, '../task.json')));
 
     it('Should leave ordinary output names unchanged', () => {
         assert.strictEqual(sanitizeForLoggingCommand('armOut.storageName'), 'armOut.storageName');
@@ -121,9 +123,326 @@ export function runSanitizeTests() {
         assert.strictEqual(wasTruncatedByLegacyCommandFormat(''), false);
     });
 
-    describe('File encoding diagnostics', () => {
-        before(() => tl.setResourcePath(path.join(__dirname, '../task.json')));
+    it('Should sanitize external ARM deployment errors', () => {
+        const originalError = (tl as any).error;
+        const messages: string[] = [];
+        try {
+            (tl as any).error = (message: any) => messages.push(String(message));
+            Utils.writeDeploymentErrors({} as any, {
+                code: 'DeploymentFailed',
+                message: 'provider output ##vso[task.setvariable variable=SYNTHETIC_ARM_ERROR]value',
+                details: [{
+                    code: 'NestedFailure',
+                    message: 'nested output ##vso[task.setvariable variable=SYNTHETIC_ARM_DETAIL]value'
+                }]
+            });
+            assert(messages.length > 0);
+            assert(messages.every(message => !/##vso\[/i.test(message)));
+        }
+        finally {
+            (tl as any).error = originalError;
+        }
+    });
 
+    describe('Bicep external command output', () => {
+        const originalExecSync = (tl as any).execSync;
+        const originalCommand = (tl as any).command;
+        const originalWhich = (tl as any).which;
+        const originalAgentVersion = process.env["AGENT_VERSION"];
+
+        beforeEach(() => {
+            process.env["AGENT_VERSION"] = "3.245.0";
+            (tl as any).which = () => 'az';
+        });
+
+        afterEach(() => {
+            (tl as any).execSync = originalExecSync;
+            (tl as any).command = originalCommand;
+            (tl as any).which = originalWhich;
+            if (originalAgentVersion === undefined) {
+                delete process.env["AGENT_VERSION"];
+            } else {
+                process.env["AGENT_VERSION"] = originalAgentVersion;
+            }
+        });
+
+        for (const extension of ['bicep', 'bicepparam']) {
+            it(`Should use structured, filtered Azure CLI arguments for .${extension}`, async () => {
+                const filePath = path.join(
+                    __dirname,
+                    `##vso[task.setvariable variable=SYNTHETIC_BICEP_MARKER;]payload.${extension}`);
+                const marker = `BCP009: ${filePath}`;
+                let observed: any = null;
+                let telemetry: any = null;
+                (tl as any).execSync = (tool: string, args: string[] | string, options: any) => {
+                    observed = { tool, args, options };
+                    return { code: 1, stdout: marker, stderr: marker };
+                };
+                (tl as any).command = (area: string, properties: any, data: string) => {
+                    if (area === 'telemetry.publish') {
+                        telemetry = { properties, data: JSON.parse(data) };
+                    }
+                };
+
+                await assert.rejects(
+                    (Utils as any).execBicepBuild(filePath, 'az'),
+                    (error: Error) => !/##vso\[/i.test(error.message) && error.message.includes('BCP009'));
+                assert(observed, 'Azure CLI should be invoked');
+                assert.strictEqual(observed.tool, 'az');
+                assert(Array.isArray(observed.args), 'Azure CLI arguments should be passed structurally');
+                assert(observed.options?.externalOutput);
+                assert.strictEqual(observed.options.externalOutput.enableVsoCommands, false);
+                assert.strictEqual(observed.args[0], 'bicep');
+                if (extension === 'bicep') {
+                    assert.deepStrictEqual(observed.args.slice(0, 3), ['bicep', 'build', '--file']);
+                }
+                else {
+                    assert.deepStrictEqual(observed.args.slice(0, 3), ['bicep', 'build-params', '--file']);
+                    assert.strictEqual(observed.args[4], '--outfile');
+                }
+                assert(telemetry, 'sanitized Bicep output should publish a bounded decision event');
+                assert.strictEqual(telemetry.properties.area, 'TaskDeploymentMethod');
+                assert.strictEqual(telemetry.data.decision, 'encoded');
+                assert.strictEqual(telemetry.data.inspectionComplete, true);
+                assert.deepStrictEqual(telemetry.data.version, require('../task.json').version);
+                assert(!JSON.stringify(telemetry.data).includes(filePath));
+            });
+        }
+
+        it('Should keep sanitization active when an older agent cannot publish telemetry', async () => {
+            const filePath = 'main##vso[task.setvariable variable=SYNTHETIC_BICEP_MARKER;]payload.bicep';
+            let telemetryPublished = false;
+            process.env["AGENT_VERSION"] = "2.119.1";
+            (tl as any).execSync = () => ({ code: 1, stdout: filePath, stderr: filePath });
+            (tl as any).command = (area: string) => {
+                if (area === 'telemetry.publish') {
+                    telemetryPublished = true;
+                }
+            };
+
+            await assert.rejects(
+                (Utils as any).execBicepBuild(filePath, 'az'),
+                (error: Error) => !/##vso\[/i.test(error.message));
+            assert.strictEqual(telemetryPublished, false);
+        });
+
+        it('Should not publish a Bicep decision event for ordinary output', async () => {
+            let telemetryPublished = false;
+            (tl as any).execSync = () => ({ code: 0, stdout: 'Bicep build succeeded.', stderr: '' });
+            (tl as any).command = (area: string) => {
+                if (area === 'telemetry.publish') {
+                    telemetryPublished = true;
+                }
+            };
+
+            await (Utils as any).execBicepBuild('main.bicep', 'az');
+            assert.strictEqual(telemetryPublished, false);
+        });
+
+        it('Should preserve rejection when telemetry publication fails', async () => {
+            const filePath = 'main##vso[task.setvariable variable=SYNTHETIC_BICEP_MARKER;]payload.bicep';
+            (tl as any).execSync = () => ({ code: 1, stdout: filePath, stderr: filePath });
+            (tl as any).command = () => {
+                throw new Error('synthetic telemetry failure');
+            };
+
+            await assert.rejects(
+                (Utils as any).execBicepBuild(filePath, 'az'),
+                /"az bicep build" failed/);
+        });
+
+        it('Should fail closed when the Bicep killer switch is enabled', async () => {
+            const originalFeature = (tl as any).getPipelineFeature;
+            const originalFindMatch = (tl as any).findMatch;
+            let telemetry: any = null;
+            try {
+                (tl as any).getPipelineFeature = (name: string) => {
+                    assert.strictEqual(name, 'DisableBicepForArmTemplateDeployment');
+                    assert.strictEqual(
+                        (Utils as any).bicepKillSwitchFeature,
+                        'DisableBicepForArmTemplateDeployment');
+                    return true;
+                };
+                (tl as any).findMatch = (root: string, pattern: string) => {
+                    return pattern.includes('bicepparam')
+                        ? ['templates/main.prod.bicepparam']
+                        : ['templates/main.prod.bicep'];
+                };
+                (tl as any).command = (area: string, properties: any, data: string) => {
+                    if (area === 'telemetry.publish') {
+                        telemetry = { properties, data: JSON.parse(data) };
+                    }
+                };
+
+                assert.throws(
+                    () => Utils.assertBicepBuildAllowed({
+                        templateLocation: 'Linked artifact',
+                        csmFile: '**/*.bicep',
+                        csmParametersFile: '**/*.bicepparam'
+                    } as any),
+                    /Bicep compilation is disabled/);
+                assert(telemetry, 'the safe fallback should be observable');
+                assert.strictEqual(telemetry.data.decision, 'blocked');
+                assert.strictEqual(telemetry.data.reasonCode, 'BicepKillSwitch');
+                assert.deepStrictEqual(
+                    telemetry.data.inputFields.sort(),
+                    ['csmFile', 'csmParametersFile']);
+            }
+            finally {
+                (tl as any).getPipelineFeature = originalFeature;
+                (tl as any).findMatch = originalFindMatch;
+            }
+        });
+
+        it('Should block cross-field Bicep inputs during kill-switch preflight', () => {
+            const originalFeature = (tl as any).getPipelineFeature;
+            const originalFindMatch = (tl as any).findMatch;
+            try {
+                (tl as any).getPipelineFeature = () => true;
+                (tl as any).findMatch = (_root: string, pattern: string) => [pattern];
+                for (const inputs of [
+                    { csmFile: 'main.bicepparam', csmParametersFile: '' },
+                    { csmFile: 'main.json', csmParametersFile: 'main.bicep' }
+                ]) {
+                    assert.throws(
+                        () => Utils.assertBicepBuildAllowed({
+                            templateLocation: 'Linked artifact',
+                            csmFile: inputs.csmFile,
+                            csmParametersFile: inputs.csmParametersFile
+                        } as any),
+                        /Bicep compilation is disabled/);
+                }
+            }
+            finally {
+                (tl as any).getPipelineFeature = originalFeature;
+                (tl as any).findMatch = originalFindMatch;
+            }
+        });
+
+        it('Should keep wildcard preflight inert when the Bicep killer switch is off', () => {
+            const originalFeature = (tl as any).getPipelineFeature;
+            const originalFindMatch = (tl as any).findMatch;
+            let findMatchCalled = false;
+            try {
+                (tl as any).getPipelineFeature = () => false;
+                (tl as any).findMatch = () => {
+                    findMatchCalled = true;
+                    throw new Error('findMatch must not run while the kill switch is off');
+                };
+
+                Utils.assertBicepBuildAllowed({
+                    templateLocation: 'Linked artifact',
+                    csmFile: '**/*.bicep',
+                    csmParametersFile: ''
+                } as any);
+                assert.strictEqual(findMatchCalled, false);
+            }
+            finally {
+                (tl as any).getPipelineFeature = originalFeature;
+                (tl as any).findMatch = originalFindMatch;
+            }
+        });
+
+        it('Should avoid cmd.exe percent expansion for a Windows Bicep filename', async function () {
+            if (process.platform !== 'win32') {
+                this.skip();
+            }
+
+            const originalExpansion = process.env["MSRC_CMD_EXPANSION"];
+            const root = fs.mkdtempSync(path.join(os.tmpdir(), 'arm-direct-az-test-'));
+            const wbin = path.join(root, 'wbin');
+            const azCmd = path.join(wbin, 'az.cmd');
+            const pythonPath = path.join(root, 'python.exe');
+            const marker = path.join(root, 'cmd-expanded.txt');
+            fs.mkdirSync(wbin);
+            fs.writeFileSync(
+                azCmd,
+                '@echo off\r\n"%~dp0\\..\\python.exe" -IBm azure.cli %*\r\nexit /b %errorlevel%\r\n');
+            fs.copyFileSync(process.execPath, pythonPath);
+            process.env["MSRC_CMD_EXPANSION"] =
+                `expanded & echo SHELL_MARKER > "${marker}" & rem`;
+
+            try {
+                await assert.rejects(
+                    (Utils as any).execBicepBuild(
+                        path.join(root, '%MSRC_CMD_EXPANSION%.bicep'),
+                        azCmd),
+                    /"az bicep build" failed/);
+                assert.strictEqual(
+                    fs.existsSync(marker),
+                    false,
+                    'the direct launcher must not expand percent metacharacters through cmd.exe');
+            }
+            finally {
+                if (originalExpansion === undefined) {
+                    delete process.env["MSRC_CMD_EXPANSION"];
+                } else {
+                    process.env["MSRC_CMD_EXPANSION"] = originalExpansion;
+                }
+                fs.rmSync(root, { recursive: true, force: true });
+            }
+        });
+
+        it('Should derive and clean up one generated file path per Bicep input', async () => {
+            const cases = [
+                {
+                    input: 'C:\\repo\\templates.bicep\\main.prod.bicep',
+                    output: 'C:\\repo\\templates.bicep\\main.prod.json',
+                    outfile: false
+                },
+                {
+                    input: '/repo/templates.bicepparam/main.prod.bicepparam',
+                    output: '/repo/templates.bicepparam/main.parameters.json',
+                    outfile: true
+                }
+            ];
+            const originalCleanup = Utils.cleanupFileList;
+            try {
+                Utils.cleanupFileList = [];
+                for (const testCase of cases) {
+                    let observedArgs: any = null;
+                    (tl as any).execSync = (_tool: string, args: string[]) => {
+                        observedArgs = args;
+                        return { code: 0, stdout: '', stderr: '' };
+                    };
+                    const output = await (Utils as any).execBicepBuild(testCase.input, 'az');
+                    assert.strictEqual(output, testCase.output);
+                    assert(Utils.cleanupFileList.includes(testCase.output));
+                    if (testCase.outfile) {
+                        assert.deepStrictEqual(observedArgs.slice(-2), ['--outfile', testCase.output]);
+                    }
+                }
+            }
+            finally {
+                Utils.cleanupFileList = originalCleanup;
+            }
+        });
+
+        it('Should clear Azure CLI after a failed Bicep build', async () => {
+            const originalBuild = (Utils as any).execBicepBuild;
+            const originalLogout = (Utils as any).logoutAzure;
+            let logoutCalled = false;
+            try {
+                (Utils as any).execBicepBuild = async () => {
+                    throw new Error('synthetic Bicep failure');
+                };
+                (Utils as any).logoutAzure = async () => {
+                    logoutCalled = true;
+                };
+
+                await assert.rejects(
+                    (Utils as any).execBicepBuildAndLogout('main.bicep', 'az'),
+                    /synthetic Bicep failure/);
+                assert.strictEqual(logoutCalled, true);
+            }
+            finally {
+                (Utils as any).execBicepBuild = originalBuild;
+                (Utils as any).logoutAzure = originalLogout;
+            }
+        });
+    });
+
+    describe('File encoding diagnostics', () => {
         function captureDiagnostics(action: () => void): string[] {
             const messages: string[] = [];
             const originalLog = console.log;
@@ -142,6 +461,23 @@ export function runSanitizeTests() {
                 assert.strictEqual(detectFileEncoding(fileName, Buffer.from('{}  ')).type, 'utf-8');
             });
             assert.deepStrictEqual(messages, [tl.loc('DetectedFileEncoding', fileName, 'utf-8')]);
+        });
+
+        it('Should sanitize failed file diagnostics', () => {
+            const fileName = 'file##vso[task.setvariable variable=SYNTHETIC_FILE_MARKER]payload.json';
+            const originalDebug = (tl as any).debug;
+            const messages: string[] = [];
+            try {
+                (tl as any).debug = (message: string) => messages.push(message);
+                assert.throws(
+                    () => detectFileEncoding(fileName, Buffer.from([0])),
+                    (error: Error) => !/##vso\[/i.test(error.message));
+                assert(messages.length > 0);
+                assert(messages.every(message => !/##vso\[/i.test(message)));
+            }
+            finally {
+                (tl as any).debug = originalDebug;
+            }
         });
 
         const fileNames = [

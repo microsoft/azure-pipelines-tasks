@@ -50,16 +50,18 @@ var CSMBicepParam = path.join(__dirname, "CSMwithBicep.bicepparam");
 var CSMBicepParamWithEnv = path.join(__dirname, "CSMwithBicep.prod.bicepparam");
 var CSMBicepWithWarning = path.join(__dirname, "CSMwithBicepWithWarning.bicep");
 var CSMBicepWithError = path.join(__dirname, "CSMwithBicepWithError.bicep");
+var CSMBicepWithUnsafeName = path.join(__dirname, "##vso[task.setvariable variable=SYNTHETIC_BICEP_MARKER;]payload;.bicep");
 var CSMwithComments = path.join(__dirname, "CSMwithComments.json");
 var defaults = path.join(__dirname, "defaults.json");
 var faultyCSM = path.join(__dirname, "faultyCSM.json");
 var azureCliPath = path.join(__dirname, "mock_node_modules", "azure-cli", "az");
 var azureCliExecutable = useResolvedAzureCliPath ? azureCliPath : "az";
-var bicepbuildCmd = `${azureCliExecutable} bicep build --file "${path.join(__dirname, "CSMwithBicep.bicep")}"`;
-var bicepbuildwithspaceinpathCmd = `${azureCliExecutable} bicep build --file "${path.join(__dirname, "CSMwithBicep WithSpaceInPath.bicep")}"`;
-var bicepparambuildCmd = `${azureCliExecutable} bicep build-params --file "${path.join(__dirname, "CSMwithBicep.bicepparam")}" --outfile "${path.join(__dirname, "CSMwithBicep.parameters.json")}"`;
-var bicepparambuildwithenvironmentCmd = `${azureCliExecutable} bicep build-params --file "${path.join(__dirname, "CSMwithBicep.prod.bicepparam")}" --outfile "${path.join(__dirname, "CSMwithBicep.parameters.json")}"`;
-var bicepbuildwithWarning = `${azureCliExecutable} bicep build --file "${path.join(__dirname, "CSMwithBicepWithWarning.bicep")}"`;
+var bicepbuildCmd = `${azureCliExecutable} bicep build --file ${path.join(__dirname, "CSMwithBicep.bicep")}`;
+var bicepbuildwithspaceinpathCmd = `${azureCliExecutable} bicep build --file ${path.join(__dirname, "CSMwithBicep WithSpaceInPath.bicep")}`;
+var bicepparambuildCmd = `${azureCliExecutable} bicep build-params --file ${path.join(__dirname, "CSMwithBicep.bicepparam")} --outfile ${path.join(__dirname, "CSMwithBicep.parameters.json")}`;
+var bicepparambuildwithenvironmentCmd = `${azureCliExecutable} bicep build-params --file ${path.join(__dirname, "CSMwithBicep.prod.bicepparam")} --outfile ${path.join(__dirname, "CSMwithBicep.parameters.json")}`;
+var bicepbuildwithWarning = `${azureCliExecutable} bicep build --file ${path.join(__dirname, "CSMwithBicepWithWarning.bicep")}`;
+var bicepbuildwithUnsafeNameCmd = `${azureCliExecutable} bicep build --file ${CSMBicepWithUnsafeName}`;
 var azloginCommand = `az login --service-principal -u "id" --password="key" --tenant "tenant" --allow-no-subscriptions`;
 azloginCommand = azloginCommand.replace(/^az/, azureCliExecutable);
 var azaccountSet = `${azureCliExecutable} account set --subscription "sId"`;
@@ -85,6 +87,11 @@ exec[bicepbuildwithspaceinpathCmd] = successExec;
 exec[bicepparambuildCmd] = successExec;
 exec[bicepparambuildwithenvironmentCmd] = successExec;
 exec[bicepbuildwithWarning] = successExec;
+exec[bicepbuildwithUnsafeNameCmd] = {
+    "code": 1,
+    "stdout": `Preparing Bicep compilation for ${CSMBicepWithUnsafeName}`,
+    "stderr": `BCP009: ${CSMBicepWithUnsafeName}`
+};
 exec[azloginCommand] = successExec;
 exec[azaccountSet] = successExec;
 exec[azlogoutCommand] = successExec;
@@ -103,11 +110,14 @@ let a: ma.TaskLibAnswers = <ma.TaskLibAnswers>{
     "findMatch": {
         "CSM.json": [CSMJson],
         "CSMwithBicep.bicep": [CSMBicep],
+        "**/*.bicep": [CSMBicep],
+        "**/*.bicepparam": [CSMBicepParam],
         "CSMwithBicep WithSpaceInPath.bicep": [CSMBicepWithSpaceInPath],
         "CSMwithBicep.bicepparam": [CSMBicepParam],
         "CSMwithBicep.prod.bicepparam": [CSMBicepParamWithEnv],
         "CSMwithBicepWithWarning.bicep": [CSMBicepWithWarning],
         "CSMwithBicepWithError.bicep": [CSMBicepWithError],
+        "##vso[task.setvariable variable=SYNTHETIC_BICEP_MARKER;]payload;.bicep": [CSMBicepWithUnsafeName],
         "CSMwithComments.json": [CSMwithComments],
         "defaults.json": [defaults],
         "faultyCSM.json": [faultyCSM],

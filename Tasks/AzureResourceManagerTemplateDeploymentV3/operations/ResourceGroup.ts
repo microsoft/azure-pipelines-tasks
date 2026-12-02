@@ -4,6 +4,7 @@ import armDeployTaskParameters = require("../models/TaskParameters");
 import armResource = require("azure-pipelines-tasks-azure-arm-rest/azure-arm-resource");
 import utils = require("./Utils");
 import { DeploymentScopeBase } from "./DeploymentScopeBase";
+import { sanitizeForLoggingCommand } from "./sanitize";
 
 export class ResourceGroup extends DeploymentScopeBase {
 
@@ -25,7 +26,10 @@ export class ResourceGroup extends DeploymentScopeBase {
             console.log(tl.loc("DeletingResourceGroup", this.taskParameters.resourceGroupName));
             this.resourceManagementClient.resourceGroup.deleteMethod((error, result, request, response) => {
                 if (error) {
-                    return reject(tl.loc("CouldNotDeletedResourceGroup", this.taskParameters.resourceGroupName, utils.getError(error)));
+                    return reject(tl.loc(
+                        "CouldNotDeletedResourceGroup",
+                        sanitizeForLoggingCommand(this.taskParameters.resourceGroupName),
+                        sanitizeForLoggingCommand(utils.getError(error))));
                 }
                 console.log(tl.loc("DeletedResourceGroup", this.taskParameters.resourceGroupName));
                 resolve();
@@ -45,7 +49,9 @@ export class ResourceGroup extends DeploymentScopeBase {
         return new Promise<boolean>((resolve, reject) => {
             this.resourceManagementClient.resourceGroup.checkExistence((error, exists, request, response) => {
                 if (error) {
-                    return reject(tl.loc("ResourceGroupStatusFetchFailed", utils.getError(error)));
+                    return reject(tl.loc(
+                        "ResourceGroupStatusFetchFailed",
+                        sanitizeForLoggingCommand(utils.getError(error))));
                 }
                 console.log(tl.loc("ResourceGroupStatus", exists));
                 resolve(exists);
@@ -58,7 +64,9 @@ export class ResourceGroup extends DeploymentScopeBase {
             console.log(tl.loc("CreatingNewRG", this.taskParameters.resourceGroupName));
             this.resourceManagementClient.resourceGroup.createOrUpdate({ "name": this.taskParameters.resourceGroupName, "location": this.taskParameters.location }, (error, result, request, response) => {
                 if (error) {
-                    return reject(tl.loc("ResourceGroupCreationFailed", utils.getError(error)));
+                    return reject(tl.loc(
+                        "ResourceGroupCreationFailed",
+                        sanitizeForLoggingCommand(utils.getError(error))));
                 }
                 console.log(tl.loc("CreatedRG"));
                 resolve();

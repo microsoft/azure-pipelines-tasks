@@ -57,7 +57,9 @@ export class DeploymentScopeBase {
             try {
                 await this.validateDeployment();
             } catch (error) {
-                tl.warning(tl.loc("TemplateValidationFailure", error));
+                tl.warning(tl.loc(
+                    "TemplateValidationFailure",
+                    sanitizeForLoggingCommand(String(error))));
             }
             console.log(tl.loc("StartingDeployment"));
             return new Promise<void>((resolve, reject) => {
@@ -140,7 +142,9 @@ export class DeploymentScopeBase {
             var servicePrincipalObject = await graphClient.servicePrincipals.GetServicePrincipal(null);
             return !!servicePrincipalObject ? servicePrincipalObject.appDisplayName : "";    
         } catch (error) {
-            tl.debug(tl.loc("ServicePrincipalFetchFailed", (error.message || error)));
+            tl.debug(tl.loc(
+                "ServicePrincipalFetchFailed",
+                sanitizeForLoggingCommand(String(error.message || error))));
             return "";
         }
     }
@@ -168,7 +172,7 @@ export class DeploymentScopeBase {
     
             return portalUrl + subscriptionSpecificURL.replace(/\//g, '%2F');
         } catch (error) {
-            tl.error(error);
+            tl.error(sanitizeForLoggingCommand(String(error)));
             return null;
         }
     }
@@ -184,7 +188,9 @@ export class DeploymentScopeBase {
             console.log(tl.loc("LogDeploymentName", this.taskParameters.deploymentName));
             this.armClient.deployments.validate(this.taskParameters.deploymentName, this.deploymentParameters, (error, result, request, response) => {
                 if (error) {
-                    return reject(tl.loc("CreateTemplateDeploymentValidationFailed", utils.getError(error)));
+                    return reject(tl.loc(
+                        "CreateTemplateDeploymentValidationFailed",
+                        sanitizeForLoggingCommand(utils.getError(error))));
                 }
                 if (result.error) {
                     utils.writeDeploymentErrors(this.taskParameters, result.error);

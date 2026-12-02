@@ -7,10 +7,12 @@ import tl = require("azure-pipelines-task-lib");
 import { sanitizeForLoggingCommand, wasTruncatedByLegacyCommandFormat } from "../operations/sanitize";
 import { detectFileEncoding, readFileContentsAsText } from "../operations/FileEncoding";
 import { parseAgentCommands } from "./agentCommandParser";
+import { ResourceGroup } from "../operations/ResourceGroup";
 
 // Unit tests for sanitizeForLoggingCommand - prevents ##vso[ logging-command injection
 // through ARM deployment output names and values that reach the build log.
 export function runSanitizeTests() {
+    before(() => tl.setResourcePath(path.join(__dirname, '../task.json')));
 
     it('Should leave ordinary output names unchanged', () => {
         assert.strictEqual(sanitizeForLoggingCommand('armOut.storageName'), 'armOut.storageName');
@@ -121,9 +123,29 @@ export function runSanitizeTests() {
         assert.strictEqual(wasTruncatedByLegacyCommandFormat(''), false);
     });
 
-    describe('File encoding diagnostics', () => {
-        before(() => tl.setResourcePath(path.join(__dirname, '../task.json')));
+    it('Should sanitize external ARM deployment errors', () => {
+        const originalError = (tl as any).error;
+        const messages: string[] = [];
+        const resourceGroup = Object.create(ResourceGroup.prototype);
+        try {
+            (tl as any).error = (message: any) => messages.push(String(message));
+            (resourceGroup as any).writeDeploymentErrors({
+                code: 'DeploymentFailed',
+                message: 'provider output ##vso[task.setvariable variable=SYNTHETIC_ARM_ERROR]value',
+                details: [{
+                    code: 'NestedFailure',
+                    message: 'nested output ##vso[task.setvariable variable=SYNTHETIC_ARM_DETAIL]value'
+                }]
+            });
+            assert(messages.length > 0);
+            assert(messages.every(message => !/##vso\[/i.test(message)));
+        }
+        finally {
+            (tl as any).error = originalError;
+        }
+    });
 
+    describe('File encoding diagnostics', () => {
         function captureDiagnostics(action: () => void): string[] {
             const messages: string[] = [];
             const originalLog = console.log;
@@ -142,6 +164,23 @@ export function runSanitizeTests() {
                 assert.strictEqual(detectFileEncoding(fileName, Buffer.from('{}  ')).type, 'utf-8');
             });
             assert.deepStrictEqual(messages, [tl.loc('DetectedFileEncoding', fileName, 'utf-8')]);
+        });
+
+        it('Should sanitize failed file diagnostics', () => {
+            const fileName = 'file##vso[task.setvariable variable=SYNTHETIC_FILE_MARKER]payload.json';
+            const originalDebug = (tl as any).debug;
+            const messages: string[] = [];
+            try {
+                (tl as any).debug = (message: string) => messages.push(message);
+                assert.throws(
+                    () => detectFileEncoding(fileName, Buffer.from([0])),
+                    (error: Error) => !/##vso\[/i.test(error.message));
+                assert(messages.length > 0);
+                assert(messages.every(message => !/##vso\[/i.test(message)));
+            }
+            finally {
+                (tl as any).debug = originalDebug;
+            }
         });
 
         const fileNames = [

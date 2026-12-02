@@ -9,10 +9,12 @@ import armSubscription = require("azure-pipelines-tasks-azure-arm-rest/azure-arm
 
 import { DeploymentParameters } from "./operations/DeploymentParameters";
 import { DeploymentScopeBase } from "./operations/DeploymentScopeBase";
+import utils = require("./operations/Utils");
 
 function run(): Promise<void> {
     var taskParameters = new armDeployTaskParameters.TaskParameters();
     return taskParameters.getTaskParameters().then((taskParameters) => {
+        utils.assertBicepBuildAllowed(taskParameters);
 
         //Telemetry
         var deploymentScopeTelemetry = {
