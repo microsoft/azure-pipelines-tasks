@@ -87,7 +87,7 @@ export class globalJsonFetcher {
 
     private readGlobalJson(path: string): GlobalJson | null {
         let globalJson: GlobalJson | null = null;
-        console.log(tl.loc("GlobalJsonFound", path));
+        tl.writeExternalOutput(tl.loc("GlobalJsonFound", path) + os.EOL, { source : "repository" });
         try {
             let fileContent = fileSystem.readFileSync(path);
             // Since here is a buffer, we need to check length property to determine if it is empty.
