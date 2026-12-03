@@ -3,6 +3,7 @@
 import * as tl from 'azure-pipelines-task-lib/task';
 import * as  path from 'path';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as yaml from 'js-yaml';
 import * as  helmutility from 'azure-pipelines-tasks-kubernetes-common/helmutility';
 import { v4 as uuidV4 } from 'uuid';
@@ -15,6 +16,8 @@ import { KomposeInstaller } from '../utils/installers';
 import * as utils from '../utils/utilities';
 import * as DeploymentHelper from '../utils/DeploymentHelper';
 import * as TaskInputParameters from '../models/TaskInputParameters';
+
+const komposeBakeDisableLogSanitizationFeature = 'KubernetesManifestKomposeBakeDisableLogSanitization';
 
 abstract class RenderEngine {
     public bake: () => Promise<any>;
@@ -48,10 +51,10 @@ class HelmRenderEngine extends RenderEngine {
             tl.setResult(tl.TaskResult.Failed, result.stderr);
             return;
         }
-        tl.debug(result.stdout);
         const pathToBakedManifest = this.getTemplatePath();
         fs.writeFileSync(pathToBakedManifest, result.stdout);
         this.updateImages(pathToBakedManifest);
+        tl.debug('Helm rendering completed; generated manifest file written.');
         tl.setVariable('manifestsBundle', pathToBakedManifest);
     }
 
@@ -86,8 +89,18 @@ class KomposeRenderEngine extends RenderEngine {
         }
         const tool = tl.tool(path);
         const pathToBakedManifest = this.getTemplatePath();
-        tool.arg(['convert', '-f', dockerComposeFilePath, '-o', pathToBakedManifest]);
-        const result = tool.execSync();
+        const komposeArgs = ['convert', '-f', dockerComposeFilePath, '-o', pathToBakedManifest];
+        tool.arg(komposeArgs);
+
+        const disableLogSanitization = tl.getPipelineFeature(komposeBakeDisableLogSanitizationFeature);
+        let result;
+        if (disableLogSanitization) {
+            result = tool.execSync();
+        } else {
+            tl.writeExternalOutput(`[command] ${path} ${komposeArgs.join(' ')}` + os.EOL, { source: 'repository' });
+            result = tool.execSync({ silent: true } as IExecOptions);
+        }
+
         if (result.code !== 0 || result.error) {
             throw result.error;
         }
@@ -102,18 +115,19 @@ class KustomizeRenderEngine extends RenderEngine {
         const kubectlPath = await utils.getKubectl();
         this.validateKustomize(kubectlPath);
         const command = tl.tool(kubectlPath);
-        console.log(`[command] ${kubectlPath} kustomize ${tl.getPathInput('kustomizationPath')}`);
-        command.arg(['kustomize', tl.getPathInput('kustomizationPath')]);
+        const kustomizationPath = tl.getPathInput('kustomizationPath');
+        tl.writeExternalOutput(`[command] ${kubectlPath} kustomize ${kustomizationPath}` + os.EOL, { source: 'repository' });
+        command.arg(['kustomize', kustomizationPath]);
 
         const result = command.execSync({ silent: true } as IExecOptions);
         if (result.stderr) {
             tl.setResult(tl.TaskResult.Failed, result.stderr);
             return;
         }
-        tl.debug(result.stdout);
         const pathToBakedManifest = this.getTemplatePath();
         fs.writeFileSync(pathToBakedManifest, result.stdout);
         this.updateImages(pathToBakedManifest);
+        tl.debug('Kustomize rendering completed; generated manifest file written.');
         tl.setVariable('manifestsBundle', pathToBakedManifest);
     };
 
