@@ -1,6 +1,7 @@
 import * as tl from "azure-pipelines-task-lib/task";
 import { postJson } from "./secureHttp";
 import { audience as defaultAudience, validateTokenService } from "./endpointValidation";
+import { emitTelemetry } from "azure-pipelines-tasks-artifacts-common/telemetry";
 
 // Matches the tokenServiceUrl default in task.json.
 const defaultTokenServiceUrl = "https://www.nuget.org/api/v2/token";
@@ -8,6 +9,26 @@ const defaultTokenServiceUrl = "https://www.nuget.org/api/v2/token";
 // Only TaskFailure messages are reported to the pipeline. Unexpected errors can
 // contain untrusted service data or credentials and must not be printed.
 class TaskFailure extends Error {}
+
+// Non-sensitive details reported through telemetry. Never add tokens, API keys,
+// response bodies, the NuGet user name, or unapproved URLs.
+const telemetry: { [key: string]: string | number | boolean } = {
+    environment: "Unapproved",
+    isAudienceOverridden: false,
+    azureDevOpsStatus: -1,
+    tokenServiceStatus: -1,
+    succeeded: false
+};
+
+// Maps an already validated token service URL to its environment name.
+function getEnvironmentName(tokenServiceUrl: string): string {
+    switch (new URL(tokenServiceUrl).hostname) {
+        case "www.nuget.org": return "PROD";
+        case "int.nugettest.org": return "INT";
+        case "dev.nugettest.org": return "DEV";
+        default: return "Unapproved";
+    }
+}
 
 // Both services return credentials in JSON. Extract the expected field without
 // logging the response, and mask the credential before returning it to a caller.
@@ -69,10 +90,12 @@ async function getAttributedToken(audience: string): Promise<string> {
         });
     } catch {
         // Status 0 indicates a transport failure rather than an HTTP response.
+        telemetry.azureDevOpsStatus = 0;
         throw new TaskFailure(tl.loc("Error_OidcRequestFailed", 0));
     }
     // Redirects and all other non-success responses are failures.
     console.log(tl.loc("Info_AzureDevOpsTokenResponse", response.status));
+    telemetry.azureDevOpsStatus = response.status;
     if (response.status < 200 || response.status >= 300) {
         throw new TaskFailure(tl.loc("Error_OidcRequestFailed", response.status));
     }
@@ -95,9 +118,11 @@ async function exchangeToken(tokenServiceUrl: string, user: string, attributedTo
             "Accept": "application/json"
         }, JSON.stringify({ username: user, tokenType: "ApiKey" }));
     } catch {
+        telemetry.tokenServiceStatus = 0;
         throw new TaskFailure(tl.loc("Error_TokenExchangeFailed", 0));
     }
     console.log(tl.loc("Info_TokenServiceResponse", response.status));
+    telemetry.tokenServiceStatus = response.status;
     if (response.status < 200 || response.status >= 300) {
         throw new TaskFailure(tl.loc("Error_TokenExchangeFailed", response.status));
     }
@@ -114,9 +139,11 @@ async function run(): Promise<void> {
         const user = tl.getInputRequired("user");
         const audience = tl.getInput("audience", false) || defaultAudience;
         const tokenServiceUrl = tl.getInput("tokenServiceUrl", false) || defaultTokenServiceUrl;
+        telemetry.isAudienceOverridden = audience !== defaultAudience;
 
         try {
             validateTokenService(tokenServiceUrl, audience);
+            telemetry.environment = getEnvironmentName(tokenServiceUrl);
         } catch {
             throw new TaskFailure(tl.loc("Error_InvalidTokenService"));
         }
@@ -126,9 +153,16 @@ async function run(): Promise<void> {
 
         tl.setVariable("apiKey", apiKey, true, true);
         console.log(tl.loc("Info_Success"));
+        telemetry.succeeded = true;
         tl.setResult(tl.TaskResult.Succeeded, "");
     } catch (err: any) {
         tl.setResult(tl.TaskResult.Failed, err instanceof TaskFailure ? err.message : tl.loc("Error_UnexpectedFailure"));
+    } finally {
+        try {
+            emitTelemetry("Packaging", "NuGetTrustedPublishingV0", telemetry);
+        } catch (err) {
+            tl.debug(`Unable to emit telemetry: ${err}`);
+        }
     }
 }
 

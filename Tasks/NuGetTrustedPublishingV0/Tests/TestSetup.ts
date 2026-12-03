@@ -34,6 +34,12 @@ mockTask.setVariable = (name: string, value: string, secret: boolean, output: bo
     originalSetVariable(name, value, secret, output);
 };
 
+runner.registerMock("azure-pipelines-tasks-artifacts-common/telemetry", {
+    emitTelemetry: (area: string, feature: string, properties: any) => {
+        console.log(`TELEMETRY ${area} ${feature} ${JSON.stringify(properties)}`);
+    }
+});
+
 let requestCount = 0;
 runner.registerMock("./secureHttp", {
     postJson: async (url: URL, headers: Record<string, string>, body?: string) => {

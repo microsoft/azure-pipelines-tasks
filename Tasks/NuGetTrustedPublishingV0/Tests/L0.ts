@@ -102,6 +102,15 @@ describe("NuGet trusted publishing task", function () {
         assert.ok(runner.stdout.includes("Info_AttributedTokenReceived"));
         assert.ok(runner.stdout.includes("Info_TokenServiceResponse"));
         assert.ok(runner.stdout.includes("Info_ApiKeyReceived"));
+        assert.ok(runner.stdout.includes("TELEMETRY Packaging NuGetTrustedPublishingV0"));
+        assert.ok(runner.stdout.includes("\"environment\":\"PROD\""));
+        assert.ok(runner.stdout.includes("\"azureDevOpsStatus\":200"));
+        assert.ok(runner.stdout.includes("\"tokenServiceStatus\":200"));
+        assert.ok(runner.stdout.includes("\"succeeded\":true"));
+        const telemetryLine = runner.stdout.split(/\r?\n/).find(line => line.startsWith("TELEMETRY ")) || "";
+        for (const sensitive of ["job-token", "attributed-token", "nuget-api-key", "contoso-bot"]) {
+            assert.ok(!telemetryLine.includes(sensitive), `telemetry must not contain ${sensitive}`);
+        }
     });
 
     for (const scenario of ["invalidAudience", "invalidUrl"]) {
@@ -110,6 +119,8 @@ describe("NuGet trusted publishing task", function () {
             assert.ok(runner.failed, runner.stdout);
             assert.ok(!runner.stdout.includes("TOKEN_REQUEST_VERIFIED"));
             assert.ok(!runner.stdout.includes("SECRET_OUTPUT_VERIFIED"));
+            assert.ok(runner.stdout.includes("\"environment\":\"Unapproved\""));
+            assert.ok(runner.stdout.includes("\"succeeded\":false"));
         });
     }
 
