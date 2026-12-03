@@ -43,6 +43,7 @@ describe("NuGet trusted publishing endpoint security", function () {
             "https://www.nuget.org/api/v2/token#",
             "https://user@www.nuget.org/api/v2/token",
             "https://www.nuget.org.evil.example/api/v2/token",
+            "https://nuget.org/api/v2/token",
             "https://www.nuget.org/other/../api/v2/token"
         ];
         for (const url of urls) {
