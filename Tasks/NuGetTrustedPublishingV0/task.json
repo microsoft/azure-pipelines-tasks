@@ -68,6 +68,16 @@
       "argumentFormat": ""
     }
   },
+  "restrictions": {
+    "commands": {
+      "mode": "restricted"
+    },
+    "settableVariables": {
+      "allowed": [
+        "apiKey"
+      ]
+    }
+  },
   "messages": {
     "Error_MissingAccessToken": "System.AccessToken is not available. Ensure the job has access to the OAuth token.",
     "Error_MissingOidcUri": "The Azure Pipelines system endpoint or job context is unavailable or invalid.",

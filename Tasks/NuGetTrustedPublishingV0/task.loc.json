@@ -68,6 +68,16 @@
       "argumentFormat": ""
     }
   },
+  "restrictions": {
+    "commands": {
+      "mode": "restricted"
+    },
+    "settableVariables": {
+      "allowed": [
+        "apiKey"
+      ]
+    }
+  },
   "messages": {
     "Error_MissingAccessToken": "ms-resource:loc.messages.Error_MissingAccessToken",
     "Error_MissingOidcUri": "ms-resource:loc.messages.Error_MissingOidcUri",
