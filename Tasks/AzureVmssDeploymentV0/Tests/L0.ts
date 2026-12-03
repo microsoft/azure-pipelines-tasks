@@ -1,7 +1,7 @@
 'use strict';
 
 import './windowsInvokerL0';
-import { containsUnsupportedText, formatForLog, isLegacyLogOutputEnabled, neutralizeLogText } from '../operations/logOutput';
+import { containsUnsupportedText, formatForLog, isLegacyLogOutputEnabled, neutralizeLogText, resetLegacyLogOutputEnabled } from '../operations/logOutput';
 
 const assert = require('assert');
 const ttm = require('azure-pipelines-task-lib/mock-test');
@@ -113,7 +113,7 @@ describe('Azure VMSS Deployment', function () {
 
     describe('log output handling', function () {
         const commandText = '##vso[task.setvariable variable=vmssLogOutputTest]x';
-        const logOutputKeys = ['_logOutputScriptsDir_', '_logOutputImageUrl_', '_logOutputVmssName_', '_logOutputSubscriptionId_', '_legacyLogOutput_', '_doNotArchive_', '_protocolAction_'];
+        const logOutputKeys = ['_logOutputScriptsDir_', '_logOutputImageUrl_', '_logOutputVmssName_', '_logOutputSubscriptionId_', '_legacyLogOutput_', '_doNotArchive_', '_protocolAction_', 'customScriptNotSpecified'];
 
         async function runWindowsAgentMock(env: { [key: string]: string }) {
             // Telemetry is only written when an agent version is available.
@@ -178,6 +178,13 @@ describe('Azure VMSS Deployment', function () {
             runValidations(() => {
                 assert(tr.stdout.indexOf("loc_mock_InputContainsUnsupportedText") === -1, "image URL is not used by this action");
                 assert(tr.stdout.indexOf('"rejectedInputCount":0') > -1, "should emit telemetry for the check");
+            }, tr);
+        });
+
+        it("should not emit telemetry when no inputs need to be checked", async () => {
+            let tr = await runWindowsAgentMock({ '_protocolAction_': 'Configure application startup', 'customScriptNotSpecified': 'true' });
+            runValidations(() => {
+                assert(tr.stdout.indexOf("InputValidationForLogOutput") === -1, "should not emit telemetry without inputs to check");
             }, tr);
         });
 
@@ -739,6 +746,7 @@ describe('VMSS log output helper', function () {
     beforeEach(() => {
         savedFlag = process.env[flagKey];
         delete process.env[flagKey];
+        resetLegacyLogOutputEnabled();
     });
 
     afterEach(() => {
@@ -747,6 +755,7 @@ describe('VMSS log output helper', function () {
         } else {
             process.env[flagKey] = savedFlag;
         }
+        resetLegacyLogOutputEnabled();
     });
 
     it("should escape logging prefixes of any length and case", () => {
@@ -766,9 +775,27 @@ describe('VMSS log output helper', function () {
         process.env[flagKey] = 'true';
         assert.strictEqual(formatForLog('a##[group]b\nc'), 'a##[group]b\nc');
         process.env[flagKey] = 'false';
+        resetLegacyLogOutputEnabled();
         assert.strictEqual(formatForLog('a##[group]b\nc'), 'a#[group]b c');
         delete process.env[flagKey];
+        resetLegacyLogOutputEnabled();
         assert.strictEqual(formatForLog('a##[group]b\nc'), 'a#[group]b c');
+    });
+
+    it("should read the legacy feature once per task run", () => {
+        const original = taskLib.getPipelineFeature;
+        let lookups = 0;
+        taskLib.getPipelineFeature = (name: string) => { lookups++; return original(name); };
+        try {
+            process.env[flagKey] = 'true';
+            assert.strictEqual(formatForLog('a##[group]b'), 'a##[group]b');
+            process.env[flagKey] = 'false';
+            assert.strictEqual(formatForLog('a##[group]b'), 'a##[group]b');
+            assert.strictEqual(isLegacyLogOutputEnabled(), true);
+            assert.strictEqual(lookups, 1);
+        } finally {
+            taskLib.getPipelineFeature = original;
+        }
     });
 
     it("should use the current behavior when the feature lookup fails", () => {

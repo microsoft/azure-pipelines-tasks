@@ -18,14 +18,25 @@ export interface InputToCheck {
     value: string;
 }
 
-// A failed lookup keeps the default (current) behavior.
+let legacyLogOutputEnabled: boolean | undefined;
+
+// Read once per task run. A failed lookup keeps the default (current) behavior.
 export function isLegacyLogOutputEnabled(): boolean {
-    try {
-        return tl.getPipelineFeature(LegacyLogOutputEnabled);
-    } catch (error) {
-        tl.debug(`Unable to read pipeline feature ${LegacyLogOutputEnabled}: ${error}`);
-        return false;
+    if (legacyLogOutputEnabled === undefined) {
+        try {
+            legacyLogOutputEnabled = tl.getPipelineFeature(LegacyLogOutputEnabled);
+        } catch (error) {
+            tl.debug(`Unable to read pipeline feature ${LegacyLogOutputEnabled}: ${error}`);
+            legacyLogOutputEnabled = false;
+        }
     }
+
+    return legacyLogOutputEnabled;
+}
+
+// Used by tests to read the feature again.
+export function resetLegacyLogOutputEnabled(): void {
+    legacyLogOutputEnabled = undefined;
 }
 
 export function neutralizeLogText(text: string, keepLineBreaks: boolean = false): string {
@@ -51,7 +62,7 @@ export function containsUnsupportedText(value: string): boolean {
 
 // Some dependencies print input values directly, so unsupported values are rejected before they are used.
 export function validateInputsForLogOutput(inputs: InputToCheck[]): void {
-    if (isLegacyLogOutputEnabled()) {
+    if (isLegacyLogOutputEnabled() || inputs.length === 0) {
         return;
     }
 
