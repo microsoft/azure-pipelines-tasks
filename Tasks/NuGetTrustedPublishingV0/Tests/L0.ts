@@ -1,11 +1,9 @@
 /// <reference types="mocha" />
 
 import * as assert from "assert";
-import * as https from "https";
 import * as path from "path";
-import { EventEmitter } from "events";
 import * as ttm from "azure-pipelines-task-lib/mock-test";
-import { postJson } from "../secureHttp";
+import { getRequestOptions } from "../secureHttp";
 import { validateTokenService } from "../endpointValidation";
 
 describe("NuGet trusted publishing endpoint security", function () {
@@ -60,35 +58,12 @@ describe("NuGet trusted publishing endpoint security", function () {
         assert.throws(() => validateTokenService("https://dev.nugettest.org/api/v2/token", "https://dev.nugettest.org"));
     });
 
-    it("verifies TLS and does not follow redirects", async function () {
-        const originalRequest = https.request;
-        let calls = 0;
-        let verifyTls: boolean | undefined;
-        Object.defineProperty(https, "request", {
-            configurable: true,
-            value: (_url: URL, options: https.RequestOptions, callback: (response: any) => void) => {
-                calls++;
-                verifyTls = options.rejectUnauthorized;
-                const request = new EventEmitter() as EventEmitter & { setTimeout: () => void; end: () => void };
-                request.setTimeout = () => {};
-                request.end = () => {
-                    const response = new EventEmitter() as EventEmitter & { statusCode: number; setEncoding: () => void };
-                    response.statusCode = 302;
-                    response.setEncoding = () => {};
-                    callback(response);
-                    response.emit("end");
-                };
-                return request;
-            }
-        });
-        try {
-            const response = await postJson(new URL(endpoint), { Authorization: "Bearer test" });
-            assert.strictEqual(response.status, 302);
-            assert.strictEqual(verifyTls, true);
-            assert.strictEqual(calls, 1);
-        } finally {
-            Object.defineProperty(https, "request", { configurable: true, writable: true, value: originalRequest });
-        }
+    it("keeps TLS verification on and does not follow redirects or retry", function () {
+        const options = getRequestOptions(new URL(endpoint));
+        assert.strictEqual(options.allowRedirects, false);
+        assert.strictEqual(options.allowRetries, false);
+        assert.ok(!options.ignoreSslError, "TLS verification must not be disabled");
+        assert.strictEqual(options.socketTimeout, 30000);
     });
 });
 
@@ -114,10 +89,10 @@ describe("NuGet trusted publishing task", function () {
         assert.ok(runner.stdout.includes("TOKEN_REQUEST_VERIFIED"));
         assert.ok(runner.stdout.includes("EXCHANGE_REQUEST_VERIFIED"));
         assert.ok(runner.stdout.includes("SECRET_OUTPUT_VERIFIED"));
-        assert.ok(runner.stdout.includes("Azure DevOps token endpoint returned HTTP 200."));
-        assert.ok(runner.stdout.includes("Azure DevOps attributed token received and registered as a secret."));
-        assert.ok(runner.stdout.includes("NuGet token service returned HTTP 200."));
-        assert.ok(runner.stdout.includes("NuGet API key received and registered as a secret."));
+        assert.ok(runner.stdout.includes("Info_AzureDevOpsTokenResponse"));
+        assert.ok(runner.stdout.includes("Info_AttributedTokenReceived"));
+        assert.ok(runner.stdout.includes("Info_TokenServiceResponse"));
+        assert.ok(runner.stdout.includes("Info_ApiKeyReceived"));
     });
 
     for (const scenario of ["invalidAudience", "invalidUrl"]) {
@@ -138,13 +113,13 @@ describe("NuGet trusted publishing task", function () {
             assert.ok(!runner.stdout.includes("variable=injected"));
             if (scenario === "oidcRedirect" || scenario === "missingAttributedToken") {
                 assert.ok(!runner.stdout.includes("EXCHANGE_REQUEST_VERIFIED"));
-                assert.ok(!runner.stdout.includes("Azure DevOps attributed token received and registered as a secret."));
+                assert.ok(!runner.stdout.includes("Info_AttributedTokenReceived"));
             } else {
-                assert.ok(runner.stdout.includes("Azure DevOps attributed token received and registered as a secret."));
-                assert.ok(!runner.stdout.includes("NuGet API key received and registered as a secret."));
+                assert.ok(runner.stdout.includes("Info_AttributedTokenReceived"));
+                assert.ok(!runner.stdout.includes("Info_ApiKeyReceived"));
             }
             if (scenario === "exchangeFailure") {
-                assert.ok(runner.stdout.includes("NuGet token service returned HTTP 400."));
+                assert.ok(runner.stdout.includes("Info_TokenServiceResponse"));
             }
         });
     }

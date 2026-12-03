@@ -1,30 +1,34 @@
-import * as https from "https";
+import * as tl from "azure-pipelines-task-lib/task";
+import { HttpClient } from "typed-rest-client/HttpClient";
+import { IRequestOptions } from "typed-rest-client/Interfaces";
 
 export interface HttpResponse {
     status: number;
     body: string;
 }
 
-export function postJson(url: URL, headers: Record<string, string>, body?: string): Promise<HttpResponse> {
-    return new Promise((resolve, reject) => {
-        const request = https.request(url, { method: "POST", headers, rejectUnauthorized: true }, response => {
-            let responseBody = "";
-            let size = 0;
-            response.setEncoding("utf8");
-            response.on("data", (chunk: string) => {
-                size += Buffer.byteLength(chunk, "utf8");
-                if (size > 65536) {
-                    response.destroy();
-                    reject(new Error("Response too large"));
-                    return;
-                }
-                responseBody += chunk;
-            });
-            response.on("error", reject);
-            response.on("end", () => resolve({ status: response.statusCode || 0, body: responseBody }));
-        });
-        request.setTimeout(30000, () => request.destroy(new Error("Request timed out")));
-        request.on("error", reject);
-        request.end(body);
-    });
+const maxResponseBytes = 65536;
+
+// Request options follow the repository's convention for outbound calls: the
+// agent's proxy and certificate settings are applied, TLS verification stays
+// on (ignoreSslError is never set), and redirects and retries are disabled so
+// a bearer token is never re-sent to a different destination.
+export function getRequestOptions(url: URL): IRequestOptions {
+    return {
+        socketTimeout: 30000,
+        allowRetries: false,
+        allowRedirects: false,
+        proxy: tl.getHttpProxyConfiguration(url.toString()) || undefined,
+        cert: tl.getHttpCertConfiguration() || undefined
+    };
+}
+
+export async function postJson(url: URL, headers: Record<string, string>, body?: string): Promise<HttpResponse> {
+    const client = new HttpClient("AzurePipelines-NuGetTrustedPublishingV0", undefined, getRequestOptions(url));
+    const response = await client.post(url.toString(), body || "", headers);
+    const responseBody = await response.readBody();
+    if (Buffer.byteLength(responseBody, "utf8") > maxResponseBytes) {
+        throw new Error(tl.loc("Error_ResponseTooLarge"));
+    }
+    return { status: response.message.statusCode || 0, body: responseBody };
 }

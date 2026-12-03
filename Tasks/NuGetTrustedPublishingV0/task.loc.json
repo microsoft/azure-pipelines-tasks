@@ -12,9 +12,10 @@
   ],
   "version": {
     "Major": 0,
-    "Minor": 283,
-    "Patch": 3
+    "Minor": 284,
+    "Patch": 0
   },
+  "preview": true,
   "minimumAgentVersion": "2.144.0",
   "instanceNameFormat": "ms-resource:loc.instanceNameFormat",
   "inputs": [
@@ -77,6 +78,12 @@
     "Error_ApiKeyMissing": "ms-resource:loc.messages.Error_ApiKeyMissing",
     "Info_RequestingToken": "ms-resource:loc.messages.Info_RequestingToken",
     "Info_Exchanging": "ms-resource:loc.messages.Info_Exchanging",
-    "Info_Success": "ms-resource:loc.messages.Info_Success"
+    "Info_Success": "ms-resource:loc.messages.Info_Success",
+    "Error_UnexpectedFailure": "ms-resource:loc.messages.Error_UnexpectedFailure",
+    "Info_ApiKeyReceived": "ms-resource:loc.messages.Info_ApiKeyReceived",
+    "Info_AzureDevOpsTokenResponse": "ms-resource:loc.messages.Info_AzureDevOpsTokenResponse",
+    "Info_AttributedTokenReceived": "ms-resource:loc.messages.Info_AttributedTokenReceived",
+    "Info_TokenServiceResponse": "ms-resource:loc.messages.Info_TokenServiceResponse",
+    "Error_ResponseTooLarge": "ms-resource:loc.messages.Error_ResponseTooLarge"
   }
 }

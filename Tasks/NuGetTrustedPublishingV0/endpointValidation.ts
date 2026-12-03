@@ -1,3 +1,5 @@
+import * as tl from "azure-pipelines-task-lib/task";
+
 export const audience = "c0ffee3b-811e-410f-b52d-08ceefd7fd35";
 
 // Each approved environment is an exact token service URL and audience pair.
@@ -25,6 +27,6 @@ export function validateTokenService(tokenServiceUrl: string, audience: string):
     const approved = approvedEnvironments.some(environment =>
         environment.audience === audience && environment.urls.includes(tokenServiceUrl));
     if (!approved) {
-        throw new Error("The token service URL and audience do not match an approved environment.");
+        throw new Error(tl.loc("Error_InvalidTokenService"));
     }
 }

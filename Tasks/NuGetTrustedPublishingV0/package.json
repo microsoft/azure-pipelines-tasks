@@ -26,7 +26,8 @@
   "homepage": "https://github.com/Microsoft/azure-pipelines-tasks#readme",
   "dependencies": {
     "@types/node": "^24.10.0",
-    "azure-pipelines-task-lib": "^5.281.2"
+    "azure-pipelines-task-lib": "^5.281.2",
+    "typed-rest-client": "^1.8.9"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

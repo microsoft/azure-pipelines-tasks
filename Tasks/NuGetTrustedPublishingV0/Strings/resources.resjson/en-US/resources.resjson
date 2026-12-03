@@ -19,5 +19,11 @@
   "loc.messages.Error_ApiKeyMissing": "Token service response did not contain an API key.",
   "loc.messages.Info_RequestingToken": "Requesting an attributed token.",
   "loc.messages.Info_Exchanging": "Exchanging the attributed token for a NuGet API key.",
-  "loc.messages.Info_Success": "Obtained short-lived NuGet API key; available as output variable 'apiKey'."
+  "loc.messages.Info_Success": "Obtained short-lived NuGet API key; available as output variable 'apiKey'.",
+  "loc.messages.Error_UnexpectedFailure": "NuGet trusted publishing failed.",
+  "loc.messages.Info_ApiKeyReceived": "NuGet API key received and registered as a secret.",
+  "loc.messages.Info_AzureDevOpsTokenResponse": "Azure DevOps token endpoint returned HTTP %s.",
+  "loc.messages.Info_AttributedTokenReceived": "Azure DevOps attributed token received and registered as a secret.",
+  "loc.messages.Info_TokenServiceResponse": "NuGet token service returned HTTP %s.",
+  "loc.messages.Error_ResponseTooLarge": "The service response exceeded the maximum allowed size."
 }
