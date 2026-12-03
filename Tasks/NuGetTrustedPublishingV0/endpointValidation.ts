@@ -1,6 +1,7 @@
 import * as tl from "azure-pipelines-task-lib/task";
 
-export const audience = "c0ffee3b-811e-410f-b52d-08ceefd7fd35";
+// Default audience: the NuGet.org production app ID.
+export const audience = "c0ffee9b-cf8b-45bb-93b5-4d396cebdef3";
 
 // Each approved environment is an exact token service URL and audience pair.
 // Both the default and explicit :443 forms are listed so that URL spelling,
@@ -9,12 +10,12 @@ const approvedEnvironments: ReadonlyArray<{ urls: string[]; audience: string }> 
     {
         // DEV
         urls: ["https://dev.nugettest.org/api/v2/token", "https://dev.nugettest.org:443/api/v2/token"],
-        audience: audience 
+        audience: "c0ffee3b-811e-410f-b52d-08ceefd7fd35"
     },
     {
         // INT
         urls: ["https://int.nugettest.org/api/v2/token", "https://int.nugettest.org:443/api/v2/token"],
-        audience: audience
+        audience: "c0ffee6b-79e7-4d0b-833b-d69975c31f22"
     },
     {
         // PROD

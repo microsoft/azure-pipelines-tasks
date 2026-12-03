@@ -31,7 +31,7 @@
       "type": "string",
       "label": "ms-resource:loc.input.label.audience",
       "required": false,
-      "defaultValue": "c0ffee3b-811e-410f-b52d-08ceefd7fd35",
+      "defaultValue": "c0ffee9b-cf8b-45bb-93b5-4d396cebdef3",
       "helpMarkDown": "ms-resource:loc.input.help.audience",
       "groupName": "advanced"
     },

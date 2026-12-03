@@ -5,7 +5,7 @@ import * as tmrm from "azure-pipelines-task-lib/mock-run";
 const scenario = process.env["TRUSTED_PUBLISHING_TEST_CASE"] || "success";
 const runner = new tmrm.TaskMockRunner(path.join(__dirname, "..", "main.js"));
 runner.setInput("user", "contoso-bot");
-runner.setInput("audience", scenario === "invalidAudience" ? "https://unapproved.example" : "c0ffee3b-811e-410f-b52d-08ceefd7fd35");
+runner.setInput("audience", scenario === "invalidAudience" ? "https://unapproved.example" : "c0ffee9b-cf8b-45bb-93b5-4d396cebdef3");
 runner.setInput("tokenServiceUrl", scenario === "invalidUrl" ? "https://www.nuget.org:444/api/v2/token" : "https://www.nuget.org/api/v2/token");
 
 process.env["ENDPOINT_URL_SYSTEMVSSCONNECTION"] = "https://dev.azure.com/organization/";
@@ -40,7 +40,7 @@ runner.registerMock("./secureHttp", {
         requestCount++;
         if (requestCount === 1) {
             assert.strictEqual(url.origin, "https://dev.azure.com");
-            assert.strictEqual(url.pathname, "/organization/project-id/_apis/distributedtask/hubs/build/plans/plan-id/jobs/job-id/app/c0ffee3b-811e-410f-b52d-08ceefd7fd35/accesstoken");
+            assert.strictEqual(url.pathname, "/organization/project-id/_apis/distributedtask/hubs/build/plans/plan-id/jobs/job-id/app/c0ffee9b-cf8b-45bb-93b5-4d396cebdef3/accesstoken");
             assert.strictEqual(url.search, "?api-version=7.2-preview.1");
             assert.strictEqual(headers.Authorization, "Bearer job-token");
             assert.ok(registeredSecrets.includes("job-token"));

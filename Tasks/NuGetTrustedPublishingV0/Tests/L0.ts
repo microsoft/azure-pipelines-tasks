@@ -7,7 +7,9 @@ import { getRequestOptions } from "../secureHttp";
 import { validateTokenService } from "../endpointValidation";
 
 describe("NuGet trusted publishing endpoint security", function () {
-    const audience = "c0ffee3b-811e-410f-b52d-08ceefd7fd35";
+    const audience = "c0ffee9b-cf8b-45bb-93b5-4d396cebdef3";
+    const devAudience = "c0ffee3b-811e-410f-b52d-08ceefd7fd35";
+    const intAudience = "c0ffee6b-79e7-4d0b-833b-d69975c31f22";
     const endpoint = "https://www.nuget.org/api/v2/token";
 
     it("accepts only the production endpoint and audience", function () {
@@ -16,13 +18,20 @@ describe("NuGet trusted publishing endpoint security", function () {
     });
 
     it("accepts the DEV endpoint and audience", function () {
-        validateTokenService("https://dev.nugettest.org/api/v2/token", audience);
-        validateTokenService("https://dev.nugettest.org:443/api/v2/token", audience);
+        validateTokenService("https://dev.nugettest.org/api/v2/token", devAudience);
+        validateTokenService("https://dev.nugettest.org:443/api/v2/token", devAudience);
     });
 
     it("accepts the INT endpoint and audience", function () {
-        validateTokenService("https://int.nugettest.org/api/v2/token", audience);
-        validateTokenService("https://int.nugettest.org:443/api/v2/token", audience);
+        validateTokenService("https://int.nugettest.org/api/v2/token", intAudience);
+        validateTokenService("https://int.nugettest.org:443/api/v2/token", intAudience);
+    });
+
+    it("rejects an audience from a different environment", function () {
+        assert.throws(() => validateTokenService(endpoint, devAudience));
+        assert.throws(() => validateTokenService(endpoint, intAudience));
+        assert.throws(() => validateTokenService("https://dev.nugettest.org/api/v2/token", audience));
+        assert.throws(() => validateTokenService("https://int.nugettest.org/api/v2/token", devAudience));
     });
 
     it("rejects unapproved endpoint and audience combinations", function () {
@@ -53,7 +62,7 @@ describe("NuGet trusted publishing endpoint security", function () {
             "https://dev.nugettest.org.evil.example/api/v2/token"
         ];
         for (const url of urls) {
-            assert.throws(() => validateTokenService(url, audience));
+            assert.throws(() => validateTokenService(url, devAudience));
         }
         assert.throws(() => validateTokenService("https://dev.nugettest.org/api/v2/token", "https://dev.nugettest.org"));
     });

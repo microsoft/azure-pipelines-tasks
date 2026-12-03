@@ -7,7 +7,7 @@
   "loc.input.label.user": "NuGet.org user",
   "loc.input.help.user": "The NuGet.org account that owns the trusted publishing policy. This is an identifier, not a credential.",
   "loc.input.label.audience": "Audience",
-  "loc.input.help.audience": "The Azure first-party app ID for which Azure DevOps issues the attributed token. Must match an approved token service endpoint.",
+  "loc.input.help.audience": "The Azure first-party app ID for which Azure DevOps issues the attributed token. Defaults to the NuGet.org production app ID. Must match the environment of the token service URL.",
   "loc.input.label.tokenServiceUrl": "Token service URL",
   "loc.input.help.tokenServiceUrl": "The approved endpoint that exchanges the attributed token for a short-lived NuGet API key.",
   "loc.messages.Error_MissingAccessToken": "System.AccessToken is not available. Ensure the job has access to the OAuth token.",

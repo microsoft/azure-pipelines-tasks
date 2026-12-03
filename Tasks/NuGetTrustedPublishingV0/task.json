@@ -31,8 +31,8 @@
       "type": "string",
       "label": "Audience",
       "required": false,
-      "defaultValue": "c0ffee3b-811e-410f-b52d-08ceefd7fd35",
-      "helpMarkDown": "The Azure first-party app ID for which Azure DevOps issues the attributed token. Must match an approved token service endpoint.",
+      "defaultValue": "c0ffee9b-cf8b-45bb-93b5-4d396cebdef3",
+      "helpMarkDown": "The Azure first-party app ID for which Azure DevOps issues the attributed token. Defaults to the NuGet.org production app ID. Must match the environment of the token service URL.",
       "groupName": "advanced"
     },
     {
