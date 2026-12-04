@@ -193,21 +193,22 @@ describe('VsTestV3 sanitizeForLoggingCommand', function() {
     });
 });
 
-function makeLocationDiagnosticTlMock(vsTestLocation: string) {
+function makeLocationDiagnosticTlMock(vsTestLocation: string, extraInputs: { [name: string]: string } = {}, pathInputs: { [name: string]: string } = {}) {
     const inputs: { [name: string]: string } = {
         testSelector: 'testAssemblies',
         searchFolder: 'C:\\Sources',
         resultsFolder: 'TestResults',
         vstestLocationMethod: 'location',
-        vsTestLocation
+        vsTestLocation,
+        ...extraInputs
     };
 
     return {
         getInput: function(name: string) { return inputs[name]; },
         getBoolInput: function(_name: string) { return false; },
-        getPathInput: function(_name: string) { return undefined; },
+        getPathInput: function(name: string) { return pathInputs[name]; },
         getDelimitedInput: function(_name: string) { return ['**\\*Tests.dll']; },
-        filePathSupplied: function(_name: string) { return false; },
+        filePathSupplied: function(name: string) { return pathInputs[name] !== undefined; },
         getVariable: function(name: string) { return name === 'Agent.TempDirectory' ? 'C:\\AgentTemp' : undefined; },
         setVariable: function(_name: string, _value: string) {},
         getEndpointAuthorization: function(_id: string, _optional: boolean) { return { parameters: {} }; },
@@ -318,6 +319,130 @@ describe('VsTestV3 location diagnostics', function() {
         assert.deepStrictEqual(locationDiagnostics(output), [sanitizedDiagnostic]);
         assert.deepStrictEqual(unneutralizedLoggingCommands(output), []);
         assert.strictEqual(vsTestConfiguration.vsTestLocation, vsTestLocation);
+    });
+});
+
+describe('VsTestV3 untrusted input neutralization', function() {
+    this.timeout(10000);
+
+    // Inert markers: shaped like logging commands, but they do not name real commands.
+    // They begin new output lines (LF and CRLF) and also appear mid-line.
+    const hostileValue = 'Name=CONTROL\n##vso[inert.marker]one\r\n##VSO[inert.marker]two ##[inert]three';
+    const neutralizedValue = 'Name=CONTROL\n##_vso[inert.marker]one\r\n##_vso[inert.marker]two ##_[inert]three';
+    const ordinaryFilter = 'Name~Smoke&Priority=1|FullyQualifiedName!~Slow';
+
+    before(function() {
+        libMocker.enable({ useCleanCache: true, warnOnUnregistered: false });
+    });
+
+    after(function() {
+        libMocker.disable();
+    });
+
+    afterEach(function() {
+        libMocker.deregisterAll();
+        libMocker.resetCache();
+    });
+
+    function registerMocks(inputs: { [name: string]: string }, pathInputs: { [name: string]: string } = {}) {
+        libMocker.registerMock('azure-pipelines-task-lib/task', makeLocationDiagnosticTlMock('C:\\Tools\\testplatform', inputs, pathInputs));
+        libMocker.registerMock('azure-pipelines-task-lib/toolrunner', {});
+        libMocker.registerMock('./helpers', makeLocationDiagnosticHelpersMock());
+        libMocker.registerMock('./cieventlogger', { publishEvent: function() {}, publishTelemetry: function() {} });
+        libMocker.registerMock('./versionfinder', {
+            getVsTestRunnerDetails: function(config: any) {
+                config.vsTestVersionDetails = { isResponseFileSupported: function() { return false; } };
+            }
+        });
+        libMocker.registerMock('regedit', mockRegedit);
+    }
+
+    function unneutralizedLoggingCommands(lines: string[]): string[] {
+        return lines.filter(line => /##vso\[|##\[/i.test(line));
+    }
+
+    const hostileInputs = {
+        testFiltercriteria: hostileValue,
+        otherConsoleOptions: hostileValue,
+        overrideTestrunParameters: hostileValue,
+        testRunTitle: hostileValue,
+        searchFolder: hostileValue,
+        pathtoCustomTestAdapters: hostileValue
+    };
+    const hostilePathInputs = { runSettingsFile: hostileValue };
+
+    function assertNeutralizedPath(actual: string) {
+        // path.resolve prefixes the working directory; the payload must survive only in neutralized form.
+        assert.ok(actual.includes('##_vso[inert.marker]one'), 'neutralized marker is kept in the resolved path');
+        assert.ok(!/##vso\[/i.test(actual), 'path still contains a logging command marker');
+    }
+
+    it('taskinputparser neutralizes the filter and free-text inputs for both logging and the tool', function() {
+        registerMocks(hostileInputs, hostilePathInputs);
+        const taskInputParser = require('../taskinputparser') as typeof import('../taskinputparser');
+        let config: any;
+
+        const output = captureConsoleLog(() => {
+            config = taskInputParser.getvsTestConfigurations();
+        });
+
+        assert.strictEqual(config.testcaseFilter, neutralizedValue);
+        assert.strictEqual(config.otherConsoleOptions, neutralizedValue);
+        assert.strictEqual(config.overrideTestrunParameters, neutralizedValue);
+        assert.strictEqual(config.testRunTitle, neutralizedValue);
+        assertNeutralizedPath(config.testDropLocation);
+        assertNeutralizedPath(config.pathtoCustomTestAdapters);
+        assertNeutralizedPath(config.settingsFile);
+        assert.ok(output.some(line => line.startsWith('testFilterCriteriaInput:')), 'filter diagnostic is still logged');
+        assert.deepStrictEqual(unneutralizedLoggingCommands(output), []);
+    });
+
+    it('inputparser neutralizes the filter and free-text inputs for both logging and the data contract', function() {
+        registerMocks(hostileInputs, hostilePathInputs);
+        const inputParser = require('../inputparser') as typeof import('../inputparser');
+        let contract: any;
+
+        const output = captureConsoleLog(() => {
+            contract = inputParser.parseInputsForNonDistributedTestRun();
+        });
+
+        assert.strictEqual(contract.TestSelectionSettings.TestCaseFilter, neutralizedValue);
+        assert.strictEqual(contract.ExecutionSettings.AdditionalConsoleParameters, neutralizedValue);
+        assert.strictEqual(contract.ExecutionSettings.OverridenParameters, neutralizedValue);
+        assert.strictEqual(contract.TestReportingSettings.TestRunTitle, neutralizedValue);
+        assertNeutralizedPath(contract.TestSelectionSettings.SearchFolder);
+        assertNeutralizedPath(contract.ExecutionSettings.PathToCustomTestAdapters);
+        assertNeutralizedPath(contract.ExecutionSettings.SettingsFile);
+        assert.ok(output.some(line => line.startsWith('testFilterCriteriaInput:')), 'filter diagnostic is still logged');
+        assert.deepStrictEqual(unneutralizedLoggingCommands(output), []);
+    });
+
+    it('leaves an ordinary filter unchanged in both parsers', function() {
+        registerMocks({ testFiltercriteria: ordinaryFilter });
+        const taskInputParser = require('../taskinputparser') as typeof import('../taskinputparser');
+        const inputParser = require('../inputparser') as typeof import('../inputparser');
+        let config: any;
+        let contract: any;
+
+        const output = captureConsoleLog(() => {
+            config = taskInputParser.getvsTestConfigurations();
+            contract = inputParser.parseInputsForNonDistributedTestRun();
+        });
+
+        assert.strictEqual(config.testcaseFilter, ordinaryFilter);
+        assert.strictEqual(contract.TestSelectionSettings.TestCaseFilter, ordinaryFilter);
+        assert.ok(output.includes('testFilterCriteriaInput:' + ordinaryFilter));
+    });
+
+    it('accepts an unset filter and free-text inputs', function() {
+        registerMocks({});
+        const taskInputParser = require('../taskinputparser') as typeof import('../taskinputparser');
+        const inputParser = require('../inputparser') as typeof import('../inputparser');
+
+        assert.doesNotThrow(() => captureConsoleLog(() => {
+            taskInputParser.getvsTestConfigurations();
+            inputParser.parseInputsForNonDistributedTestRun();
+        }));
     });
 });
 

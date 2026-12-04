@@ -101,7 +101,7 @@ function getTestSelectionInputs(inputDataContract : idc.InputDataContract) : idc
         case 'testassemblies':
             console.log(tl.loc('testSelectorInput', tl.loc('testAssembliesSelector')));
 
-            inputDataContract.TestSelectionSettings.TestCaseFilter = tl.getInput('testFiltercriteria');
+            inputDataContract.TestSelectionSettings.TestCaseFilter = sanitizeForLoggingCommand(tl.getInput('testFiltercriteria'));
             console.log(tl.loc('testFilterCriteriaInput', inputDataContract.TestSelectionSettings.TestCaseFilter));
             break;
 
@@ -119,7 +119,7 @@ function getTestSelectionInputs(inputDataContract : idc.InputDataContract) : idc
             break;
     }
 
-    inputDataContract.TestSelectionSettings.SearchFolder = tl.getInput('searchFolder');
+    inputDataContract.TestSelectionSettings.SearchFolder = sanitizeForLoggingCommand(tl.getInput('searchFolder'));
     if (!utils.Helper.isNullOrWhitespace(inputDataContract.TestSelectionSettings.SearchFolder)) {
         inputDataContract.TestSelectionSettings.SearchFolder = path.resolve(inputDataContract.TestSelectionSettings.SearchFolder);
     }
@@ -166,7 +166,7 @@ function getTargetBinariesSettings(inputDataContract : idc.InputDataContract) : 
 
 function getTestReportingSettings(inputDataContract : idc.InputDataContract) : idc.InputDataContract {
     inputDataContract.TestReportingSettings = <idc.TestReportingSettings>{};
-    inputDataContract.TestReportingSettings.TestRunTitle = tl.getInput('testRunTitle');
+    inputDataContract.TestReportingSettings.TestRunTitle = sanitizeForLoggingCommand(tl.getInput('testRunTitle'));
     inputDataContract.TestReportingSettings.TestRunSystem = 'VSTS - vstest';
 
     const resultsDir = path.resolve(tl.getVariable('Agent.TempDirectory'), tl.getInput('resultsFolder'));
@@ -343,13 +343,13 @@ function getExecutionSettings(inputDataContract : idc.InputDataContract) : idc.I
     inputDataContract.ExecutionSettings = <idc.ExecutionSettings>{};
 
     if (tl.filePathSupplied('runSettingsFile')) {
-        inputDataContract.ExecutionSettings.SettingsFile = path.resolve(tl.getPathInput('runSettingsFile'));
+        inputDataContract.ExecutionSettings.SettingsFile = path.resolve(sanitizeForLoggingCommand(tl.getPathInput('runSettingsFile')));
         console.log(tl.loc('runSettingsFileInput', inputDataContract.ExecutionSettings.SettingsFile));
     }
 
     inputDataContract.ExecutionSettings.TempFolder = utils.Helper.GetTempFolder();
 
-    inputDataContract.ExecutionSettings.OverridenParameters = tl.getInput('overrideTestrunParameters');
+    inputDataContract.ExecutionSettings.OverridenParameters = sanitizeForLoggingCommand(tl.getInput('overrideTestrunParameters'));
     tl.debug(`OverrideTestrunParameters set to ${inputDataContract.ExecutionSettings.OverridenParameters}`);
 
     inputDataContract.ExecutionSettings.AssemblyLevelParallelism = tl.getBoolInput('runInParallel');
@@ -363,7 +363,7 @@ function getExecutionSettings(inputDataContract : idc.InputDataContract) : idc.I
         tl.warning(tl.loc('runTestInIsolationNotSupported'));
     }
 
-    inputDataContract.ExecutionSettings.PathToCustomTestAdapters = tl.getInput('pathtoCustomTestAdapters');
+    inputDataContract.ExecutionSettings.PathToCustomTestAdapters = sanitizeForLoggingCommand(tl.getInput('pathtoCustomTestAdapters'));
 
     if (!utils.Helper.isNullOrWhitespace(inputDataContract.ExecutionSettings.PathToCustomTestAdapters)) {
         inputDataContract.ExecutionSettings.PathToCustomTestAdapters = path.resolve(inputDataContract.ExecutionSettings.PathToCustomTestAdapters);
@@ -386,7 +386,7 @@ function getExecutionSettings(inputDataContract : idc.InputDataContract) : idc.I
         tl.warning(tl.loc('uitestsparallel'));
     }
 
-    inputDataContract.ExecutionSettings.AdditionalConsoleParameters = tl.getInput('otherConsoleOptions');
+    inputDataContract.ExecutionSettings.AdditionalConsoleParameters = sanitizeForLoggingCommand(tl.getInput('otherConsoleOptions'));
     console.log(tl.loc('otherConsoleOptionsInput', inputDataContract.ExecutionSettings.AdditionalConsoleParameters));
 
     if (serverBasedRun && inputDataContract.ExecutionSettings.AdditionalConsoleParameters) {
