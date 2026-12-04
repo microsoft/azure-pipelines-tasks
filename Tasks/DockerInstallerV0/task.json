@@ -14,7 +14,7 @@
   "version": {
     "Major": 0,
     "Minor": 283,
-    "Patch": 0
+    "Patch": 1
   },
   "demands": [],
   "satisfies": [
@@ -27,7 +27,7 @@
       "label": "Docker Version",
       "type": "string",
       "required": true,
-      "helpMarkDown": "Specify the version of Docker CLI to install",
+      "helpMarkDown": "Specify the version of Docker CLI to install, or 'latest' to resolve the latest stable version available for the download platform and architecture. 'latest' requires release type 'stable'.",
       "defaultValue": "28.5.2"
     },
     {
@@ -65,6 +65,10 @@
     "DownloadDockerFailedFromLocation": "Failed to download docker from location %s. Error %s",
     "DockerNotFoundInFolder": "Docker executable not found in path %s",
     "DockerDownloadFailed": "Failed to download Docker from location %s. Error %s",
-    "VerifyDockerInstallation": "Verifying docker installation..."
+    "VerifyDockerInstallation": "Verifying docker installation...",
+    "LatestRequiresStable": "Docker version 'latest' is supported only with release type 'stable'. Specify an explicit version for other release types.",
+    "ResolvedDockerVersion": "Resolved latest stable Docker CLI version: %s",
+    "NoStableDockerVersion": "No stable Docker CLI archive was found at %s.",
+    "ResolveDockerVersionFailed": "Failed to resolve the latest stable Docker CLI version from %s. Error %s"
   }
 }
