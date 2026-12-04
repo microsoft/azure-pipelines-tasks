@@ -2,6 +2,7 @@ import fs = require('fs');
 import assert = require('assert');
 import path = require('path');
 import * as ttm from 'azure-pipelines-task-lib/mock-test';
+import { selectLatestStableVersion } from '../src/version';
 
 describe('DockerInstallerV0 Suite', function () {
     this.timeout(60000);
@@ -35,10 +36,11 @@ describe('DockerInstallerV0 Suite', function () {
         cached: boolean,
         platform: string = 'Linux',
         featureValue?: string,
-        failure?: 'download' | 'verify' | 'telemetry'
+        failure?: 'download' | 'verify' | 'telemetry' | 'index',
+        latest?: { listing: string; architecture?: string }
     ): Promise<ttm.MockTestRunner> {
         const previousTestCase = process.env['DOCKER_INSTALLER_TEST_CASE'];
-        process.env['DOCKER_INSTALLER_TEST_CASE'] = JSON.stringify({ releaseType, cached, platform, featureValue, failure });
+        process.env['DOCKER_INSTALLER_TEST_CASE'] = JSON.stringify({ releaseType, cached, platform, featureValue, failure, latest });
         try {
             const tr = new ttm.MockTestRunner(path.join(__dirname, 'L0ReleaseType.js'));
             await tr.runAsync();
@@ -214,4 +216,92 @@ describe('DockerInstallerV0 Suite', function () {
         assert(tr.stdOutContained('Unable to publish DockerInstallerV0 release-type validation telemetry.'), tr.stdout);
         assert(!tr.stdOutContained('##vso[telemetry.publish '), tr.stdout);
     });
+    const listing = [
+        '<a href="docker-29.9.99.tgz">docker-29.9.99.tgz</a>',
+        "<a href='docker-29.10.1.tgz'>docker-29.10.1.tgz</a>",
+        '<a href="docker-29.10.0.tgz">docker-29.10.0.tgz</a>',
+        '<a href="docker-29.10.1.tgz">duplicate</a>',
+        '<a href="docker-100.0.0-rc.1.tgz">prerelease</a>',
+        '<a href="docker-100.0.0.tgz.sha256">checksum</a>',
+        '<a href="../docker-100.0.0.tgz">parent link</a>',
+        '<a href="https://example.invalid/docker-100.0.0.tgz">external link</a>',
+        '<a href="docker-100.0.0.zip">other platform</a>',
+        '<a href="docker-9007199254740992.0.0.tgz">invalid version</a>',
+        '<a href="docker-099.0.0.tgz">noncanonical version</a>',
+        '<a href="other">docker-200.0.0.tgz</a>'
+    ].join('\n');
+
+    it('Selects the latest stable archive numerically, independent of order', () => {
+        assert.strictEqual(selectLatestStableVersion(listing, '.tgz'), '29.10.1');
+        assert.strictEqual(selectLatestStableVersion(listing.split('\n').reverse().join('\n'), '.tgz'), '29.10.1');
+        assert.strictEqual(selectLatestStableVersion(listing, '.zip'), '100.0.0');
+        assert.strictEqual(selectLatestStableVersion('<a href="docker-30.0.0.tgz">30</a>\n' + listing, '.tgz'), '30.0.0');
+        assert.strictEqual(selectLatestStableVersion('<a href="docker-29.10.100.tgz">patch</a>\n' + listing, '.tgz'), '29.10.100');
+    });
+
+    for (const invalid of ['', '<html>Service unavailable</html>', '<a href="docker-99.0.0-rc.1.tgz">rc</a>', '<a href="docker-99.0.0.tgz.sha256">sha</a>']) {
+        it('Returns no stable version for an invalid or empty listing: ' + JSON.stringify(invalid), () => {
+            assert.strictEqual(selectLatestStableVersion(invalid, '.tgz'), undefined);
+        });
+    }
+
+    for (const {platform, architecture, directory, extension} of [
+        {platform:'Linux', architecture:'x64', directory:'linux/static/stable/x86_64/', extension:'.tgz'},
+        {platform:'Linux', architecture:'arm', directory:'linux/static/stable/armhf/', extension:'.tgz'},
+        {platform:'Linux', architecture:'arm64', directory:'linux/static/stable/aarch64/', extension:'.tgz'},
+        {platform:'Darwin', architecture:'x64', directory:'mac/static/stable/x86_64/', extension:'.tgz'},
+        {platform:'Windows_NT', architecture:'x64', directory:'win/static/stable/x86_64/', extension:'.zip'}
+    ]) {
+        for (const cached of [true, false]) {
+            it('Resolves latest before a cache ' + (cached ? 'hit' : 'miss') + ' on ' + platform + '/' + architecture, async () => {
+                const html = '<a href="docker-29.101.0' + extension + '">archive</a>';
+                const tr = await runReleaseType('stable', cached, platform, 'true', undefined, {listing:html, architecture});
+                assert(tr.succeeded, tr.stdout + tr.stderr);
+                const index = 'downloadIndex: https://download.docker.com/' + directory;
+                const cache = 'findLocalTool: docker-stable, 29.101.0';
+                assert(tr.stdOutContained(index), tr.stdout);
+                assert(tr.stdOutContained(cache), tr.stdout);
+                assert(tr.stdout.indexOf(index) < tr.stdout.indexOf(cache), tr.stdout);
+                assert(tr.stdOutContained('ResolvedDockerVersion'), tr.stdout);
+                assert(tr.stdOutContained('removeIndex:'), tr.stdout);
+                assert.strictEqual(tr.stdOutContained('downloadTool:'), !cached, tr.stdout);
+                if (!cached) {
+                    assert(tr.stdOutContained('downloadTool: https://download.docker.com/' + directory + 'docker-29.101.0' + extension), tr.stdout);
+                    assert(tr.stdOutContained('cacheFile: docker-stable, 29.101.0'), tr.stdout);
+                }
+            });
+        }
+    }
+
+    for (const releaseType of ['edge', 'test', 'nightly', '../invalid']) {
+        it('Rejects latest with ' + releaseType + ' before network or cache even with legacy validation disabled', async () => {
+            const tr = await runReleaseType(releaseType, true, 'Linux', 'false', undefined, {listing});
+            assert(tr.failed, tr.stdout + tr.stderr);
+            assert(tr.stdOutContained('LatestRequiresStable'), tr.stdout);
+            assert(!tr.stdOutContained('downloadIndex:'), tr.stdout);
+            assertNoInstallOperations(tr);
+        });
+    }
+
+    it('Fails closed when the stable index cannot be downloaded', async () => {
+        const tr = await runReleaseType('stable', true, 'Linux', 'true', 'index', {listing});
+        assert(tr.failed, tr.stdout + tr.stderr);
+        assert(tr.stdOutContained('ResolveDockerVersionFailed'), tr.stdout);
+        assertNoInstallOperations(tr);
+    });
+
+    it('Fails closed and removes the index when no stable archive exists', async () => {
+        const tr = await runReleaseType('stable', true, 'Linux', 'true', undefined, {listing:''});
+        assert(tr.failed, tr.stdout + tr.stderr);
+        assert(tr.stdOutContained('NoStableDockerVersion'), tr.stdout);
+        assert(tr.stdOutContained('removeIndex:'), tr.stdout);
+        assertNoInstallOperations(tr);
+    });
+
+    it('Does not query the download index for an explicit version', async () => {
+        const tr = await runReleaseType('stable', true, 'Linux', 'true');
+        assertInstallOperations(tr, 'stable', true);
+        assert(!tr.stdOutContained('downloadIndex:'), tr.stdout);
+    });
+
 });
