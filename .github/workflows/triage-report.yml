@@ -99,9 +99,7 @@ jobs:
       # Install runtime deps from the internal Microsoft package feed proxy
       # (https://packagefeedproxy.microsoft.io/npm/) instead of the public npm
       # registry. We install in an isolated directory outside the checkout so
-      # npm uses only this local .npmrc (the repo root .npmrc, which sets
-      # always-auth=true and would force auth, is not on npm's config search
-      # path from here).
+      # npm uses only this local .npmrc, not the repository's registry.
       - name: Install dependencies
         run: |
           mkdir -p "$RUNNER_TEMP/triage"

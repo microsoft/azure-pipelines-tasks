@@ -1536,9 +1536,7 @@ namespace BuildConfigGen
                 string targetPath = Path.Combine(taskOutput, ".npmrc");
                 ensureUpdateModeVerifier!.WriteAllText(targetPath, @"scripts-prepend-node-path=true
 
-registry=https://pkgs.dev.azure.com/mseng/PipelineTools/_packaging/PipelineTools_PublicPackages/npm/registry/
-
-always-auth=true", false);
+registry=https://pkgs.dev.azure.com/artifacts-public/AzurePipelines/_packaging/tasks/npm/registry/", false);
             }
         }
 
