@@ -13,6 +13,15 @@ Function CmdletHasMember($memberName) {
     return $publishParameters
 }
 
+# Match azure-pipelines-task-lib TaskCommand.escape for logging-command properties.
+Function Escape-LoggingCommandProperty([string]$Value) {
+    if ([string]::IsNullOrEmpty($Value)) {
+        return $Value
+    }
+
+    return $Value.Replace('%', '%AZP25').Replace([string][char]13, '%0D').Replace([string][char]10, '%0A').Replace(']', '%5D').Replace(';', '%3B')
+}
+
 Write-Verbose "Entering script PublishTestResults.ps1"
 
 try {
@@ -96,6 +105,14 @@ try
         $testRunSystem = "VSTS - PTR";
         $publishResultsOption = Convert-String $publishRunAttachments Boolean
         $mergeResults = Convert-String $mergeTestResults Boolean
+        if ($switchToPowerShell -ine "true") {
+            $testRunner = Escape-LoggingCommandProperty $testRunner
+            $matchingTestResultsFiles = Escape-LoggingCommandProperty $matchingTestResultsFiles
+            $platform = Escape-LoggingCommandProperty $platform
+            $configuration = Escape-LoggingCommandProperty $configuration
+            $testRunTitle = Escape-LoggingCommandProperty $testRunTitle
+            $testRunSystem = Escape-LoggingCommandProperty $testRunSystem
+        }
         Write-Verbose "Calling Publish-TestResults"
         
         $publishRunLevelAttachmentsExists = CmdletHasMember "PublishRunLevelAttachments"

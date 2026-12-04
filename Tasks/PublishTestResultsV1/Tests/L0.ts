@@ -1,6 +1,7 @@
 import Q = require('q');
 import assert = require('assert');
 import path = require('path');
+import cp = require('child_process');
 const ff = require(path.join(__dirname, '..', 'find-files-legacy.js'));
 import { MockTestRunner } from 'azure-pipelines-task-lib/mock-test';
 
@@ -185,6 +186,92 @@ describe('PublishTestResultsV1 Find files legacy suite', function () {
     });
 
 });
+
+describe('PublishTestResultsV1 logging-command property encoding', function () {
+    this.timeout(parseInt(process.env.TASK_TEST_TIMEOUT) || 20000);
+
+    const powershellExe = process.platform === 'win32' ? 'powershell.exe' : 'pwsh';
+
+    before(function () {
+        const probe = cp.spawnSync(powershellExe, ['-NoProfile', '-NonInteractive', '-Command', 'exit 0']);
+        if (probe.error) {
+            this.skip();
+        }
+    });
+
+    it('Escape-LoggingCommandProperty matches task-lib replacements', function () {
+        const cases = [
+            'PTR_CONTROL',
+            '',
+            '%',
+            '%0A',
+            'a\nb',
+            'a\rb',
+            'a]b',
+            'a;b',
+            '%\r\n];'
+        ];
+        const actual = escapeWithTaskPs1(cases);
+        const expected = cases.map(taskLibEscape);
+        assert.deepEqual(actual, expected);
+    });
+
+    it('results.publish Write-Host stays one line when title contains LF', function () {
+        const title = 'PTR_CONTROL\ntrailing';
+        const escaped = escapeWithTaskPs1([title])[0];
+        const command = '##vso[results.publish type=JUnit;mergeResults=False;publishRunAttachments=True;resultFiles=results.xml;platform=;config=;testRunSystem=VSTS - PTR;runTitle=' + escaped + ';]';
+        assert.strictEqual(command.indexOf('\n'), -1, 'logging command must not contain LF');
+        assert.strictEqual(command.indexOf('\r'), -1, 'logging command must not contain CR');
+        assert(command.indexOf('%0A') >= 0, 'newline in runTitle should be encoded as %0A');
+    });
+});
+
+function taskLibEscape(value: string): string {
+    if (!value) {
+        return value;
+    }
+
+    return value.replace(/%/g, '%AZP25').replace(/\r/g, '%0D').replace(/\n/g, '%0A').replace(/]/g, '%5D').replace(/;/g, '%3B');
+}
+
+function escapeWithTaskPs1(values: string[]): string[] {
+    const taskPs1 = path.join(__dirname, '..', 'PublishTestResults.ps1');
+    const harness = [
+        "$ErrorActionPreference = 'Stop'",
+        '$raw = Get-Content -LiteralPath $env:PTR_V1_PS1 -Raw -Encoding UTF8',
+        "$start = $raw.IndexOf('Function Escape-LoggingCommandProperty')",
+        "if ($start -lt 0) { throw 'Escape-LoggingCommandProperty not found' }",
+        "$end = $raw.IndexOf('Write-Verbose', $start)",
+        "if ($end -le $start) { throw 'Escape-LoggingCommandProperty terminator not found' }",
+        'Invoke-Expression $raw.Substring($start, $end - $start)',
+        '$inputs = $env:PTR_V1_CASES | ConvertFrom-Json',
+        '$outputs = New-Object System.Collections.Generic.List[string]',
+        'foreach ($item in @($inputs)) { [void]$outputs.Add([string](Escape-LoggingCommandProperty $item)) }',
+        'ConvertTo-Json -Compress -InputObject @($outputs.ToArray())'
+    ].join('\n');
+
+    const result = cp.spawnSync(powershellExeName(), ['-NoProfile', '-NonInteractive', '-Command', harness], {
+        env: Object.assign({}, process.env, {
+            PTR_V1_PS1: taskPs1,
+            PTR_V1_CASES: JSON.stringify(values)
+        }),
+        encoding: 'utf8'
+    });
+
+    if (result.error) {
+        throw result.error;
+    }
+    if (result.status !== 0) {
+        throw new Error('PowerShell escape harness failed: ' + (result.stderr || result.stdout || ('exit ' + result.status)));
+    }
+
+    const parsed = JSON.parse((result.stdout || '').trim());
+    return Array.isArray(parsed) ? parsed : [parsed];
+}
+
+function powershellExeName(): string {
+    return process.platform === 'win32' ? 'powershell.exe' : 'pwsh';
+}
 
 function posixFormat(p: string): string {
     let path_regex = /\/\//;
