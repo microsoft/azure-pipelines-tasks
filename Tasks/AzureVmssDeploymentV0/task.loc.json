@@ -14,8 +14,8 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 0,
-    "Minor": 282,
-    "Patch": 2
+    "Minor": 284,
+    "Patch": 0
   },
   "demands": [],
   "minimumAgentVersion": "2.209.0",
@@ -170,9 +170,6 @@
       "target": "main.js",
       "argumentFormat": ""
     },
-    "Node10": {
-      "target": "main.js"
-    },
     "Node20_1": {
       "target": "main.js",
       "argumentFormat": ""
@@ -236,6 +233,7 @@
     "ScriptArgsSanitizedBash": "ms-resource:loc.messages.ScriptArgsSanitizedBash",
     "InvalidWindowsCustomScript": "ms-resource:loc.messages.InvalidWindowsCustomScript",
     "WindowsScriptPayloadTooLarge": "ms-resource:loc.messages.WindowsScriptPayloadTooLarge",
-    "WindowsScriptCleanupFailed": "ms-resource:loc.messages.WindowsScriptCleanupFailed"
+    "WindowsScriptCleanupFailed": "ms-resource:loc.messages.WindowsScriptCleanupFailed",
+    "InputContainsUnsupportedText": "ms-resource:loc.messages.InputContainsUnsupportedText"
   }
 }

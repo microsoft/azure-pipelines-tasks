@@ -22,15 +22,12 @@
     "@types/mocha": "^5.2.7",
     "@types/node": "^24.10.0",
     "@types/uuid": "^8.3.0",
-    "azure-pipelines-task-lib": "^5.280.3",
-    "azure-pipelines-tasks-ios-signing-common": "^2.281.0",
-    "azure-pipelines-tasks-utility-common": "^3.281.0",
-    "azure-pipelines-tool-lib": "^2.281.0"
+    "azure-pipelines-task-lib": "^5.283.3",
+    "azure-pipelines-tasks-ios-signing-common": "^2.284.0",
+    "azure-pipelines-tasks-utility-common": "^3.284.0",
+    "azure-pipelines-tool-lib": "^2.283.0"
   },
   "devDependencies": {
     "typescript": "^5.7.2"
-  },
-  "overrides": {
-    "form-data": "^4.0.6"
   }
 }

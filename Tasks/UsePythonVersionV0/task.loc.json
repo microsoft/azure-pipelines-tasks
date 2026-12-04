@@ -14,8 +14,8 @@
   "minimumAgentVersion": "2.182.1",
   "version": {
     "Major": 0,
-    "Minor": 281,
-    "Patch": 0
+    "Minor": 284,
+    "Patch": 1
   },
   "demands": [],
   "instanceNameFormat": "ms-resource:loc.instanceNameFormat",
@@ -79,7 +79,9 @@
       "options": {
         "x86": "x86",
         "x64": "x64",
-        "arm64": "arm64"
+        "arm64": "arm64",
+        "x64-freethreaded": "x64-freethreaded",
+        "arm64-freethreaded": "arm64-freethreaded"
       }
     }
   ],
@@ -121,7 +123,8 @@
     "MissingGithubToken": "ms-resource:loc.messages.MissingGithubToken",
     "DownloadNotFound": "ms-resource:loc.messages.DownloadNotFound",
     "ManifestDownloadFailed": "ms-resource:loc.messages.ManifestDownloadFailed",
-    "DownloadFailed": "ms-resource:loc.messages.DownloadFailed"
+    "DownloadFailed": "ms-resource:loc.messages.DownloadFailed",
+    "InvalidArchitecture": "ms-resource:loc.messages.InvalidArchitecture"
   },
   "restrictions": {
     "commands": {
