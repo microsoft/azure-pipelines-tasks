@@ -8,7 +8,7 @@ import * as ci from './cieventlogger';
 import * as versionFinder from './versionfinder';
 import { AreaCodes, ResultMessages } from './constants';
 import * as uuid from 'uuid';
-import { sanitizeForLoggingCommand } from './sanitize';
+import { neutralizeLoggingCommandMarker, sanitizeForLoggingCommand } from './sanitize';
 const regedit = require('regedit');
 
 export function getvsTestConfigurations() {
@@ -77,7 +77,7 @@ function initTestConfigurations(testConfiguration: models.TestConfigurations) {
     testConfiguration.testSelection = tl.getInput('testSelector');
     getTestSelectorBasedInputs(testConfiguration);
 
-    testConfiguration.testDropLocation = sanitizeForLoggingCommand(tl.getInput('searchFolder'));
+    testConfiguration.testDropLocation = neutralizeLoggingCommandMarker(tl.getInput('searchFolder'));
     if (!utils.Helper.isNullOrWhitespace(testConfiguration.testDropLocation)) {
         testConfiguration.testDropLocation = path.resolve(testConfiguration.testDropLocation);
     }
@@ -87,13 +87,13 @@ function initTestConfigurations(testConfiguration: models.TestConfigurations) {
     }
     console.log(tl.loc('searchFolderInput', testConfiguration.testDropLocation));
 
-    testConfiguration.settingsFile = sanitizeForLoggingCommand(tl.getPathInput('runSettingsFile'));
+    testConfiguration.settingsFile = neutralizeLoggingCommandMarker(tl.getPathInput('runSettingsFile'));
     if (!utils.Helper.isNullOrWhitespace(testConfiguration.settingsFile)) {
         testConfiguration.settingsFile = path.resolve(testConfiguration.settingsFile);
     }
     console.log(tl.loc('runSettingsFileInput', testConfiguration.settingsFile));
 
-    testConfiguration.overrideTestrunParameters = sanitizeForLoggingCommand(tl.getInput('overrideTestrunParameters'));
+    testConfiguration.overrideTestrunParameters = neutralizeLoggingCommandMarker(tl.getInput('overrideTestrunParameters'));
 
     testConfiguration.runInParallel = tl.getBoolInput('runInParallel');
     console.log(tl.loc('runInParallelInput', testConfiguration.runInParallel));
@@ -105,7 +105,7 @@ function initTestConfigurations(testConfiguration: models.TestConfigurations) {
     logWarningForWER(testConfiguration.runUITests);
     testConfiguration.tiaConfig = getTiaConfiguration();
 
-    testConfiguration.pathtoCustomTestAdapters = sanitizeForLoggingCommand(tl.getInput('pathtoCustomTestAdapters'));
+    testConfiguration.pathtoCustomTestAdapters = neutralizeLoggingCommandMarker(tl.getInput('pathtoCustomTestAdapters'));
     if (!utils.Helper.isNullOrWhitespace(testConfiguration.pathtoCustomTestAdapters)) {
         testConfiguration.pathtoCustomTestAdapters = path.resolve(testConfiguration.pathtoCustomTestAdapters);
     }
@@ -116,7 +116,7 @@ function initTestConfigurations(testConfiguration: models.TestConfigurations) {
 
     console.log(tl.loc('pathToCustomAdaptersInput', testConfiguration.pathtoCustomTestAdapters));
 
-    testConfiguration.otherConsoleOptions = sanitizeForLoggingCommand(tl.getInput('otherConsoleOptions'));
+    testConfiguration.otherConsoleOptions = neutralizeLoggingCommandMarker(tl.getInput('otherConsoleOptions'));
     console.log(tl.loc('otherConsoleOptionsInput', testConfiguration.otherConsoleOptions));
 
     testConfiguration.codeCoverageEnabled = tl.getBoolInput('codeCoverageEnabled');
@@ -127,7 +127,7 @@ function initTestConfigurations(testConfiguration: models.TestConfigurations) {
 
     testConfiguration.buildConfig = tl.getInput('configuration');
     testConfiguration.buildPlatform = tl.getInput('platform');
-    testConfiguration.testRunTitle = sanitizeForLoggingCommand(tl.getInput('testRunTitle'));
+    testConfiguration.testRunTitle = neutralizeLoggingCommandMarker(tl.getInput('testRunTitle'));
 
     // Rerun information
     testConfiguration.rerunFailedTests = tl.getBoolInput('rerunFailedTests');
@@ -303,7 +303,7 @@ function getTestSelectorBasedInputs(testConfiguration: models.TestConfigurations
             testConfiguration.sourceFilter = tl.getDelimitedInput('testAssemblyVer2', '\n', true);
             console.log(tl.loc('testAssemblyFilterInput', sanitizeForLoggingCommand(testConfiguration.sourceFilter.toString())));
 
-            testConfiguration.testcaseFilter = sanitizeForLoggingCommand(tl.getInput('testFiltercriteria'));
+            testConfiguration.testcaseFilter = neutralizeLoggingCommandMarker(tl.getInput('testFiltercriteria'));
             console.log(tl.loc('testFilterCriteriaInput', testConfiguration.testcaseFilter));
             break;
         case 'testrun':

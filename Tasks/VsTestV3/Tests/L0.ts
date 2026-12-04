@@ -3,7 +3,7 @@ import * as assert from 'assert';
 import * as tl from 'azure-pipelines-task-lib';
 import * as fs from 'fs';
 import * as libMocker from 'azure-pipelines-task-lib/lib-mocker';
-import { sanitizeForLoggingCommand } from '../sanitize';
+import { neutralizeLoggingCommandMarker, sanitizeForLoggingCommand } from '../sanitize';
 
 describe('VsTest Suite', function() {
     this.timeout(90000);
@@ -193,6 +193,22 @@ describe('VsTestV3 sanitizeForLoggingCommand', function() {
     });
 });
 
+describe('VsTestV3 neutralizeLoggingCommandMarker', function() {
+    it('rewrites only the logging command marker, in any case and position', function() {
+        assert.strictEqual(
+            neutralizeLoggingCommandMarker('Name=X ##vso[a]1\n##VSO[b]2 ##[warning]w ## text'),
+            'Name=X ##_vso[a]1\n##_vso[b]2 ##[warning]w ## text'
+        );
+    });
+
+    it('leaves ordinary values, near misses and unset values unchanged', function() {
+        assert.strictEqual(neutralizeLoggingCommandMarker('Name~Smoke&Priority=1'), 'Name~Smoke&Priority=1');
+        assert.strictEqual(neutralizeLoggingCommandMarker('#vso[x] ## vso[x] ##vso x'), '#vso[x] ## vso[x] ##vso x');
+        assert.strictEqual(neutralizeLoggingCommandMarker(''), '');
+        assert.strictEqual(neutralizeLoggingCommandMarker(undefined), undefined);
+    });
+});
+
 function makeLocationDiagnosticTlMock(vsTestLocation: string, extraInputs: { [name: string]: string } = {}, pathInputs: { [name: string]: string } = {}) {
     const inputs: { [name: string]: string } = {
         testSelector: 'testAssemblies',
@@ -328,7 +344,7 @@ describe('VsTestV3 untrusted input neutralization', function() {
     // Inert markers: shaped like logging commands, but they do not name real commands.
     // They begin new output lines (LF and CRLF) and also appear mid-line.
     const hostileValue = 'Name=CONTROL\n##vso[inert.marker]one\r\n##VSO[inert.marker]two ##[inert]three';
-    const neutralizedValue = 'Name=CONTROL\n##_vso[inert.marker]one\r\n##_vso[inert.marker]two ##_[inert]three';
+    const neutralizedValue = 'Name=CONTROL\n##_vso[inert.marker]one\r\n##_vso[inert.marker]two ##[inert]three';
     const ordinaryFilter = 'Name~Smoke&Priority=1|FullyQualifiedName!~Slow';
 
     before(function() {
@@ -358,7 +374,7 @@ describe('VsTestV3 untrusted input neutralization', function() {
     }
 
     function unneutralizedLoggingCommands(lines: string[]): string[] {
-        return lines.filter(line => /##vso\[|##\[/i.test(line));
+        return lines.filter(line => /##vso\[/i.test(line));
     }
 
     const hostileInputs = {
