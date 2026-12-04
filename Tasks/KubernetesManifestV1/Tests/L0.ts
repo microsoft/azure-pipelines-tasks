@@ -7,6 +7,9 @@ import * as shared from './TestShared';
 import * as utils from '../src/utils/utilities';
 import { updateImagePullSecrets, updateImageDetails } from '../src/utils/KubernetesObjectUtility';
 import * as yaml from 'js-yaml';
+import './L0HelmSetArguments';
+import './L0ManifestObjectToken';
+import './L0ManifestLogging';
 import { IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
 
 describe('Kubernetes Manifests Suite', function () {
@@ -29,10 +32,12 @@ describe('Kubernetes Manifests Suite', function () {
         delete process.env[shared.TestEnvVars.namespace];
         delete process.env[shared.TestEnvVars.dockerComposeFile];
         delete process.env[shared.TestEnvVars.releaseName];
+        delete process.env[shared.TestEnvVars.connectionType];
         delete process.env[shared.TestEnvVars.baselineAndCanaryReplicas];
         delete process.env[shared.TestEnvVars.trafficSplitMethod];
         delete process.env[shared.TestEnvVars.containers];
         delete process.env[shared.TestEnvVars.resourceType]
+        delete process.env[shared.TestEnvVars.komposeBakeDisableLogSanitizationFeatureFlag];
         delete process.env.RemoveNamespaceFromEndpoint;
     });
 
@@ -45,6 +50,20 @@ describe('Kubernetes Manifests Suite', function () {
         await tr.runAsync();
         assert(tr.succeeded, 'task should have succeeded');
         assert(tr.stdout.indexOf('nginx-service 104.211.243.77') != -1, 'nginx-service external IP is 104.211.243.77')
+    });
+
+    it('Connection type should not emit logging commands', async () => {
+        const tp = path.join(__dirname, 'TestSetup.js');
+        const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        const connectionType = 'Kubernetes Service Connection\n##vso[task.logissue type=error]injected';
+        process.env[shared.TestEnvVars.connectionType] = connectionType;
+        process.env[shared.TestEnvVars.action] = shared.Actions.deploy;
+        process.env[shared.TestEnvVars.strategy] = shared.Strategy.none;
+        process.env[shared.TestEnvVars.imagePullSecrets] = 'test-key1\ntest-key2';
+        await tr.runAsync();
+        assert(tr.stdOutContained('##_vso[task.logissue type=error]injected'), 'the logged connection type should have logging commands neutralized');
+        assert(!tr.stdout.split(/\r?\n/).some(line => line.startsWith('##vso[task.logissue type=error]injected')), 'the connection type should not emit an executable logging command');
+        assert.equal(tr.errorIssues.length, 0, 'the injected logging command should not be processed');
     });
 
     it('Fleet deployment skips checkManifestStability step', async () => {
@@ -156,6 +175,25 @@ describe('Kubernetes Manifests Suite', function () {
         assert(tr.succeeded, 'task should have succeeded');
         assert(tr.stdout.indexOf('"azure-pipelines/version": "baseline"') == -1, 'nginx-deployment-baseline workload does not exist');
         assert(tr.stdout.indexOf('"nginx-deployment-canary" deleted') != -1, 'Canary workload deleted');
+    });
+
+    it('cleans up canary resources for manifests with numeric names', async () => {
+        const tr = new ttm.MockTestRunner(path.join(__dirname, 'TestSetup.js'));
+        const previousManifests = process.env[shared.TestEnvVars.manifests];
+        process.env[shared.TestEnvVars.action] = shared.Actions.reject;
+        process.env[shared.TestEnvVars.strategy] = shared.Strategy.canary;
+        process.env[shared.TestEnvVars.manifests] = path.join(__dirname, 'manifests', 'numeric-name.yaml');
+        try {
+            await tr.runAsync();
+            assert(tr.succeeded, 'task should have succeeded');
+            const kubectl = shared.formatPath('newUserDir/kubectl.exe');
+            ['123', '1.2', '9007199254740992', '1.20'].forEach(name => {
+                assert(tr.ran(`${kubectl} get Deployment/${name}-baseline -o json --namespace testnamespace`));
+            });
+            assert(tr.ran(`${kubectl} delete Deployment 123-canary 1.2-canary 9007199254740992-canary 1.20-canary --namespace testnamespace`));
+        } finally {
+            process.env[shared.TestEnvVars.manifests] = previousManifests;
+        }
     });
 
     it('Run should fail for reject with none strategy', async () => {
@@ -471,6 +509,84 @@ describe('Kubernetes Manifests Suite', function () {
         assert(tr.stdout.indexOf('Input required: dockerComposeFile') > 0, 'proper error message should have been thrown');
     });
 
+    it('Kompose bake should filter logging commands from the docker-compose file path', async () => {
+        const tp = path.join(__dirname, 'TestSetup.js');
+        const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        const dockerComposeFilePath = 'dockerComposeFilePath\n##vso[task.complete result=Failed]injected';
+        process.env[shared.TestEnvVars.action] = shared.Actions.bake;
+        process.env[shared.TestEnvVars.renderType] = 'kompose';
+        process.env[shared.TestEnvVars.dockerComposeFile] = dockerComposeFilePath;
+        await tr.runAsync();
+        assert(tr.succeeded, 'the injected task.complete command should not be processed as a real agent command');
+        assert(tr.stdOutContained('##_vso[task.complete result=Failed]injected'), 'the logged path should have logging commands neutralized');
+        assert(!tr.stdout.split(/\r?\n/).some(line => line.startsWith('##vso[task.complete result=Failed]injected')), 'the logged path should not emit an executable logging command');
+    });
+
+    it('Kompose bake should NOT filter logging commands when the sanitization rollback flag is enabled (documents legacy vulnerable behavior)', async () => {
+        const tp = path.join(__dirname, 'TestSetup.js');
+        const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        const dockerComposeFilePath = 'dockerComposeFilePath\n##vso[task.complete result=Failed]injected';
+        process.env[shared.TestEnvVars.action] = shared.Actions.bake;
+        process.env[shared.TestEnvVars.renderType] = 'kompose';
+        process.env[shared.TestEnvVars.dockerComposeFile] = dockerComposeFilePath;
+        process.env[shared.TestEnvVars.komposeBakeDisableLogSanitizationFeatureFlag] = 'true';
+        await tr.runAsync();
+        assert(tr.stdout.split(/\r?\n/).some(line => line.startsWith('##vso[task.complete result=Failed]injected')), 'legacy behavior must echo the raw, unsanitized command line when sanitization is disabled');
+        assert(!tr.succeeded, 'with sanitization disabled, the injected task.complete command is processed as a real agent command');
+    });
+
+    it('Kompose bake should filter logging commands injected via a bare carriage return (\\r)', async () => {
+        const tp = path.join(__dirname, 'TestSetup.js');
+        const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        const dockerComposeFilePath = 'dockerComposeFilePath\r##vso[task.complete result=Failed]injected';
+        process.env[shared.TestEnvVars.action] = shared.Actions.bake;
+        process.env[shared.TestEnvVars.renderType] = 'kompose';
+        process.env[shared.TestEnvVars.dockerComposeFile] = dockerComposeFilePath;
+        await tr.runAsync();
+        assert(tr.succeeded, 'the injected task.complete command delivered via a bare \\r should not be processed as a real agent command');
+        assert(tr.stdOutContained('##_vso[task.complete result=Failed]injected'), 'the marker should have been neutralized to ##_vso[ regardless of the preceding bare \\r');
+        assert(!tr.stdout.split(/\r?\n/).some(line => line.startsWith('##vso[task.complete result=Failed]injected')), 'the logged path should not emit an executable logging command');
+    });
+
+    it('Kompose bake should not be bypassed by a pre-encoded logging command payload (%0A)', async () => {
+        const tp = path.join(__dirname, 'TestSetup.js');
+        const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        // an attacker pre-encoding the newline hoping downstream consumers double-decode it back to a real newline
+        const dockerComposeFilePath = 'dockerComposeFilePath%0A##vso[task.complete result=Failed]injected';
+        process.env[shared.TestEnvVars.action] = shared.Actions.bake;
+        process.env[shared.TestEnvVars.renderType] = 'kompose';
+        process.env[shared.TestEnvVars.dockerComposeFile] = dockerComposeFilePath;
+        await tr.runAsync();
+        assert(tr.succeeded, 'a pre-encoded %0A payload should not be double-decoded into a real newline that triggers the injected command');
+        assert(tr.stdOutContained('##_vso[task.complete result=Failed]injected'), 'the marker should have been neutralized to ##_vso[ even though the newline was pre-encoded rather than literal');
+    });
+
+    it('Kompose bake should filter multiple distinct injected logging commands in a single payload', async () => {
+        const tp = path.join(__dirname, 'TestSetup.js');
+        const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        const dockerComposeFilePath = 'dockerComposeFilePath\n##vso[task.setvariable variable=PROOF_FLAG]YES\n##vso[task.setsecret]injectedsecret\n##vso[task.complete result=Failed]injected';
+        process.env[shared.TestEnvVars.action] = shared.Actions.bake;
+        process.env[shared.TestEnvVars.renderType] = 'kompose';
+        process.env[shared.TestEnvVars.dockerComposeFile] = dockerComposeFilePath;
+        await tr.runAsync();
+        assert(tr.succeeded, 'none of the injected commands (setvariable, setsecret, complete) should be processed as real agent commands');
+        assert(tr.stdOutContained('##_vso[task.setvariable variable=PROOF_FLAG]YES'), 'the setvariable marker should have been neutralized');
+        assert(tr.stdOutContained('##_vso[task.setsecret]injectedsecret'), 'the setsecret marker should have been neutralized');
+        assert(tr.stdOutContained('##_vso[task.complete result=Failed]injected'), 'the complete marker should have been neutralized');
+        assert(process.env['PROOF_FLAG'] === undefined, 'the injected setvariable command must not have actually set a task variable');
+    });
+
+    it('Kompose bake should fail cleanly (without crashing) when kompose itself fails and the path also contains an injection attempt', async () => {
+        const tp = path.join(__dirname, 'TestSetup.js');
+        const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        const dockerComposeFilePath = 'SIMULATE_KOMPOSE_FAILURE\n##vso[task.complete result=Succeeded]injected';
+        process.env[shared.TestEnvVars.action] = shared.Actions.bake;
+        process.env[shared.TestEnvVars.renderType] = 'kompose';
+        process.env[shared.TestEnvVars.dockerComposeFile] = dockerComposeFilePath;
+        await tr.runAsync();
+        assert(tr.failed, 'task should fail due to the genuine kompose error, not due to the injected command forcing a different result');
+    });
+
     it('Run should successfully add image pull secrets to a cron job', async () => {
         const testFile = path.join(__dirname, './manifests/', 'cronjob.yaml');
         const cronJobFile = fs.readFileSync(testFile).toString();
@@ -509,6 +625,21 @@ describe('Kubernetes Manifests Suite', function () {
         await tr.runAsync();
         assert(tr.succeeded, 'task should have succeeded');
         assert(tr.stdOutContained('kustomize kustomizationPath'), 'task should have invoked tool: kustomize');
+    });
+
+    it('Kustomize bake should filter logging commands from the kustomization path', async () => {
+        const tp = path.join(__dirname, 'TestSetup.js');
+        const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        const kustomizationPath = 'kustomizationPath\n##vso[task.logissue type=error]injected';
+        process.env[shared.TestEnvVars.action] = shared.Actions.bake;
+        process.env[shared.TestEnvVars.renderType] = 'kustomize';
+        process.env[shared.TestEnvVars.kustomizationPath] = kustomizationPath;
+        process.env.KubectlMinorVersion = '14';
+        await tr.runAsync();
+        assert(tr.succeeded, 'task should have succeeded');
+        assert(tr.stdOutContained('##_vso[task.logissue type=error]injected'), 'the logged path should have logging commands neutralized');
+        assert(!tr.stdout.split(/\r?\n/).some(line => line.startsWith('##vso[task.logissue type=error]injected')), 'the logged path should not emit an executable logging command');
+        assert.equal(tr.errorIssues.length, 0, 'the injected logging command should not be processed');
     });
 
     it('Kustomize bake should pass with image substituition', async () => {

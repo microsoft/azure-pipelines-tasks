@@ -16,7 +16,7 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 1,
-    "Minor": 283,
+    "Minor": 284,
     "Patch": 0
   },
   "demands": [],
@@ -101,6 +101,11 @@
       "helpMarkDown": "ms-resource:loc.input.help.SqlAdditionalArguments"
     }
   ],
+  "restrictions": {
+    "settableVariables": {
+      "allowed": []
+    }
+  },
   "instanceNameFormat": "ms-resource:loc.instanceNameFormat",
   "execution": {
     "Node10": {
@@ -125,6 +130,7 @@
     "MysqlTaskParameterCannotBeEmpty": "ms-resource:loc.messages.MysqlTaskParameterCannotBeEmpty",
     "ToolPathCannotBeNull": "ms-resource:loc.messages.ToolPathCannotBeNull",
     "SqlExecutionException": "ms-resource:loc.messages.SqlExecutionException",
+    "InvalidSqlFilePath": "ms-resource:loc.messages.InvalidSqlFilePath",
     "CallbackCannotBeNull": "ms-resource:loc.messages.CallbackCannotBeNull",
     "UnableToCreateDatabaseException": "ms-resource:loc.messages.UnableToCreateDatabaseException",
     "WindowMysqlClientMissingError": "ms-resource:loc.messages.WindowMysqlClientMissingError",
