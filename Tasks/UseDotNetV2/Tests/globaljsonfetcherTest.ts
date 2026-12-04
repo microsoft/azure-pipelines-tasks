@@ -4,6 +4,8 @@ import { Buffer } from "buffer";
 import { Promise } from 'q';
 import { GlobalJson } from "../globaljsonfetcher";
 import { VersionInfo } from '../models';
+import * as assert from 'assert';
+import * as os from 'os';
 
 import fs = require('fs');
 var mockery = require('azure-pipelines-task-lib/lib-mocker');
@@ -25,6 +27,7 @@ const pathToRollForwardLatestPatchDir = workingDir + "rollforward-latestpatch/";
 const pathToRollForwardLatestPatchGlobalJson = pathToRollForwardLatestPatchDir + "global.json";
 const pathToInvalidRollForwardDir = workingDir + "invalidrollforward/";
 const pathToInvalidRollForwardGlobalJson = pathToInvalidRollForwardDir + "global.json";
+const externalOutputCalls: Array<{ message: string; options?: { source?: string } }> = [];
 
 //setup mocks
 mockery.enable({
@@ -65,7 +68,10 @@ mockery.registerMock('azure-pipelines-task-lib/task', {
     loc: function (locString, ...param: string[]) { return tl.loc(locString, param); },
     debug: function (message) { return tl.debug(message); },
     warning: function (message) { console.log("WARNING: " + message); },
-    writeExternalOutput: function (message: string, options?: any) { process.stdout.write(message); }
+    writeExternalOutput: function (message: string, options?: { source?: string }) {
+        externalOutputCalls.push({ message, options });
+        process.stdout.write(message);
+    }
 });
 
 mockery.registerMock('fs', {
@@ -178,6 +184,11 @@ if (process.env["__case__"] == "subdirAsRoot") {
         if (versionInfos[0].getPackageType() != 'sdk') {
             throw `GetVersions return always 'sdk' as package type. Actual: ${versionInfos[0].getPackageType()}`;
         }
+        const globalJsonFoundCalls = externalOutputCalls.filter(call => call.message.includes("GlobalJsonFound"));
+        assert.deepStrictEqual(globalJsonFoundCalls, [{
+            message: tl.loc("GlobalJsonFound", [validSubDirGlobalJson]) + os.EOL,
+            options: { source: "repository" }
+        }], "GlobalJsonFound should be emitted once through writeExternalOutput with repository source and a trailing newline.");
     });
 }
 
