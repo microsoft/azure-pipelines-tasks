@@ -4,6 +4,7 @@ import path = require('path');
 import cp = require('child_process');
 const ff = require(path.join(__dirname, '..', 'find-files-legacy.js'));
 import { MockTestRunner } from 'azure-pipelines-task-lib/mock-test';
+import { TaskCommand } from 'azure-pipelines-task-lib/taskcommand';
 
 describe('PublishTestResultsV1 Find files legacy suite', function () {
     this.timeout(parseInt(process.env.TASK_TEST_TIMEOUT) || 20000);
@@ -199,10 +200,10 @@ describe('PublishTestResultsV1 logging-command property encoding', function () {
         }
     });
 
-    it('Escape-LoggingCommandProperty matches task-lib replacements', function () {
+    it('Escape-LoggingCommandProperty matches task-lib command properties', function () {
         const cases = [
             'PTR_CONTROL',
-            '',
+            '100%Complete',
             '%',
             '%0A',
             'a\nb',
@@ -212,23 +213,17 @@ describe('PublishTestResultsV1 logging-command property encoding', function () {
             '%\r\n];'
         ];
         const actual = escapeWithTaskPs1(cases);
-        const expected = cases.map(taskLibEscape);
-        assert.deepEqual(actual, expected);
-    });
-
-    it('preserves ordinary percent signs when the agent will not decode percent escapes', function () {
-        const cases = ['100%complete', 'a;b', 'a]b', 'a\nb'];
-        const expected = ['100%complete', 'a%3Bb', 'a%5Db', 'a%0Ab'];
-        assert.deepEqual(escapeWithTaskPs1(cases, '2.184.0', 'false'), expected);
-        assert.deepEqual(escapeWithTaskPs1(cases, '2.183.0', ''), expected);
-        assert.deepEqual(escapeWithTaskPs1(['100%complete'], '2.184.0', 'true'), ['100%AZP25complete']);
-        assert.deepEqual(escapeWithTaskPs1(['100%complete'], '2.182.0', 'true'), ['100%AZP25complete']);
-        assert.deepEqual(escapeWithTaskPs1(['100%complete'], '2.181.0', 'true'), ['100%complete']);
+        assert.deepEqual(
+            actual.map(value => `##vso[test value=${value};]`),
+            cases.map(value => new TaskCommand('test', { value }, '').toString())
+        );
+        assert.strictEqual(actual[1], '100%AZP25Complete');
+        assert.strictEqual(escapeWithTaskPs1([''])[0], '');
     });
 
     it('results.publish Write-Host stays one line when title contains LF', function () {
         const title = 'PTR_CONTROL\ntrailing';
-        const escaped = escapeWithTaskPs1([title], '2.184.0', '')[0];
+        const escaped = escapeWithTaskPs1([title])[0];
         const command = '##vso[results.publish type=JUnit;mergeResults=False;publishRunAttachments=True;resultFiles=results.xml;platform=;config=;testRunSystem=VSTS - PTR;runTitle=' + escaped + ';]';
         assert.strictEqual(command.indexOf('\n'), -1, 'logging command must not contain LF');
         assert.strictEqual(command.indexOf('\r'), -1, 'logging command must not contain CR');
@@ -236,37 +231,26 @@ describe('PublishTestResultsV1 logging-command property encoding', function () {
     });
 });
 
-function taskLibEscape(value: string): string {
-    if (!value) {
-        return value;
-    }
-
-    return value.replace(/%/g, '%AZP25').replace(/\r/g, '%0D').replace(/\n/g, '%0A').replace(/]/g, '%5D').replace(/;/g, '%3B');
-}
-
-function escapeWithTaskPs1(values: string[], agentVersion = '2.184.0', decodePercents = ''): string[] {
+function escapeWithTaskPs1(values: string[]): string[] {
     const taskPs1 = path.join(__dirname, '..', 'PublishTestResults.ps1');
     const harness = [
         "$ErrorActionPreference = 'Stop'",
         '$raw = Get-Content -LiteralPath $env:PTR_V1_PS1 -Raw -Encoding UTF8',
-        "$start = $raw.IndexOf('Function Should-EscapePercentForAgent')",
-        "if ($start -lt 0) { throw 'Should-EscapePercentForAgent not found' }",
+        "$start = $raw.IndexOf('Function Escape-LoggingCommandProperty')",
+        "if ($start -lt 0) { throw 'Escape-LoggingCommandProperty not found' }",
         "$end = $raw.IndexOf('Write-Verbose', $start)",
         "if ($end -le $start) { throw 'Escape-LoggingCommandProperty terminator not found' }",
         'Invoke-Expression $raw.Substring($start, $end - $start)',
-        '$escapePercent = Should-EscapePercentForAgent $env:PTR_V1_AGENT_VERSION $env:PTR_V1_DECODE_PERCENTS',
         '$inputs = $env:PTR_V1_CASES | ConvertFrom-Json',
         '$outputs = New-Object System.Collections.Generic.List[string]',
-        'foreach ($item in @($inputs)) { [void]$outputs.Add([string](Escape-LoggingCommandProperty $item $escapePercent)) }',
+        'foreach ($item in @($inputs)) { [void]$outputs.Add([string](Escape-LoggingCommandProperty $item)) }',
         'ConvertTo-Json -Compress -InputObject @($outputs.ToArray())'
     ].join('\n');
 
     const result = cp.spawnSync(powershellExeName(), ['-NoProfile', '-NonInteractive', '-Command', harness], {
         env: Object.assign({}, process.env, {
             PTR_V1_PS1: taskPs1,
-            PTR_V1_CASES: JSON.stringify(values),
-            PTR_V1_AGENT_VERSION: agentVersion,
-            PTR_V1_DECODE_PERCENTS: decodePercents
+            PTR_V1_CASES: JSON.stringify(values)
         }),
         encoding: 'utf8'
     });

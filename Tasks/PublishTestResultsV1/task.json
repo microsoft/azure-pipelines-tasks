@@ -14,7 +14,7 @@
   "version": {
     "Major": 1,
     "Minor": 284,
-    "Patch": 2
+    "Patch": 3
   },
   "deprecated": true,
   "deprecationMessage": "The PublishTestResults@1 task is deprecated. Please use the latest version of the PublishTestResults task (PublishTestResults@2 or later).",
