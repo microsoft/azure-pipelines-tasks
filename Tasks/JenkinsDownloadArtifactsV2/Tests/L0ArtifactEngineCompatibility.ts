@@ -172,6 +172,72 @@ describe('Jenkins artifact-engine v2 compatibility', function () {
         assert.strictEqual(requests.length, 1);
     });
 
+    describe('published engine path validation', () => {
+        const validationFeature = 'DISTRIBUTEDTASK_TASKS_ENABLEARTIFACTENGINEPATHVALIDATION';
+        const legacyFeature = 'DISTRIBUTEDTASK_TASKS_ENABLELEGACYARTIFACTPATHVALIDATION';
+        let previousValidation: string;
+        let previousLegacy: string;
+
+        beforeEach(() => {
+            previousValidation = process.env[validationFeature];
+            previousLegacy = process.env[legacyFeature];
+            process.env[validationFeature] = 'true';
+            process.env[legacyFeature] = 'false';
+        });
+
+        afterEach(() => {
+            for (const [feature, previous] of [[validationFeature, previousValidation], [legacyFeature, previousLegacy]]) {
+                if (previous === undefined) {
+                    delete process.env[feature];
+                } else {
+                    process.env[feature] = previous;
+                }
+            }
+        });
+
+        it('preserves ordinary selective downloads with path validation enabled', async () => {
+            await new ArtifactEngine().processItems(webProvider(), new FilesystemProvider(root),
+                options('drop/nested/result.txt'));
+
+            assert.strictEqual(fs.readFileSync(path.join(root, 'drop', 'nested', 'result.txt'), 'utf8'),
+                files['drop/nested/result.txt']);
+        });
+
+        it('rejects a selective download through a destination directory link', async () => {
+            const destination = path.join(root, 'downloads');
+            const outside = path.join(root, 'outside');
+            const marker = path.join(outside, 'result.txt');
+            fs.mkdirSync(path.join(destination, 'drop'), { recursive: true });
+            fs.mkdirSync(outside);
+            fs.writeFileSync(marker, 'original contents');
+            fs.symlinkSync(outside, path.join(destination, 'drop', 'nested'),
+                process.platform === 'win32' ? 'junction' : 'dir');
+
+            await assert.rejects(
+                new ArtifactEngine().processItems(webProvider(), new FilesystemProvider(destination),
+                    options('drop/nested/result.txt')),
+                error => error['nonRetryable'] === true);
+
+            assert.strictEqual(fs.readFileSync(marker, 'utf8'), 'original contents');
+        });
+
+        it('rejects a selective download through a destination file link', async () => {
+            const destination = path.join(root, 'downloads');
+            const marker = path.join(root, 'outside.txt');
+            const target = path.join(destination, 'drop', 'nested', 'result.txt');
+            fs.mkdirSync(path.dirname(target), { recursive: true });
+            fs.writeFileSync(marker, 'original contents');
+            fs.symlinkSync(marker, target, 'file');
+
+            await assert.rejects(
+                new ArtifactEngine().processItems(webProvider(), new FilesystemProvider(destination),
+                    options('drop/nested/result.txt')),
+                error => error['nonRetryable'] === true);
+
+            assert.strictEqual(fs.readFileSync(marker, 'utf8'), 'original contents');
+        });
+    });
+
     it('matches case according to the destination platform without a feature flag', async () => {
         const destination = new FilesystemProvider(root);
         const caseInsensitive = process.platform === 'win32' ||
