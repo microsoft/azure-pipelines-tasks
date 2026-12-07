@@ -16,7 +16,7 @@ let taskPath = path.join(__dirname, '../src', 'kubernetes.js');
 let tr: tmrm.TaskMockRunner = new tmrm.TaskMockRunner(taskPath);
 
 tr.setInput('containerregistrytype', process.env[shared.TestEnvVars.containerType] || shared.ContainerTypes.ContainerRegistry);
-tr.setInput('command', process.env[shared.TestEnvVars.command] || shared.Commands.apply);
+tr.setInput('command', process.env[shared.TestEnvVars.command] === undefined ? shared.Commands.apply : process.env[shared.TestEnvVars.command]);
 tr.setInput('useConfigurationFile', process.env[shared.TestEnvVars.useConfigurationFile] || "false");
 tr.setInput('configuration', ConfigurationFilePath);
 tr.setInput('arguments', process.env[shared.TestEnvVars.arguments] || '');
