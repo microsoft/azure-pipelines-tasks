@@ -697,3 +697,123 @@ describe('AzureContainerApps Docker output filtering', function () {
         }
     }
 });
+
+describe('AzureContainerApps registry login executable resolution', function () {
+    const tl = require('azure-pipelines-task-lib/task');
+    const childProcess = require('child_process');
+    const os = require('os');
+    const { ContainerRegistryHelper } = require('../src/ContainerRegistryHelper');
+    const dockerName = os.platform() === 'win32' ? 'docker.exe' : 'docker';
+    const resolvedDocker = `/resolved/on/path/${dockerName}`;
+
+    // Replaces the functions the helper uses to find and start tools, runs the test body and always restores them.
+    // docker is started with child_process.execFileSync (its password goes on stdin) and az with tl.execSync.
+    async function withStubbedTools(
+        stubs: { which?: (tool: string) => string, execSync?: (tool: string, args: string[], options: any) => any },
+        body: (recorded: { which: string[], docker: any[], az: any[], errors: string[], warnings: string[] }) => Promise<void> | void) {
+        const original = { which: tl.which, execSync: tl.execSync, error: tl.error, warning: tl.warning, loc: tl.loc, execFileSync: childProcess.execFileSync };
+        const recorded = { which: [] as string[], docker: [] as any[], az: [] as any[], errors: [] as string[], warnings: [] as string[] };
+        tl.which = (tool: string) => {
+            recorded.which.push(tool);
+            return stubs.which ? stubs.which(tool) : resolvedDocker;
+        };
+        tl.execSync = (tool: string, args: string[], options: any) => {
+            recorded.az.push({ tool, args, options });
+            return stubs.execSync ? stubs.execSync(tool, args, options) : { code: 0, stdout: JSON.stringify({ accessToken: 'sample-token' }), stderr: '', error: null };
+        };
+        childProcess.execFileSync = (file: string, args: string[], options: any) => {
+            recorded.docker.push({ file, args, options });
+            return Buffer.from('');
+        };
+        tl.error = (message: string) => { recorded.errors.push(message); };
+        tl.warning = (message: string) => { recorded.warnings.push(message); };
+        tl.loc = (key: string) => key;
+        try {
+            await body(recorded);
+        } finally {
+            tl.which = original.which;
+            tl.execSync = original.execSync;
+            tl.error = original.error;
+            tl.warning = original.warning;
+            tl.loc = original.loc;
+            childProcess.execFileSync = original.execFileSync;
+        }
+    }
+
+    it('starts docker by the full path found on PATH for login and logout', async () => {
+        await withStubbedTools({}, (recorded) => {
+            const helper = new ContainerRegistryHelper();
+            helper.loginAcrWithUsernamePassword('sampleacr', 'sampleuser', 'samplepassword');
+            helper.logoutAcr();
+
+            assert.deepStrictEqual(recorded.which, [dockerName, dockerName], 'docker must be looked up on PATH for both the login and the logout.');
+            assert.strictEqual(recorded.docker.length, 2);
+            assert.strictEqual(recorded.docker[0].file, resolvedDocker, 'login must start the docker found on PATH.');
+            assert.deepStrictEqual(recorded.docker[0].args, ['login', '--password-stdin', '--username', 'sampleuser', 'sampleacr.azurecr.io']);
+            assert.strictEqual(recorded.docker[0].options.input, 'samplepassword', 'the password must be passed to docker on stdin.');
+            assert.strictEqual(recorded.docker[1].file, resolvedDocker, 'logout must start the docker found on PATH.');
+            assert.deepStrictEqual(recorded.docker[1].args, ['logout', 'sampleacr.azurecr.io']);
+        });
+    });
+
+    it('gets the ACR access token through task-lib without logging it and passes it to docker on stdin', async () => {
+        await withStubbedTools({}, async (recorded) => {
+            const helper = new ContainerRegistryHelper();
+            await helper.loginAcrWithAccessTokenAsync('sampleacr');
+
+            assert.strictEqual(recorded.az.length, 1, 'az must be started through task-lib, like every other az call of the task.');
+            assert.strictEqual(recorded.az[0].tool, 'az');
+            assert.deepStrictEqual(recorded.az[0].args, ['acr', 'login', '--name', 'sampleacr', '--output', 'json', '--expose-token', '--only-show-errors']);
+            assert.strictEqual(recorded.az[0].options.silent, true, 'the access token in the az output must not be written to the build log.');
+            assert.strictEqual(recorded.docker.length, 1);
+            assert.strictEqual(recorded.docker[0].file, resolvedDocker);
+            assert.strictEqual(recorded.docker[0].options.input, 'sample-token');
+            assert.strictEqual(recorded.docker[0].args.indexOf('sample-token'), -1, 'the access token must not be on the docker command line.');
+        });
+    });
+
+    it('does not start docker when az fails and shows what az reported', async () => {
+        await withStubbedTools({ execSync: () => ({ code: 1, stdout: '', stderr: 'sample az error', error: null }) }, async (recorded) => {
+            let failure: any;
+            try {
+                await new ContainerRegistryHelper().loginAcrWithAccessTokenAsync('sampleacr');
+            } catch (error) {
+                failure = error;
+            }
+
+            assert(failure !== undefined, 'the login must fail when az fails.');
+            assert.strictEqual(recorded.docker.length, 0, 'docker must not be started when there is no access token.');
+            assert.notStrictEqual(recorded.errors.indexOf('sample az error'), -1, 'what az reported must be shown in the log.');
+        });
+    });
+
+    it('does not start docker when it is not found on PATH', async () => {
+        let dockerIsOnPath = true;
+        const which = () => {
+            if (!dockerIsOnPath) {
+                throw new Error('Unable to locate executable file: docker');
+            }
+            return resolvedDocker;
+        };
+
+        await withStubbedTools({ which }, async (recorded) => {
+            const helper = new ContainerRegistryHelper();
+            helper.loginAcrWithUsernamePassword('sampleacr', 'sampleuser', 'samplepassword');
+            assert.strictEqual(recorded.docker.length, 1);
+
+            dockerIsOnPath = false;
+            helper.logoutAcr();
+            assert.strictEqual(recorded.docker.length, 1, 'logout must not start docker when it is not on PATH.');
+            assert.strictEqual(recorded.warnings.length, 1, 'a logout that cannot run is only a warning, it must not fail the task.');
+
+            let failure: any;
+            try {
+                helper.loginAcrWithUsernamePassword('otheracr', 'sampleuser', 'samplepassword');
+            } catch (error) {
+                failure = error;
+            }
+            assert(failure !== undefined, 'the login must fail when docker is not on PATH.');
+            assert.strictEqual(recorded.docker.length, 1, 'login must not start docker when it is not on PATH.');
+        });
+    });
+});

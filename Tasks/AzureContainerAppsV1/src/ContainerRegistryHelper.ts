@@ -1,6 +1,9 @@
+import * as os from 'os';
 import * as tl from 'azure-pipelines-task-lib/task';
 import * as child from 'child_process';
 import { Utility } from './Utility';
+
+const IS_WINDOWS_AGENT: boolean = os.platform() == 'win32';
 
 export class ContainerRegistryHelper {
     // Tracks the ACR login servers (e.g. "myregistry.azurecr.io") that this task has authenticated
@@ -17,7 +20,7 @@ export class ContainerRegistryHelper {
         tl.debug(`Attempting to log in to ACR instance "${acrName}" with username and password credentials`);
         const registry = `${acrName}.azurecr.io`;
         try {
-            child.execFileSync('docker', [
+            child.execFileSync(this.getDockerPath(), [
                 'login', '--password-stdin',
                 '--username', acrUsername,
                 registry
@@ -38,17 +41,21 @@ export class ContainerRegistryHelper {
         tl.debug(`Attempting to log in to ACR instance "${acrName}" with access token`);
         const registry = `${acrName}.azurecr.io`;
         try {
-            const tokenJson = child.execFileSync('az', [
+            const azResult = tl.execSync('az', [
                 'acr', 'login',
                 '--name', acrName,
                 '--output', 'json',
                 '--expose-token',
                 '--only-show-errors'
-            ], { encoding: 'utf8' });
+            ], { silent: true });
+            if (azResult.code !== 0 && azResult.stderr) {
+                tl.error(azResult.stderr);
+            }
+            new Utility().throwIfError(azResult);
 
-            const accessToken = JSON.parse(tokenJson).accessToken;
+            const accessToken = JSON.parse(azResult.stdout).accessToken;
 
-            child.execFileSync('docker', [
+            child.execFileSync(this.getDockerPath(), [
                 'login', '--password-stdin',
                 '--username', '00000000-0000-0000-0000-000000000000',
                 registry
@@ -70,7 +77,7 @@ export class ContainerRegistryHelper {
         for (const registry of this.authenticatedRegistries) {
             tl.debug(`Attempting to log Docker out of ACR instance "${registry}"`);
             try {
-                child.execFileSync('docker', ['logout', registry], { stdio: 'pipe' });
+                child.execFileSync(this.getDockerPath(), ['logout', registry], { stdio: 'pipe' });
             } catch (err) {
                 tl.warning(tl.loc('AcrLogoutFailed', registry, err.message));
             }
@@ -94,5 +101,14 @@ export class ContainerRegistryHelper {
             tl.error(err.message);
             throw err;
         }
+    }
+
+    /**
+     * Gets the full path of the docker executable on PATH. On Windows, 'docker.exe' is requested
+     * because child_process cannot start '.cmd' or '.bat' wrappers.
+     * @throws Error if docker is not found on PATH
+     */
+    private getDockerPath(): string {
+        return tl.which(IS_WINDOWS_AGENT ? 'docker.exe' : 'docker', true);
     }
 }
