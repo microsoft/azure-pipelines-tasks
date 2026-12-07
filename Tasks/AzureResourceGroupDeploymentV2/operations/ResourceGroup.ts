@@ -10,7 +10,7 @@ import winRM = require("./WinRMExtensionHelper");
 import dgExtensionHelper = require("./DeploymentGroupExtensionHelper");
 import { PowerShellParameters, NameValuePair } from "./ParameterParser";
 import utils = require("./Utils");
-import { sanitizeAzureResourceNameForLog, sanitizeForLoggingCommand, wasTruncatedByLegacyCommandFormat } from "./sanitize";
+import { sanitizeAzureResourceNameForLog, sanitizeForLoggingCommand, sanitizeForLoggingCommandIfEnabled, wasTruncatedByLegacyCommandFormat } from "./sanitize";
 import { canEmitSafeOutputVariables } from "./agentCompatibility";
 import fileEncoding = require('./FileEncoding');
 import { ParametersFileObject, TemplateObject, ParameterValue } from "../models/Types";
@@ -170,9 +170,9 @@ export class ResourceGroup {
     }
 
     private writeDeploymentErrors(error): void {
-        console.log(tl.loc("ErrorsInYourDeployment", error.code));
+        console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("ErrorsInYourDeployment", error.code)));
         if (error.message) {
-            tl.error(error.message);
+            tl.error(sanitizeForLoggingCommandIfEnabled(error.message));
             if (error.details) {
                 tl.error(tl.loc("Details"));
 
@@ -195,16 +195,16 @@ export class ResourceGroup {
                         }
                     }
 
-                    tl.error(errorMessage);
+                    tl.error(sanitizeForLoggingCommandIfEnabled(errorMessage));
                     if (policyLink) {
-                        tl.error(util.format("[%s](%s)", tl.loc("MoreInformationOnAzurePortal"), policyLink));
+                        tl.error(sanitizeForLoggingCommandIfEnabled(util.format("[%s](%s)", tl.loc("MoreInformationOnAzurePortal"), policyLink)));
                     }
                 }
 
 
             }
         } else {
-            tl.error(error);
+            tl.error(sanitizeForLoggingCommandIfEnabled(error));
         }
     }
 
@@ -327,12 +327,14 @@ export class ResourceGroup {
 
         var overrideParameters: NameValuePair[] = PowerShellParameters.parse(this.taskParameters.overrideParameters, true, "\\");
         for (var overrideParameter of overrideParameters) {
-            tl.debug("Overriding key: " + overrideParameter.name);
+            tl.debug("Overriding key: " + sanitizeForLoggingCommandIfEnabled(overrideParameter.name));
+            let isSecretParameter = false;
             if (this.taskParameters.addSpnToEnvironment) {
                 if (overrideParameter.value === "$servicePrincipalId") {
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(this.taskParameters.connectedService, 'serviceprincipalid', true);
                 }
                 if (overrideParameter.value === "$servicePrincipalKey") {
+                    isSecretParameter = true;
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(this.taskParameters.connectedService, 'serviceprincipalkey', false);
                 }
             }
@@ -340,7 +342,8 @@ export class ResourceGroup {
             try {
                 overrideParameter.value = this.castToType(overrideParameter.value, template.parameters[overrideParameter.name].type);
             } catch (error) {
-                console.log(tl.loc("ErrorWhileParsingParameter", overrideParameter.name, error.toString()));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("ErrorWhileParsingParameter", overrideParameter.name, error.toString()),
+                    isSecretParameter ? overrideParameter.value : undefined));
             }
             parameters[overrideParameter.name] = {
                 value: overrideParameter.value
@@ -395,7 +398,7 @@ export class ResourceGroup {
         }
         var csmFilePath = fileMatches[0];
         if (!fs.lstatSync(csmFilePath).isDirectory()) {
-            tl.debug("Loading CSM Template File.. " + csmFilePath);
+            tl.debug("Loading CSM Template File.. " + sanitizeForLoggingCommandIfEnabled(csmFilePath));
             try {
                 template = JSON.parse(stripJsonComments(fileEncoding.readFileContentsAsText(csmFilePath)));
             }
@@ -418,7 +421,7 @@ export class ResourceGroup {
             }
             var csmParametersFilePath = fileMatches[0];
             if (!fs.lstatSync(csmParametersFilePath).isDirectory()) {
-                tl.debug("Loading Parameters File.. " + csmParametersFilePath);
+                tl.debug("Loading Parameters File.. " + sanitizeForLoggingCommandIfEnabled(csmParametersFilePath));
                 try {
                     var parameterFile = JSON.parse(stripJsonComments(fileEncoding.readFileContentsAsText(csmParametersFilePath)));
                     tl.debug("Loaded Parameters File");
@@ -487,7 +490,7 @@ export class ResourceGroup {
         }
 
         if (utils.isNonEmpty(this.taskParameters.overrideParameters)) {
-            tl.debug("Downloading CSM Template File.. " + this.taskParameters.csmFileLink);
+            tl.debug("Downloading CSM Template File.. " + sanitizeForLoggingCommandIfEnabled(this.taskParameters.csmFileLink));
             var templateFile = await this.downloadFile(this.taskParameters.csmFileLink);
             var template;
             try {
@@ -542,7 +545,7 @@ export class ResourceGroup {
             try {
                 await this.validateDeployment(armClient, deployment);
             } catch (error) {
-                tl.warning(tl.loc("TemplateValidationFailure", error));
+                tl.warning(sanitizeForLoggingCommandIfEnabled(tl.loc("TemplateValidationFailure", error)));
             }
             console.log(tl.loc("StartingDeployment"));
             return new Promise<void>((resolve, reject) => {
@@ -577,7 +580,7 @@ export class ResourceGroup {
                                 }
                                 else {
                                     console.log(`##vso[task.setvariable variable=${path}.${key};]` + (this.taskParameters.useWithoutJSON ? obj[key] : JSON.stringify(obj[key])));
-                                    console.log(tl.loc("AddedOutputVariable", `${path}.${key}`));
+                                    console.log(tl.loc("AddedOutputVariable", sanitizeForLoggingCommandIfEnabled(`${path}.${key}`)));
                                 }
                             }
                         }
@@ -592,7 +595,7 @@ export class ResourceGroup {
                             }
                         } else {
                             console.log(`##vso[task.setvariable variable=${this.taskParameters.deploymentOutputs};]` + JSON.stringify(result["properties"]["outputs"]));
-                            console.log(tl.loc("AddedOutputVariable", this.taskParameters.deploymentOutputs));
+                            console.log(tl.loc("AddedOutputVariable", sanitizeForLoggingCommandIfEnabled(this.taskParameters.deploymentOutputs)));
                         }
                     }
 
@@ -606,7 +609,7 @@ export class ResourceGroup {
     private printServicePrincipalRoleAssignmentError(error: any) {
         if(!!error && error.statusCode == 403) {
             if(this.taskParameters.authScheme == "ServicePrincipal") {
-                tl.error(tl.loc("ServicePrincipalRoleAssignmentDetails", this._spnName, sanitizeAzureResourceNameForLog(this.taskParameters.resourceGroupName)));
+                tl.error(sanitizeForLoggingCommandIfEnabled(tl.loc("ServicePrincipalRoleAssignmentDetails", this._spnName, sanitizeAzureResourceNameForLog(this.taskParameters.resourceGroupName))));
             } else if(this.taskParameters.authScheme == "ManagedServiceIdentity") {
                 tl.error(tl.loc("ManagedServiceIdentityDetails", sanitizeAzureResourceNameForLog(this.taskParameters.resourceGroupName)));
             }
@@ -619,7 +622,7 @@ export class ResourceGroup {
             var servicePrincipalObject = await graphClient.servicePrincipals.GetServicePrincipal(null);
             return !!servicePrincipalObject ? servicePrincipalObject.appDisplayName : "";    
         } catch (error) {
-            tl.debug(tl.loc("ServicePrincipalFetchFailed", error));
+            tl.debug(sanitizeForLoggingCommandIfEnabled(tl.loc("ServicePrincipalFetchFailed", error)));
             return "";
         }
     }
@@ -640,7 +643,7 @@ export class ResourceGroup {
             let subscriptionSpecificURL = "/subscriptions/" + this.taskParameters.subscriptionId + "/resourceGroups/" + this.taskParameters.resourceGroupName + "/providers/Microsoft.Resources/deployments/" + this.taskParameters.deploymentName;
             return portalUrl + subscriptionSpecificURL.replace(/\//g, '%2F');
         } catch (error) {
-            tl.error(error);
+            tl.error(sanitizeForLoggingCommandIfEnabled(error));
             return null;
         }
     }

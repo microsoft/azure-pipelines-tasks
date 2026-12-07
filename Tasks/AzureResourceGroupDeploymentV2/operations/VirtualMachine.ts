@@ -4,7 +4,7 @@ import armCompute = require('azure-pipelines-tasks-azure-arm-rest/azure-arm-comp
 import deployAzureRG = require("../models/DeployAzureRG");
 import utils = require("./Utils")
 import dgExtensionHelper = require("./DeploymentGroupExtensionHelper");
-import { sanitizeAzureResourceNameForLog } from "./sanitize";
+import { sanitizeAzureResourceNameForLog, sanitizeForLoggingCommandIfEnabled } from "./sanitize";
 
 export class VirtualMachine {
     private taskParameters: deployAzureRG.AzureRGTaskParameters;
@@ -33,19 +33,19 @@ export class VirtualMachine {
                     var vmName = listOfVms[i]["name"];
                     switch (this.taskParameters.action) {
                         case "Start":
-                            console.log(tl.loc("VM_Start", vmName));
+                            console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("VM_Start", vmName)));
                             client.virtualMachines.start(this.taskParameters.resourceGroupName, vmName, callback(vmName));
                             break;
                         case "Stop":
-                            console.log(tl.loc("VM_Stop", vmName));
+                            console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("VM_Stop", vmName)));
                             client.virtualMachines.powerOff(this.taskParameters.resourceGroupName, vmName, callback(vmName));
                             break;
                         case "StopWithDeallocate":
-                            console.log(tl.loc("VM_Deallocate", vmName));
+                            console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("VM_Deallocate", vmName)));
                             client.virtualMachines.deallocate(this.taskParameters.resourceGroupName, vmName, callback(vmName));
                             break;
                         case "Restart":
-                            console.log(tl.loc("VM_Restart", vmName));
+                            console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("VM_Restart", vmName)));
                             client.virtualMachines.restart(this.taskParameters.resourceGroupName, vmName, callback(vmName));
                             break;
                         case "Delete":
@@ -60,7 +60,7 @@ export class VirtualMachine {
 
     private getDeleteVMCallback(client, vmName, callback): () => void {
         var deleteExtensionFromVM = () => {
-            console.log(tl.loc("VM_Delete", vmName));
+            console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("VM_Delete", vmName)));
             client.virtualMachines.deleteMethod(this.taskParameters.resourceGroupName, vmName, callback);
         }
         return deleteExtensionFromVM;
@@ -87,7 +87,7 @@ export class VirtualMachine {
                         reject(tl.loc("FailureOnVMOperation", this.taskParameters.action, errors));
                     }
                     else {
-                        console.log(tl.loc("SucceededOnVMOperation", this.taskParameters.action));
+                        console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("SucceededOnVMOperation", this.taskParameters.action)));
                         resolve();
                     }
                 }

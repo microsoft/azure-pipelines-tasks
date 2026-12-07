@@ -5,9 +5,10 @@ import path = require("path");
 import tl = require("azure-pipelines-task-lib");
 import ttm = require("azure-pipelines-task-lib/mock-test");
 
-import { sanitizeForLoggingCommand, wasTruncatedByLegacyCommandFormat } from "../operations/sanitize";
+import { sanitizeForLoggingCommand, sanitizeForLoggingCommandIfEnabled, wasTruncatedByLegacyCommandFormat } from "../operations/sanitize";
 import { detectFileEncoding, readFileContentsAsText } from "../operations/FileEncoding";
 import { parseAgentCommands } from "./agentCommandParser";
+import Utils = require("../operations/Utils");
 
 // Unit tests for sanitizeForLoggingCommand - prevents ##vso[ logging-command injection
 // through ARM deployment output names and values that reach the build log.
@@ -208,6 +209,151 @@ export function runSanitizeTests() {
         assert.strictEqual(wasTruncatedByLegacyCommandFormat(null), false);
         assert.strictEqual(wasTruncatedByLegacyCommandFormat(undefined), false);
         assert.strictEqual(wasTruncatedByLegacyCommandFormat(''), false);
+    });
+
+    describe('Diagnostic sanitization kill switch', () => {
+        const flag = 'DISTRIBUTEDTASK_TASKS_DISABLEARMTEMPLATELOGSANITIZATION';
+        let originalFlag: string | undefined;
+
+        beforeEach(() => { originalFlag = process.env[flag]; });
+        afterEach(() => {
+            if (originalFlag === undefined) { delete process.env[flag]; }
+            else { process.env[flag] = originalFlag; }
+        });
+
+        for (const disabled of [undefined, 'false', 'true']) {
+            it(`Should preserve full override diagnostics and masking with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const syntheticKey = '##vso[example]';
+                const directKey = '##vso[direct]';
+                const values = {
+                    credential: syntheticKey, direct: directKey, untyped: directKey,
+                    ordinary: 'ordinary-invalid', public: '##vso[public]'
+                };
+                const originalEndpoint = tl.getEndpointAuthorizationParameter;
+                const originalVariables = tl.getVariables;
+                const originalCommand = tl.command;
+                const originalDebug = tl.debug;
+                const originalLog = console.log;
+                const messages: string[] = [];
+                const registered: string[] = [];
+                let lookups = 0;
+                try {
+                    (tl as any).getEndpointAuthorizationParameter = () => syntheticKey;
+                    (tl as any).getVariables = () => {
+                        lookups++;
+                        return [
+                            { name: 'password', value: directKey, secret: true },
+                            { name: 'ordinary', value: values.ordinary, secret: true },
+                            { name: 'public', value: values.public, secret: false },
+                            { name: 'unused', value: '##vso[unused]', secret: true }
+                        ];
+                    };
+                    (tl as any).command = (name, properties, value) => {
+                        if (name === 'task.setsecret') { registered.push(value); }
+                        else { originalCommand(name, properties, value); }
+                    };
+                    (tl as any).debug = (message: string) => { messages.push(message); };
+                    console.log = (message: string) => {
+                        if (disabled !== 'true') {
+                            for (const value of [syntheticKey, directKey]) {
+                                const alias = value.replace('##vso[', '#vso[');
+                                if (message.includes(alias)) {
+                                    assert.ok(registered.includes(alias), 'Changed secret text must be masked before logging');
+                                }
+                            }
+                        }
+                        messages.push(message);
+                    };
+                    const parameters = (Utils as any).updateOverrideParameters({
+                        overrideParameters: `-credential $servicePrincipalKey -direct ${directKey} -untyped ${directKey} -ordinary ordinary-invalid -public ${values.public}`,
+                        addSpnToEnvironment: true
+                    }, {
+                        parameters: {
+                            credential: { type: 'secureobject' }, direct: { type: 'secureobject' },
+                            untyped: { type: 'object' }, ordinary: { type: 'object' }, public: { type: 'object' }
+                        }
+                    }, {});
+                    for (const name of Object.keys(values)) {
+                        assert.deepStrictEqual(parameters[name], { value: values[name] });
+                        let detail: string;
+                        try { JSON.parse(values[name]); } catch (error) { detail = error.toString(); }
+                        const expected = disabled === 'true' ? detail : detail.replace(/##vso\[/g, '#vso[');
+                        assert.ok(messages.includes(tl.loc('ErrorWhileParsingParameter', name, expected)),
+                            'Full parsing diagnostics must change only VSO markers');
+                    }
+                    const multiline = 'line1\r\n##vso[example]';
+                    assert.strictEqual(sanitizeForLoggingCommandIfEnabled(multiline, multiline),
+                        disabled === 'true' ? multiline : 'line1\r\n#vso[example]');
+                    assert.ok(disabled === 'true' || registered.includes('line1\r\n#vso[example]'),
+                        'Existing multiline secrets must retain masking without a new failure');
+                    assert.ok(registered.every(value => ['#vso[example]', '#vso[direct]', 'line1\r\n#vso[example]'].includes(value)),
+                        'Do not register ordinary, public or unused values');
+                    assert.ok(disabled === 'true' ? lookups === 0 && registered.length === 0 : registered.length > 0,
+                        'The kill switch must preserve the baseline without secret lookup or registration');
+                } finally {
+                    (tl as any).getEndpointAuthorizationParameter = originalEndpoint;
+                    (tl as any).getVariables = originalVariables;
+                    (tl as any).command = originalCommand;
+                    (tl as any).debug = originalDebug;
+                    console.log = originalLog;
+                }
+            });
+
+            it(`Should preserve ordinary diagnostics and gate unsafe text with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const text = 'file\r\n##vso[task.setvariable variable=SYNTHETIC_TEST_MARKER]value.bicep';
+                const expected = disabled === 'true'
+                    ? text : 'file\r\n#vso[task.setvariable variable=SYNTHETIC_TEST_MARKER]value.bicep';
+                assert.ok(sanitizeForLoggingCommandIfEnabled(text) === expected, 'Unexpected diagnostic sanitization');
+                for (const message of [
+                    "Loading CSM Template File.. C:\\templates\\O'Brien [west];25%.bicep",
+                    'Loading Parameters File.. /templates/main.prod.bicepparam',
+                    'Overriding key: storageAccountName',
+                    'Deployment name is release-2026.12',
+                    'Deployment diagnostics:\r\n  status: Failed\n  reason: Expected a literal value.',
+                    '##[section]Diagnostics\r\n##[warning]Ordinary warning'
+                ]) {
+                    assert.strictEqual(sanitizeForLoggingCommandIfEnabled(message), message);
+                }
+                const error = new Error('BCP009: Expected a literal value.');
+                assert.ok(sanitizeForLoggingCommandIfEnabled(error) ===
+                    (disabled === 'true' ? error : String(error)), 'Ordinary error formatting must be preserved');
+                assert.strictEqual(sanitizeForLoggingCommandIfEnabled(null), null);
+                assert.strictEqual(sanitizeForLoggingCommandIfEnabled(undefined), undefined);
+            });
+
+            it(`Should retain Bicep filenames and command arguments with kill switch ${disabled}`, async () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const directory = path.join(os.tmpdir(), "O'Brien templates [west];25%");
+                const bicep = path.join(directory, 'deployment file.bicep');
+                const params = path.join(directory, 'deployment.prod.bicepparam');
+                const calls: any[] = [];
+                const originalExec = tl.execSync;
+                const originalCleanup = Utils.cleanupFileList;
+                try {
+                    (tl as any).execSync = (tool, args, options) => {
+                        calls.push({ tool, args, options });
+                        return { code: 0, stdout: 'Build succeeded.\n', stderr: '' };
+                    };
+                    Utils.cleanupFileList = [];
+                    await (Utils as any).execBicepBuild(bicep, 'az');
+                    await (Utils as any).execBicepBuild(params, 'az');
+                    assert.deepStrictEqual(calls.map(({ tool, args }) => ({ tool, args })), [
+                        { tool: 'az', args: `bicep build --file "${bicep}"` },
+                        { tool: 'az', args: `bicep build-params --file "${params}" --outfile "${path.join(directory, 'deployment.parameters.json')}"` }
+                    ]);
+                    assert.ok(calls.every(call => disabled === 'true'
+                        ? call.options === undefined : !!call.options), 'The log options must follow the kill switch');
+                } finally {
+                    (tl as any).execSync = originalExec;
+                    Utils.cleanupFileList = originalCleanup;
+                }
+            });
+        }
     });
 
     describe('File encoding diagnostics', () => {

@@ -9,9 +9,10 @@ import fileEncoding = require('./FileEncoding');
 import { TemplateObject, ParameterValue } from "../models/Types";
 import httpInterfaces = require("typed-rest-client/Interfaces");
 import { DeploymentParameters } from "./DeploymentParameters";
-import { IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
+import { IExecSyncOptions, IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
 import { setAzureCloudBasedOnServiceEndpoint, loginAzureRM } from 'azure-pipelines-tasks-azure-arm-rest/azCliUtility';
 import { v4 as uuidv4 } from "uuid";
+import { isLogSanitizationEnabled, sanitizeForLoggingCommandIfEnabled } from "./sanitize";
 
 var hm = require("typed-rest-client/HttpClient");
 
@@ -123,9 +124,9 @@ class Utils {
     }
 
     public static writeDeploymentErrors(taskParameters: armDeployTaskParameters.TaskParameters, error): void {
-        console.log(tl.loc("ErrorsInYourDeployment", error.code));
+        console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("ErrorsInYourDeployment", error.code)));
         if (error.message) {
-            tl.error(error.message);
+            tl.error(sanitizeForLoggingCommandIfEnabled(error.message));
             if (error.details) {
                 tl.error(tl.loc("Details"));
 
@@ -148,16 +149,16 @@ class Utils {
                         }
                     }
 
-                    tl.error(errorMessage);
+                    tl.error(sanitizeForLoggingCommandIfEnabled(errorMessage));
                     if (policyLink) {
-                        tl.error(util.format("[%s](%s)", tl.loc("MoreInformationOnAzurePortal"), policyLink));
+                        tl.error(sanitizeForLoggingCommandIfEnabled(util.format("[%s](%s)", tl.loc("MoreInformationOnAzurePortal"), policyLink)));
                     }
                 }
 
 
             }
         } else {
-            tl.error(error);
+            tl.error(sanitizeForLoggingCommandIfEnabled(error));
         }
     }
 
@@ -182,7 +183,7 @@ class Utils {
         }
 
         if (this.isNonEmpty(taskParameters.overrideParameters)) {
-            tl.debug("Downloading CSM Template File.. " + taskParameters.csmFileLink);
+            tl.debug("Downloading CSM Template File.. " + sanitizeForLoggingCommandIfEnabled(taskParameters.csmFileLink));
             var templateFile = await this.downloadFile(taskParameters.csmFileLink);
             var template;
             try {
@@ -237,7 +238,7 @@ class Utils {
         }
         var csmFilePath = fileMatches[0];
         if (!fs.lstatSync(csmFilePath).isDirectory()) {
-            tl.debug("Loading CSM Template File.. " + csmFilePath);
+            tl.debug("Loading CSM Template File.. " + sanitizeForLoggingCommandIfEnabled(csmFilePath));
             csmFilePath = await this.getFilePathForLinkedArtifact(csmFilePath, taskParameters)
             try {
                 template = JSON.parse(this.stripJsonComments(fileEncoding.readFileContentsAsText(csmFilePath)));
@@ -261,7 +262,7 @@ class Utils {
             }
             var csmParametersFilePath = fileMatches[0];
             if (!fs.lstatSync(csmParametersFilePath).isDirectory()) {
-                tl.debug("Loading Parameters File.. " + csmParametersFilePath);
+                tl.debug("Loading Parameters File.. " + sanitizeForLoggingCommandIfEnabled(csmParametersFilePath));
                 csmParametersFilePath = await this.getFilePathForLinkedArtifact(csmParametersFilePath, taskParameters)
                 try {
                     var parameterFile = JSON.parse(this.stripJsonComments(fileEncoding.readFileContentsAsText(csmParametersFilePath)));
@@ -296,7 +297,7 @@ class Utils {
             try{
                 fs.unlinkSync(filePath);
             }catch(err){
-                console.log(tl.loc("BicepFileCleanupFailed", err))
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("BicepFileCleanupFailed", err)))
             }
         });
     }
@@ -357,25 +358,28 @@ class Utils {
 
         var overrideParameters: NameValuePair[] = PowerShellParameters.parse(taskParameters.overrideParameters, true, "\\");
         for (var overrideParameter of overrideParameters) {
-            tl.debug("Overriding key: " + overrideParameter.name);
+            tl.debug("Overriding key: " + sanitizeForLoggingCommandIfEnabled(overrideParameter.name));
+            let isSecretParameter = false;
             if (taskParameters.addSpnToEnvironment) {
                 if (overrideParameter.value === "$servicePrincipalId") {
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(taskParameters.connectedService, 'serviceprincipalid', true);
                 }
                 if (overrideParameter.value === "$servicePrincipalKey") {
+                    isSecretParameter = true;
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(taskParameters.connectedService, 'serviceprincipalkey', false);
                 }
             }
 
             try {
                 if (template.parameters[overrideParameter.name] === undefined) {
-                    tl.error(tl.loc("ErrorWhileOverrideParameterUndefined", taskParameters.csmFile, overrideParameter.name));
+                    tl.error(sanitizeForLoggingCommandIfEnabled(tl.loc("ErrorWhileOverrideParameterUndefined", taskParameters.csmFile, overrideParameter.name)));
                 }
                 else {
                     overrideParameter.value = this.castToType(overrideParameter.value, template.parameters[overrideParameter.name].type);
                 }
             } catch (error) {
-                console.log(tl.loc("ErrorWhileParsingParameter", overrideParameter.name, error.toString()));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("ErrorWhileParsingParameter", overrideParameter.name, error.toString()),
+                    isSecretParameter ? overrideParameter.value : undefined));
             }
             parameters[overrideParameter.name] = {
                 value: overrideParameter.value
@@ -478,11 +482,21 @@ class Utils {
         return filePath
     }
 
+    private static getAzureCliLogOptions(): IExecSyncOptions | undefined {
+        if (!isLogSanitizationEnabled()) {
+            return undefined;
+        }
+        return {
+            externalOutput: { source: "childProcess" }
+        };
+    }
+
     private static async getAzureCliVersion(azureCliPath?: string): Promise<string> {
         let azcliversion: string = "" ;
         // Route through tl.execSync (instead of a raw child_process call) for both the resolved
         // and legacy "az" invocations, so the agent's own tool-resolution/mocking applies consistently.
-        const result: IExecSyncResult = tl.execSync(azureCliPath || "az", "version");
+        const result: IExecSyncResult = tl.execSync(azureCliPath || "az", "version",
+            this.getAzureCliLogOptions());
         if(result && result.code !== 0){
             throw new Error(tl.loc("FailedToFetchAzureCLIVersion", result.stderr));
         }else{
@@ -503,7 +517,8 @@ class Utils {
         var finalPathExtension: string = ".json" 
 
         if(filePathExtension === 'bicep'){
-            const result: IExecSyncResult = tl.execSync(azureCliPath, `bicep build --file "${filePath}"`);
+            const result: IExecSyncResult = tl.execSync(azureCliPath, `bicep build --file "${filePath}"`,
+                this.getAzureCliLogOptions());
             if(result && result.code !== 0){
                 throw new Error(tl.loc("BicepBuildFailed", result.stderr));
             }
@@ -512,7 +527,8 @@ class Utils {
             finalPathExtension = ".parameters.json"
 
             //Using --outfile to avoid overwriting primary bicep file in the case bicep and param file have the the same file name.
-            const result: IExecSyncResult = tl.execSync(azureCliPath, `bicep build-params --file "${filePath}" --outfile "${path.join(fileDir, fileName + finalPathExtension)}"`);
+            const result: IExecSyncResult = tl.execSync(azureCliPath, `bicep build-params --file "${filePath}" --outfile "${path.join(fileDir, fileName + finalPathExtension)}"`,
+                this.getAzureCliLogOptions());
             if(result && result.code !== 0){
                 throw new Error(tl.loc("BicepParamBuildFailed", result.stderr));
             } 
@@ -522,7 +538,8 @@ class Utils {
     }
 
     private static async logoutAzure(azureCliPath: string) {
-        const result: IExecSyncResult = tl.execSync(azureCliPath, "account clear");
+        const result: IExecSyncResult = tl.execSync(azureCliPath, "account clear",
+            this.getAzureCliLogOptions());
         if(result && result.code !== 0){
             throw new Error(tl.loc("BicepBuildFailed", result.stderr));
         }

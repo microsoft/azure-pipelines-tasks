@@ -9,6 +9,7 @@ import armSubscription = require("azure-pipelines-tasks-azure-arm-rest/azure-arm
 
 import { DeploymentParameters } from "./operations/DeploymentParameters";
 import { DeploymentScopeBase } from "./operations/DeploymentScopeBase";
+import { sanitizeForLoggingCommandIfEnabled } from "./operations/sanitize";
 
 function run(): Promise<void> {
     var taskParameters = new armDeployTaskParameters.TaskParameters();
@@ -59,7 +60,7 @@ function run(): Promise<void> {
 }
 
 var taskManifestPath = path.join(__dirname, "task.json");
-tl.debug("Setting resource path to " + taskManifestPath);
+tl.debug("Setting resource path to " + sanitizeForLoggingCommandIfEnabled(taskManifestPath));
 tl.setResourcePath(taskManifestPath);
 tl.setResourcePath(path.join( __dirname, 'node_modules/azure-pipelines-tasks-azure-arm-rest/module.json'), true);
 
@@ -67,5 +68,5 @@ run().then((result) =>
    tl.setResult(tl.TaskResult.Succeeded, "")
 ).catch((error) => {
     tl.error(tl.loc("TroubleshootingGuide"));
-    tl.setResult(tl.TaskResult.Failed, error)
+    tl.setResult(tl.TaskResult.Failed, sanitizeForLoggingCommandIfEnabled(error))
 });

@@ -1,4 +1,5 @@
 import tl = require("azure-pipelines-task-lib/task");
+import { sanitizeForLoggingCommandIfEnabled } from "./sanitize";
 
 // The safe logging command format relies on the agent decoding the %AZP25 escape sequence that
 // azure-pipelines-task-lib emits for a literal '%'. The agent learned the sequence in 2.182.0 but
@@ -91,12 +92,12 @@ export function canEmitSafeOutputVariables(): boolean {
     const canEmit = agentIsSupported && !percentDecodingDisabled;
 
     if (!canEmit) {
-        tl.warning(agentIsSupported
+        tl.warning(sanitizeForLoggingCommandIfEnabled(agentIsSupported
             ? tl.loc("SafeOutputVariablesPercentDecodingDisabled", decodePercentsVariableName)
             : tl.loc(
                 "SafeOutputVariablesAgentTooOld",
                 agentVersion && agentVersion.trim() !== "" ? agentVersion : "unknown",
-                minimumAgentVersionForSafeOutputVariables));
+                minimumAgentVersionForSafeOutputVariables)));
     }
 
     return canEmit;

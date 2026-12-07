@@ -51,3 +51,31 @@ export function sanitizeForLoggingCommand(value: string | null | undefined): str
 export function sanitizeAzureResourceNameForLog(value: string): string {
     return sanitizeLogOutputDisabled ? value : sanitizeForLoggingCommand(value);
 }
+
+export function isLogSanitizationEnabled(): boolean {
+    return !tl.getPipelineFeature("DisableArmTemplateLogSanitization");
+}
+
+export function sanitizeForLoggingCommandIfEnabled<T>(value: T, additionalSecret?: string): T | string {
+    if (!isLogSanitizationEnabled() || value === null || value === undefined) {
+        return value;
+    }
+    const text = String(value);
+    const sanitized = text.replace(vsoCommandPattern, '#vso[');
+    if (sanitized !== text) {
+        const secrets = tl.getVariables().filter(variable => variable.secret).map(variable => variable.value);
+        if (additionalSecret) {
+            secrets.push(additionalSecret);
+        }
+        for (const secret of secrets) {
+            if (secret && text.includes(secret)) {
+                const sanitizedSecret = secret.replace(vsoCommandPattern, '#vso[');
+                if (sanitizedSecret !== secret) {
+                    // Preserve masks for rewritten secrets, including existing multiline secrets.
+                    tl.command('task.setsecret', {}, sanitizedSecret);
+                }
+            }
+        }
+    }
+    return sanitized;
+}

@@ -47,6 +47,7 @@ else {
 }
 
 var CSMJson = path.join(__dirname, "CSM.json");
+var diagnosticFile = path.join(__dirname, process.env["TEST_ARM_DIAGNOSTIC_FILENAME"] || "ordinary.bicep");
 var CSMBicep = path.join(__dirname, "CSMwithBicep.bicep");
 var CSMBicepWithSpaceInPath = path.join(__dirname, "CSMwithBicep WithSpaceInPath.bicep");
 var CSMBicepParam = path.join(__dirname, "CSMwithBicep.bicepparam");
@@ -93,6 +94,11 @@ exec[azaccountSet] = successExec;
 exec[azlogoutCommand] = successExec;
 exec[azVersion] = successAzExec;
 exec[azVersionJson] = successAzVersionJsonExec;
+exec[`${azureCliExecutable} bicep build --file "${diagnosticFile}"`] = {
+    code: 1,
+    stdout: process.env["TEST_ARM_COMPILER_STDOUT"] || "",
+    stderr: process.env["TEST_ARM_COMPILER_STDERR"] || "BCP009: Compilation failed."
+};
 
 let a: ma.TaskLibAnswers = <ma.TaskLibAnswers>{
     "which": {
@@ -116,6 +122,8 @@ let a: ma.TaskLibAnswers = <ma.TaskLibAnswers>{
         "faultyCSM.json": [faultyCSM],
         "CSMNotThere.json": [],
         "CSMmultiple.json": [CSMJson, CSMJson],
+        "diagnosticFiles": [diagnosticFile, diagnosticFile],
+        "singleDiagnosticFile": [diagnosticFile],
         "": [""]
     }
 };
@@ -127,6 +135,9 @@ tr.registerMock('azure-pipelines-task-lib/toolrunner', require('azure-pipelines-
 tr.registerMock('azure-pipelines-tasks-azure-arm-rest/azure-arm-resource', require('./mock_node_modules/azure-arm-resource'));
 
 const fsClone = Object.assign({}, fs);
+fsClone.lstatSync = function(fileName: string) {
+    return fileName === diagnosticFile ? { isDirectory: () => false } : fs.lstatSync(fileName);
+};
 fsClone.readFileSync = function(fileName: string): Buffer {
     if (fileName.indexOf("CSMwithBicep.json") >= 0 || fileName.indexOf("CSMwithBicepWithWarning.json") >= 0 || fileName.indexOf("CSMwithBicep WithSpaceInPath.json") >= 0) {
         const filePath = fileName.replace('.json', '.bicep');

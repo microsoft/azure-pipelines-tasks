@@ -4,7 +4,7 @@
 
 var fs = require('fs');
 import tl = require('azure-pipelines-task-lib');
-import { sanitizeForLoggingCommand } from './sanitize';
+import { sanitizeForLoggingCommand, sanitizeForLoggingCommandIfEnabled } from './sanitize';
 
 export class FileEncoding {
     public type: string;
@@ -79,7 +79,7 @@ export function detectFileEncoding(fileName: string, buffer: Buffer): FileEncodi
     var fileEncoding: FileEncoding = detectFileEncodingWithBOM(buffer);
     if (fileEncoding == null) {
         if (buffer.length < 4) {
-            tl.debug('Short file buffer error on file' + fileName + '. length: ' + buffer.length);
+            tl.debug('Short file buffer error on file' + sanitizeForLoggingCommandIfEnabled(fileName) + '. length: ' + buffer.length);
         }
         fileEncoding = detectFileEncodingWithoutBOM(buffer);
     }

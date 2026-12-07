@@ -2,6 +2,7 @@ import tl = require("azure-pipelines-task-lib/task");
 import msRestAzure = require('azure-pipelines-tasks-azure-arm-rest/azure-arm-common');
 import { AzureRMEndpoint } from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-endpoint';
 import { GraphManagementClient } from 'azure-pipelines-tasks-azure-arm-rest/azure-graph';
+import { sanitizeForLoggingCommandIfEnabled } from '../operations/sanitize';
 
 export class TaskParameters {
 
@@ -67,7 +68,7 @@ export class TaskParameters {
                     }
                 }
             }
-            console.log(tl.loc("ARMServiceConnectionScope", armServiceConnectionScope));
+            console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("ARMServiceConnectionScope", armServiceConnectionScope)));
 
             //Management Group Id
             if(this.deploymentScope === "Management Group"){
