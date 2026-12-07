@@ -23,15 +23,14 @@ const environmentVariableMaximumSize = 32766;
 // open kubectl connection and run the command
 var connection = new ClusterConnection();
 const taskVersion = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'task.json'), 'utf8')).version;
-tl.debug(connection.externalOutputFilteringEnabled ? 'Kubectl external-output filtering is enabled.' : 'Kubectl external-output filtering is disabled.');
+tl.debug('Kubectl external-output filtering is enabled.');
 console.log("##vso[telemetry.publish area=%s;feature=%s]%s",
     "TaskEndpointId",
     "KubernetesV0ExternalOutputFiltering",
     JSON.stringify({
         taskVersion: `${taskVersion.Major}.${taskVersion.Minor}.${taskVersion.Patch}`,
         nodeVersion: process.version,
-        protectionMode: connection.externalOutputFilteringEnabled ? 'filtered' : 'legacy',
-        optOut: !connection.externalOutputFilteringEnabled,
+        protectionMode: 'filtered',
         jobId: tl.getVariable('SYSTEM_JOBID'),
         taskInstanceId: tl.getVariable('SYSTEM_TASKINSTANCEID')
     }));

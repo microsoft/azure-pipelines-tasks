@@ -541,8 +541,6 @@ describe('Kubernetes Suite', function() {
 
 describe('kubectl external-output filtering', function () {
     this.timeout(10000);
-    const flagVariable = 'DISTRIBUTEDTASK_TASKS_KUBERNETESV0_DISABLEEXTERNALOUTPUTFILTERING';
-    const originalFlag = process.env[flagVariable];
     const marker = '##vso[task.setvariable variable=kubectlTest]value';
     const filteredMarker = '##_vso[task.setvariable variable=kubectlTest]value';
     let taskLog: string;
@@ -565,40 +563,18 @@ describe('kubectl external-output filtering', function () {
     }
 
     beforeEach(() => {
-        delete process.env[flagVariable];
         taskLog = '';
         tl.setStdStream(capture(text => taskLog += text));
     });
 
     afterEach(() => {
         tl.setStdStream(process.stdout);
-        if (originalFlag === undefined) {
-            delete process.env[flagVariable];
-        } else {
-            process.env[flagVariable] = originalFlag;
-        }
     });
 
-    [
-        { label: 'missing', value: undefined, enabled: true },
-        { label: 'empty', value: '', enabled: true },
-        { label: 'false', value: 'false', enabled: true },
-        { label: 'invalid', value: 'invalid', enabled: true },
-        { label: 'true', value: 'true', enabled: false },
-        { label: 'mixed-case true', value: 'TrUe', enabled: false }
-    ].forEach(({ label, value, enabled }) => {
-        it(`uses the expected display mode when the opt-out flag is ${label}`, async () => {
-            if (value !== undefined) {
-                process.env[flagVariable] = value;
-            }
-            const connection = new ClusterConnection();
-            const runner = new RecordingToolRunner(process.execPath);
-            await connection.execCommand(runner);
-            assert.strictEqual(!!(runner.execOptions && runner.execOptions.externalOutput), enabled);
-            if (enabled) {
-                assert.strictEqual(runner.execOptions.externalOutput.source, 'childProcess');
-            }
-        });
+    it('filters external output when no execution options are supplied', async () => {
+        const runner = new RecordingToolRunner(process.execPath);
+        await new ClusterConnection().execCommand(runner);
+        assert.deepStrictEqual(runner.execOptions.externalOutput, { source: 'childProcess' });
     });
 
     it('preserves execution options and custom streams without mutating the caller options', async () => {
@@ -625,93 +601,72 @@ describe('kubectl external-output filtering', function () {
         assert.strictEqual(options.externalOutput, undefined);
     });
 
-    it('preserves independently requested filtering when opted out', async () => {
-        process.env[flagVariable] = 'true';
-        const runner = new RecordingToolRunner(process.execPath);
-        const options: tr.IExecOptions = { externalOutput: { source: 'childProcess' } };
-        await new ClusterConnection().execCommand(runner, options);
-        assert.strictEqual(runner.execOptions, options);
-    });
-
-    it('snapshots the opt-out decision before command execution', async () => {
+    it('preserves raw stdout while filtering displayed output', async () => {
         const connection = new ClusterConnection();
-        process.env[flagVariable] = 'true';
-        const runner = new RecordingToolRunner(process.execPath);
-        await connection.execCommand(runner);
-        assert(runner.execOptions.externalOutput, 'a later environment change must not change the mode');
+        let display = '';
+        let raw = '';
+        const runner = new tr.ToolRunner(process.execPath);
+        runner.arg('-e').arg(`process.stdout.write('plain text\\n##v'); setTimeout(() => { process.stdout.write('so[task.setvariable variable=kubectlTest]value\\n'); process.stderr.write(${JSON.stringify(marker + '\n')}); }, 30);`);
+        runner.on('stdout', data => raw += data.toString());
+        await connection.execCommand(runner, { outStream: capture(text => display += text) });
+        assert(raw.includes(marker), 'programmatic stdout must remain unchanged');
+        assert(display.includes('plain text'), 'ordinary output must be preserved');
+        assert(display.includes('[command]'), 'the command header must remain present');
+        assert(!display.includes(marker), 'the command header and both output streams must be filtered');
+        assert(display.includes(filteredMarker));
     });
 
-    [false, true].forEach(optOut => {
-        it(`preserves raw stdout while using the selected display mode (opt-out=${optOut})`, async () => {
-            process.env[flagVariable] = String(optOut);
-            const connection = new ClusterConnection();
+    [false, true].forEach(silent => {
+        it(`filters failure replay (silent=${silent})`, async () => {
             let display = '';
-            let raw = '';
             const runner = new tr.ToolRunner(process.execPath);
-            runner.arg('-e').arg(`process.stdout.write('plain text\\n##v'); setTimeout(() => { process.stdout.write('so[task.setvariable variable=kubectlTest]value\\n'); process.stderr.write(${JSON.stringify(marker + '\n')}); }, 30);`);
-            runner.on('stdout', data => raw += data.toString());
-            await connection.execCommand(runner, { outStream: capture(text => display += text) });
-            assert(raw.includes(marker), 'programmatic stdout must remain unchanged');
-            assert(display.includes('plain text'), 'ordinary output must be preserved');
-            assert(display.includes('[command]'), 'the command header must remain present');
-            assert.strictEqual(display.includes(marker), optOut, 'the display mode must apply to the command header and both output streams');
-            assert.strictEqual(display.includes(filteredMarker), !optOut);
-        });
-
-        [false, true].forEach(silent => {
-            it(`uses the selected mode for failure replay (opt-out=${optOut}, silent=${silent})`, async () => {
-                process.env[flagVariable] = String(optOut);
-                let display = '';
-                const runner = new tr.ToolRunner(process.execPath);
-                runner.arg('-e').arg(`process.stderr.write(${JSON.stringify(marker + '\n')});`);
-                await assert.rejects(async () => {
-                    await new ClusterConnection().execCommand(runner, {
-                        silent,
-                        failOnStdErr: true,
-                        outStream: capture(text => display += text),
-                        errStream: capture(text => display += text)
-                    });
-                }, /STDERR/);
-                assert(taskLog.includes('##vso[task.issue'), 'stderr replay must remain a task-owned error');
-                assert.strictEqual(taskLog.includes(marker), optOut, 'failure replay must follow the same opt-out decision');
-                assert.strictEqual(taskLog.includes(filteredMarker), !optOut);
-                if (silent) {
-                    assert.strictEqual(display, '', 'silent execution must remain silent');
-                } else {
-                    assert.strictEqual(display.includes(marker), optOut);
-                }
-            });
-        });
-
-        it(`reports the selected mode once for a secret-only run (opt-out=${optOut})`, async () => {
-            process.env[flagVariable] = String(optOut);
-            const environment = { ...process.env };
-            try {
-                process.env[shared.TestEnvVars.command] = '';
-                process.env[shared.TestEnvVars.secretName] = 'my-secret';
-                process.env[shared.TestEnvVars.secretType] = 'generic';
-                process.env[shared.TestEnvVars.secretArguments] = '--from-literal=key1=value1 --from-literal=key2=value2';
-                process.env[shared.endpointAuthorizationType] = 'Kubeconfig';
-                process.env[shared.isKubectlPresentOnMachine] = 'true';
-                const runner = new ttm.MockTestRunner(path.join(__dirname, 'TestSetup.js'));
-                await runner.runAsync();
-                assert(runner.succeeded, 'secret-only execution must succeed');
-                const events = runner.stdout.split('\n').filter(line => line.includes('feature=KubernetesV0ExternalOutputFiltering]'));
-                assert.strictEqual(events.length, 1, 'mode telemetry must not depend on the command input');
-                const event = JSON.parse(events[0].substring(events[0].indexOf(']') + 1));
-                assert.strictEqual(event.protectionMode, optOut ? 'legacy' : 'filtered');
-                assert.strictEqual(event.optOut, optOut);
-                assert(event.taskVersion && event.nodeVersion, 'mode telemetry must identify the task and runtime');
-                assert(!events[0].includes('key1'), 'mode telemetry must not contain command arguments');
-            } finally {
-                Object.keys(process.env).forEach(key => {
-                    if (!(key in environment)) {
-                        delete process.env[key];
-                    }
+            runner.arg('-e').arg(`process.stderr.write(${JSON.stringify(marker + '\n')});`);
+            await assert.rejects(async () => {
+                await new ClusterConnection().execCommand(runner, {
+                    silent,
+                    failOnStdErr: true,
+                    outStream: capture(text => display += text),
+                    errStream: capture(text => display += text)
                 });
-                Object.assign(process.env, environment);
+            }, /STDERR/);
+            assert(taskLog.includes('##vso[task.issue'), 'stderr replay must remain a task-owned error');
+            assert(!taskLog.includes(marker), 'failure replay must be filtered');
+            assert(taskLog.includes(filteredMarker));
+            if (silent) {
+                assert.strictEqual(display, '', 'silent execution must remain silent');
+            } else {
+                assert(!display.includes(marker));
+                assert(display.includes(filteredMarker));
             }
         });
+    });
+
+    it('reports filtering once for a secret-only run', async () => {
+        const environment = { ...process.env };
+        try {
+            process.env[shared.TestEnvVars.command] = '';
+            process.env[shared.TestEnvVars.secretName] = 'my-secret';
+            process.env[shared.TestEnvVars.secretType] = 'generic';
+            process.env[shared.TestEnvVars.secretArguments] = '--from-literal=key1=value1 --from-literal=key2=value2';
+            process.env[shared.endpointAuthorizationType] = 'Kubeconfig';
+            process.env[shared.isKubectlPresentOnMachine] = 'true';
+            const runner = new ttm.MockTestRunner(path.join(__dirname, 'TestSetup.js'));
+            await runner.runAsync();
+            assert(runner.succeeded, 'secret-only execution must succeed');
+            const events = runner.stdout.split('\n').filter(line => line.includes('feature=KubernetesV0ExternalOutputFiltering]'));
+            assert.strictEqual(events.length, 1, 'mode telemetry must not depend on the command input');
+            const event = JSON.parse(events[0].substring(events[0].indexOf(']') + 1));
+            assert.strictEqual(event.protectionMode, 'filtered');
+            assert(event.taskVersion && event.nodeVersion, 'mode telemetry must identify the task and runtime');
+            assert(!events[0].includes('key1'), 'mode telemetry must not contain command arguments');
+        } finally {
+            Object.keys(process.env).forEach(key => {
+                if (!(key in environment)) {
+                    delete process.env[key];
+                }
+            });
+            Object.assign(process.env, environment);
+        }
     });
 });
 

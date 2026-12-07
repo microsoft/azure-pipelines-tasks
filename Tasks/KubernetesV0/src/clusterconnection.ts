@@ -9,7 +9,6 @@ import * as os from "os";
 import kubectlutility = require("azure-pipelines-tasks-kubernetes-common/kubectlutility");
 
 export default class ClusterConnection {
-    public readonly externalOutputFilteringEnabled = !tl.getPipelineFeature('KubernetesV0.DisableExternalOutputFiltering');
     private kubectlPath: string;
     private kubeconfigFile: string;
     private userDir: string;
@@ -70,7 +69,7 @@ export default class ClusterConnection {
             errlines.push(line);
         });
 
-        if (this.externalOutputFilteringEnabled && (!options || options.silent !== true)) {
+        if (!options || options.silent !== true) {
             options = { ...(options || {}), externalOutput: { source: 'childProcess' } };
         }
 
@@ -80,11 +79,7 @@ export default class ClusterConnection {
         .fail(error => {
             tl.debug(tl.loc('ToolRunnerExecCallFailed', error));
             errlines.forEach(line => {
-                if (this.externalOutputFilteringEnabled) {
-                    tl.errorExternalOutput(line, { source: 'childProcess' });
-                } else {
-                    tl.error(line);
-                }
+                tl.errorExternalOutput(line, { source: 'childProcess' });
             });
             throw error;
         })
