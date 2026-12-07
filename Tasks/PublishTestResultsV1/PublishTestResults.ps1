@@ -13,13 +13,34 @@ Function CmdletHasMember($memberName) {
     return $publishParameters
 }
 
-# Match azure-pipelines-task-lib TaskCommand.escape for logging-command properties.
-Function Escape-LoggingCommandProperty([string]$Value) {
+# Agents decode %AZP25 by default from 2.184; explicit opt-in is supported from 2.182.
+Function Should-EscapePercentForAgent([version]$AgentVersion, [string]$DecodePercents) {
+    if (!$AgentVersion) {
+        return $false
+    }
+
+    if ([string]::IsNullOrEmpty($DecodePercents)) {
+        return $AgentVersion -ge [version]"2.184"
+    }
+
+    $decodePercentsValue = $DecodePercents.ToLowerInvariant()
+    if ($decodePercentsValue -eq "true" -or $decodePercentsValue -eq "1" -or $decodePercentsValue -eq '$true') {
+        return $AgentVersion -ge [version]"2.182"
+    }
+
+    return $false
+}
+
+Function Escape-LoggingCommandProperty([string]$Value, [bool]$EscapePercent) {
     if ([string]::IsNullOrEmpty($Value)) {
         return $Value
     }
 
-    return $Value.Replace('%', '%AZP25').Replace([string][char]13, '%0D').Replace([string][char]10, '%0A').Replace(']', '%5D').Replace(';', '%3B')
+    if ($EscapePercent) {
+        $Value = $Value.Replace('%', '%AZP25')
+    }
+
+    return $Value.Replace([string][char]13, '%0D').Replace([string][char]10, '%0A').Replace(']', '%5D').Replace(';', '%3B')
 }
 
 Write-Verbose "Entering script PublishTestResults.ps1"
@@ -81,6 +102,9 @@ try
             Write-Verbose "Invalid Agent version : $agentVersionVar";
         }
 
+        $decodePercents = Get-TaskVariable -Context $distributedTaskContext -Name "DECODE_PERCENTS"
+        $escapePercent = Should-EscapePercentForAgent $agentVersion $decodePercents
+
         # There's a Null reference exception introduced in the agent 2.138 until 2.138.4 and hot fixed in 2.138.5.
         # Hence falling back to Scripts to pulblish test results. If Agent version falls between 2.138 .. 2.138.4
         if (!$agentVersion -or (($agentVersion -ge [version]"2.138") -and ($agentVersion -le [version]"2.138.4"))) {
@@ -106,12 +130,12 @@ try
         $publishResultsOption = Convert-String $publishRunAttachments Boolean
         $mergeResults = Convert-String $mergeTestResults Boolean
         if ($switchToPowerShell -ine "true") {
-            $testRunner = Escape-LoggingCommandProperty $testRunner
-            $matchingTestResultsFiles = Escape-LoggingCommandProperty $matchingTestResultsFiles
-            $platform = Escape-LoggingCommandProperty $platform
-            $configuration = Escape-LoggingCommandProperty $configuration
-            $testRunTitle = Escape-LoggingCommandProperty $testRunTitle
-            $testRunSystem = Escape-LoggingCommandProperty $testRunSystem
+            $testRunner = Escape-LoggingCommandProperty $testRunner $escapePercent
+            $matchingTestResultsFiles = Escape-LoggingCommandProperty $matchingTestResultsFiles $escapePercent
+            $platform = Escape-LoggingCommandProperty $platform $escapePercent
+            $configuration = Escape-LoggingCommandProperty $configuration $escapePercent
+            $testRunTitle = Escape-LoggingCommandProperty $testRunTitle $escapePercent
+            $testRunSystem = Escape-LoggingCommandProperty $testRunSystem $escapePercent
         }
         Write-Verbose "Calling Publish-TestResults"
         
