@@ -46,6 +46,7 @@
     }
   ],
   "deprecated": true,
+  "retiredDate": "2027-07-01",
   "deprecationMessage": "The Kubernetes@0 task is deprecated, please use a newer version of the Kubernetes task to take advantage of latest features e.g. Workload identity federation (see https://aka.ms/azdo-rm-workload-identity-tasks)",
   "inputs": [
     {
