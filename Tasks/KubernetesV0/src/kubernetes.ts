@@ -1,6 +1,5 @@
 "use strict";
 
-import * as fs from 'fs';
 import tl = require('azure-pipelines-task-lib/task');
 import path = require('path');
 
@@ -22,18 +21,6 @@ var registryType = tl.getInput("containerRegistryType", true);
 const environmentVariableMaximumSize = 32766;
 // open kubectl connection and run the command
 var connection = new ClusterConnection();
-const taskVersion = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'task.json'), 'utf8')).version;
-tl.debug('Kubectl external-output filtering is enabled.');
-console.log("##vso[telemetry.publish area=%s;feature=%s]%s",
-    "TaskEndpointId",
-    "KubernetesV0ExternalOutputFiltering",
-    JSON.stringify({
-        taskVersion: `${taskVersion.Major}.${taskVersion.Minor}.${taskVersion.Patch}`,
-        nodeVersion: process.version,
-        protectionMode: 'filtered',
-        jobId: tl.getVariable('SYSTEM_JOBID'),
-        taskInstanceId: tl.getVariable('SYSTEM_TASKINSTANCEID')
-    }));
 try
 {
     connection.open(tl.getInput("kubernetesServiceEndpoint")).then(  

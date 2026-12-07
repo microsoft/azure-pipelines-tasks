@@ -69,6 +69,10 @@ export default class ClusterConnection {
             errlines.push(line);
         });
 
+        // Route untrusted kubectl output through task-lib's shared external-output filter so that
+        // Azure Pipelines logging-command markers (##vso[) in it are neutralized before display.
+        // Only applied when the output is echoed (not silent); the raw stdout events used to build
+        // the kubectlOutput variable are preserved by task-lib.
         if (!options || options.silent !== true) {
             options = { ...(options || {}), externalOutput: { source: 'childProcess' } };
         }
