@@ -17,7 +17,7 @@
     "@types/q": "^1.5.0",
     "@types/uuid": "^8.3.0",
     "agent-base": "^6.0.2",
-    "artifact-engine": "^2.282.0",
+    "artifact-engine": "^2.283.2",
     "azure-pipelines-tasks-azure-arm-rest": "^3.283.0",
     "azp-tasks-az-blobstorage-provider": "^3.281.0",
     "azure-pipelines-task-lib": "^5.281.2",
