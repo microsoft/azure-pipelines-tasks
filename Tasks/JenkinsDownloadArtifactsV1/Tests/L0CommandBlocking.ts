@@ -210,4 +210,25 @@ describe('Jenkins external output filtering', function () {
             Object.assign(tl, { getPipelineFeature: originalGetPipelineFeature });
         }
     });
+
+    ['true', 'false'].forEach(flag => {
+        it(`passes the command mode to the Azure Storage blob download when flag is ${flag}`, async () => {
+            const engine = require('artifact-engine/Engine');
+            const originalProcessItems = engine.ArtifactEngine.prototype.processItems;
+            let captured: ArtifactEngineOptions;
+            engine.ArtifactEngine.prototype.processItems = (_source: any, _destination: any, options: ArtifactEngineOptions) => {
+                captured = options;
+                return Promise.resolve([]);
+            };
+            try {
+                process.env[feature] = flag;
+                JenkinsOutput.initialize();
+                const { BlobService } = require('../AzureStorageArtifacts/blobservice');
+                await new BlobService('account', Buffer.from('key').toString('base64')).downloadBlobs(os.tmpdir(), 'container1', '', '**', false);
+                assert.strictEqual(captured.vsoCommandMode, flag === 'true' ? 'blockAndTelemetry' : 'telemetryOnly');
+            } finally {
+                engine.ArtifactEngine.prototype.processItems = originalProcessItems;
+            }
+        });
+    });
 });
