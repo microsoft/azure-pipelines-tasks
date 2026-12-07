@@ -1,11 +1,13 @@
 'use strict';
 
 import './windowsInvokerL0';
+import { containsUnsupportedText, formatForLog, isLegacyLogOutputEnabled, neutralizeLogText, resetLegacyLogOutputEnabled } from '../operations/logOutput';
 
 const assert = require('assert');
 const ttm = require('azure-pipelines-task-lib/mock-test');
 const tl = require('azure-pipelines-task-lib');
 const path = require('path');
+const taskLib = require('azure-pipelines-task-lib/task');
 
 function setResponseFile(name) {
     process.env['MOCK_RESPONSES'] = path.join(__dirname, name);
@@ -107,6 +109,126 @@ describe('Azure VMSS Deployment', function () {
             assert(tr.stdout.indexOf("-scriptArgs 'a`;b'") > -1, "backtick-escaped separator should be passed verbatim");
             assert(tr.stdout.indexOf("a``;b") === -1, "backtick should not be doubled when the sanitizer is enabled");
         }, tr);
+    });
+
+    describe('log output handling', function () {
+        const commandText = '##vso[task.setvariable variable=vmssLogOutputTest]x';
+        const logOutputKeys = ['_logOutputScriptsDir_', '_logOutputImageUrl_', '_logOutputVmssName_', '_logOutputSubscriptionId_', '_legacyLogOutput_', '_doNotArchive_', '_protocolAction_', 'customScriptNotSpecified'];
+
+        async function runWindowsAgentMock(env: { [key: string]: string }) {
+            // Telemetry is only written when an agent version is available.
+            const keys = logOutputKeys.concat(['AGENT_VERSION']);
+            const saved: { [key: string]: string | undefined } = {};
+            for (const key of keys) {
+                saved[key] = process.env[key];
+                delete process.env[key];
+            }
+            process.env['AGENT_VERSION'] = '4.0.0';
+            Object.keys(env).forEach(key => process.env[key] = env[key]);
+            try {
+                let tr = new ttm.MockTestRunner(path.join(__dirname, "updateImageOnWindowsAgent.js"));
+                await tr.runAsync();
+                return tr;
+            } finally {
+                for (const key of keys) {
+                    if (saved[key] === undefined) {
+                        delete process.env[key];
+                    } else {
+                        process.env[key] = saved[key];
+                    }
+                }
+            }
+        }
+
+        function hasCommandOutsideDebug(tr): boolean {
+            return tr.stdout.split(/\r?\n/).some(line => line.indexOf('##vso[task.debug]') !== 0 && line.indexOf(commandText) > -1);
+        }
+
+        it("should reject a custom scripts directory that contains a logging command", async () => {
+            let tr = await runWindowsAgentMock({ '_logOutputScriptsDir_': 'C:\\some\\dir' + commandText });
+            runValidations(() => {
+                assert(tr.failed, "task should fail");
+                assert(tr.stdout.indexOf("loc_mock_InputContainsUnsupportedText customScriptsDirectory") > -1, "should name the rejected input");
+                assert(tr.stdout.indexOf("loc_mock_ArchivingCustomScripts") === -1, "should stop before archiving");
+                assert(tr.stdout.indexOf('"rejectedInputCount":1') > -1, "should emit telemetry for the check");
+                assert(!hasCommandOutsideDebug(tr), "input value should not be written to the output");
+            }, tr);
+        });
+
+        it("should reject a custom scripts directory that contains a line break", async () => {
+            let tr = await runWindowsAgentMock({ '_logOutputScriptsDir_': 'C:\\some\\dir\r\nnext' });
+            runValidations(() => {
+                assert(tr.failed, "task should fail");
+                assert(tr.stdout.indexOf("loc_mock_InputContainsUnsupportedText customScriptsDirectory") > -1, "should name the rejected input");
+                assert(tr.stdout.indexOf("loc_mock_ArchivingCustomScripts") === -1, "should stop before archiving");
+            }, tr);
+        });
+
+        it("should reject an image URL that contains a logging command when updating the image", async () => {
+            let tr = await runWindowsAgentMock({ '_logOutputImageUrl_': 'https://someurl/' + commandText });
+            runValidations(() => {
+                assert(tr.failed, "task should fail");
+                assert(tr.stdout.indexOf("loc_mock_InputContainsUnsupportedText imageUrl") > -1, "should name the rejected input");
+                assert(!hasCommandOutsideDebug(tr), "input value should not be written to the output");
+            }, tr);
+        });
+
+        it("should not check the image URL when only configuring application startup", async () => {
+            let tr = await runWindowsAgentMock({ '_logOutputImageUrl_': 'https://someurl/' + commandText, '_protocolAction_': 'Configure application startup' });
+            runValidations(() => {
+                assert(tr.stdout.indexOf("loc_mock_InputContainsUnsupportedText") === -1, "image URL is not used by this action");
+                assert(tr.stdout.indexOf('"rejectedInputCount":0') > -1, "should emit telemetry for the check");
+            }, tr);
+        });
+
+        it("should not emit telemetry when no inputs need to be checked", async () => {
+            let tr = await runWindowsAgentMock({ '_protocolAction_': 'Configure application startup', 'customScriptNotSpecified': 'true' });
+            runValidations(() => {
+                assert(tr.stdout.indexOf("InputValidationForLogOutput") === -1, "should not emit telemetry without inputs to check");
+            }, tr);
+        });
+
+        it("should escape formatting prefixes in the archiving log line", async () => {
+            let tr = await runWindowsAgentMock({ '_logOutputScriptsDir_': 'C:\\some\\dir##[group]x' });
+            runValidations(() => {
+                assert(tr.stdout.indexOf("loc_mock_ArchivingCustomScripts C:\\some\\dir#[group]x") > -1, "directory should be logged with an escaped prefix");
+                assert(tr.stdout.indexOf("loc_mock_ArchivingCustomScripts C:\\some\\dir##[group]x") === -1, "directory should not be logged as is");
+            }, tr);
+        });
+
+        it("should escape formatting prefixes in the copied script and upload log lines", async () => {
+            let tr = await runWindowsAgentMock({ '_logOutputScriptsDir_': 'C:\\some\\dir##[group]x', '_doNotArchive_': 'true' });
+            runValidations(() => {
+                assert(tr.stdout.indexOf("loc_mock_CopiedInvokerScript C:\\some\\dir#[group]x") > -1, "copied script line should use an escaped prefix");
+                assert(tr.stdout.indexOf("loc_mock_UploadingCustomScriptsBlobs C:\\some\\dir#[group]x") > -1, "upload line should use an escaped prefix");
+                assert(tr.stdout.indexOf("loc_mock_CopiedInvokerScript C:\\some\\dir##[group]x") === -1, "copied script line should not be logged as is");
+                assert(tr.stdout.indexOf("loc_mock_UploadingCustomScriptsBlobs C:\\some\\dir##[group]x") === -1, "upload line should not be logged as is");
+            }, tr);
+        });
+
+        it("should escape formatting prefixes in the scale set name log line", async () => {
+            let tr = await runWindowsAgentMock({ '_logOutputVmssName_': 'testvmss##[group]x', '_logOutputSubscriptionId_': 'noVMSSs' });
+            runValidations(() => {
+                assert(tr.stdout.indexOf("loc_mock_NoVMSSFound testvmss#[group]x") > -1, "scale set name should be logged with an escaped prefix");
+                assert(tr.stdout.indexOf("loc_mock_NoVMSSFound testvmss##[group]x") === -1, "scale set name should not be logged as is");
+            }, tr);
+        });
+
+        it("should keep the previous log output when the legacy log output feature is enabled", async () => {
+            let tr = await runWindowsAgentMock({ '_logOutputScriptsDir_': 'C:\\some\\dir##[group]x', '_legacyLogOutput_': 'true' });
+            runValidations(() => {
+                assert(tr.stdout.indexOf("loc_mock_ArchivingCustomScripts C:\\some\\dir##[group]x") > -1, "directory should be logged as before");
+                assert(tr.stdout.indexOf("InputValidationForLogOutput") === -1, "should not emit telemetry for the check");
+            }, tr);
+        });
+
+        it("should not check inputs when the legacy log output feature is enabled", async () => {
+            let tr = await runWindowsAgentMock({ '_logOutputScriptsDir_': 'C:\\some\\dir' + commandText, '_legacyLogOutput_': 'true' });
+            runValidations(() => {
+                assert(tr.stdout.indexOf("loc_mock_InputContainsUnsupportedText") === -1, "input should not be rejected");
+                assert(tr.stdout.indexOf("loc_mock_ArchivingCustomScripts C:\\some\\dir" + commandText) > -1, "directory should be logged as before");
+            }, tr);
+        });
     });
 
     if (tl.osType().match(/^Win/)) {
@@ -581,4 +703,85 @@ describe('Azure VMSS Deployment', function () {
             }, tr);
         });
     }
+});
+
+describe('VMSS log output helper', function () {
+    const flagKey = 'DISTRIBUTEDTASK_TASKS_AZUREVMSSDEPLOYMENT_LEGACYLOGOUTPUTENABLED';
+    let savedFlag: string | undefined;
+
+    beforeEach(() => {
+        savedFlag = process.env[flagKey];
+        delete process.env[flagKey];
+        resetLegacyLogOutputEnabled();
+    });
+
+    afterEach(() => {
+        if (savedFlag === undefined) {
+            delete process.env[flagKey];
+        } else {
+            process.env[flagKey] = savedFlag;
+        }
+        resetLegacyLogOutputEnabled();
+    });
+
+    it("should escape logging prefixes of any length and case", () => {
+        assert.strictEqual(neutralizeLogText('a##vso[b]c'), 'a#vso[b]c');
+        assert.strictEqual(neutralizeLogText('a####VsO[b]c'), 'a#vso[b]c');
+        assert.strictEqual(neutralizeLogText('##[error]x ###[group]y'), '#[error]x #[group]y');
+        assert.strictEqual(neutralizeLogText('C:\\some\\dir #1 [a]'), 'C:\\some\\dir #1 [a]');
+    });
+
+    it("should replace line breaks with a space unless asked to keep them", () => {
+        assert.strictEqual(neutralizeLogText('a\r\n##vso[b'), 'a #vso[b');
+        assert.strictEqual(neutralizeLogText('a#\n#vso[b'), 'a# #vso[b');
+        assert.strictEqual(neutralizeLogText('a\n##[group]b', true), 'a\n#[group]b');
+    });
+
+    it("should return the message unchanged only when the legacy feature is enabled", () => {
+        process.env[flagKey] = 'true';
+        assert.strictEqual(formatForLog('a##[group]b\nc'), 'a##[group]b\nc');
+        process.env[flagKey] = 'false';
+        resetLegacyLogOutputEnabled();
+        assert.strictEqual(formatForLog('a##[group]b\nc'), 'a#[group]b c');
+        delete process.env[flagKey];
+        resetLegacyLogOutputEnabled();
+        assert.strictEqual(formatForLog('a##[group]b\nc'), 'a#[group]b c');
+    });
+
+    it("should read the legacy feature once per task run", () => {
+        const original = taskLib.getPipelineFeature;
+        let lookups = 0;
+        taskLib.getPipelineFeature = (name: string) => { lookups++; return original(name); };
+        try {
+            process.env[flagKey] = 'true';
+            assert.strictEqual(formatForLog('a##[group]b'), 'a##[group]b');
+            process.env[flagKey] = 'false';
+            assert.strictEqual(formatForLog('a##[group]b'), 'a##[group]b');
+            assert.strictEqual(isLegacyLogOutputEnabled(), true);
+            assert.strictEqual(lookups, 1);
+        } finally {
+            taskLib.getPipelineFeature = original;
+        }
+    });
+
+    it("should use the current behavior when the feature lookup fails", () => {
+        const original = taskLib.getPipelineFeature;
+        taskLib.getPipelineFeature = () => { throw new Error('lookup failed'); };
+        try {
+            process.env[flagKey] = 'true';
+            assert.strictEqual(isLegacyLogOutputEnabled(), false);
+            assert.strictEqual(formatForLog('a##[group]b'), 'a#[group]b');
+        } finally {
+            taskLib.getPipelineFeature = original;
+        }
+    });
+
+    it("should detect unsupported input text", () => {
+        assert.strictEqual(containsUnsupportedText('C:\\dir#VSO[x'), true);
+        assert.strictEqual(containsUnsupportedText('C:\\dir\rx'), true);
+        assert.strictEqual(containsUnsupportedText('C:\\dir\nx'), true);
+        assert.strictEqual(containsUnsupportedText('C:\\dir##[group]x'), false);
+        assert.strictEqual(containsUnsupportedText('https://someurl/image.vhd'), false);
+        assert.strictEqual(containsUnsupportedText(''), false);
+    });
 });
