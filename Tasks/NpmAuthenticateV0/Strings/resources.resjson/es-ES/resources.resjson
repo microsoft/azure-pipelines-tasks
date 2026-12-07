@@ -47,8 +47,8 @@
   "loc.messages.Warning_NpmrcFileNotFound": "No se encontró el archivo npmrc: %s",
   "loc.messages.Warning_HomeDirectoryNotWritable": "No se pudo usar Agent.HomeDirectory para la copia de seguridad de npmAuthenticate (%s). Revirtiendo a Agent.TempDirectory, que los contenedores de trabajos podrían ser grabables.",
   "loc.messages.Error_NoWritableBackupDirectory": "No se puede determinar un directorio de copia de seguridad grabables de npmAuthenticate.",
-  "loc.messages.Info_SkippingUnverifiedWifRegistry": "Skipping WIF authentication for registry %s because it is not an Azure Artifacts feed.",
-  "loc.messages.Error_WifFeedUrlNotVerified": "The feedUrl input cannot be used with the workload identity service connection: %s",
+  "loc.messages.Info_SkippingUnverifiedWifRegistry": "Omitiendo la autenticación WIF para el registro %s porque no es una fuente de artefactos Azure.",
+  "loc.messages.Error_WifFeedUrlNotVerified": "La entrada feedUrl no se puede usar con la conexión del servicio de identidad de carga de trabajo: %s",
   "loc.messages.Error_MixedRegistrySchemes": "No se pueden autenticar registros en “%s” que mezclan direcciones URL HTTPS y no HTTPS. El ámbito de las credenciales npm no se delimitan por esquema. Use HTTPS para todos los registros de este host y puerto.",
   "loc.messages.Debug_EndpointProbeTimedOut": "se agotó el tiempo de espera de isEndpointInternal después de %dms.",
   "loc.messages.Debug_EndpointProbeFailed": "Error en la comprobación de isEndpointInternal: %s"

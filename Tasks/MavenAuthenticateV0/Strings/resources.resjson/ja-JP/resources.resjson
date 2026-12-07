@@ -23,5 +23,15 @@
   "loc.messages.Error_FailedCleanupM2": "ユーザーの settings.xml ファイルから資格情報を削除できませんでした: %s",
   "loc.messages.Error_FailedToGetServiceConnectionAuth": "サービス接続からフェデレーション資格情報を取得できません: %s。",
   "loc.messages.Warning_ChmodFailed": "%s (モード %s) に制限の厳しいアクセス許可を設定できません: %s。厳格なアクセス許可なしで続行します。",
-  "loc.messages.Warning_StatFailed": "%s %s のアクセス許可を読み取ることができません。元のアクセス許可は復元されない可能性があります。"
+  "loc.messages.Warning_StatFailed": "%s %s のアクセス許可を読み取ることができません。元のアクセス許可は復元されない可能性があります。",
+  "loc.messages.Warning_HomeEnvVarIgnored": "%s 環境変数がアカウントのホーム ディレクトリと異なるため、無視されました。%s を使用します。",
+  "loc.messages.Warning_AccountHomeLookupFailed": "アカウントのホーム ディレクトリを特定できません: %s。環境から取得したホーム ディレクトリに切り替えます。",
+  "loc.messages.Warning_AccountHomeUnusable": "アカウントのホーム ディレクトリ '%s' は使用できません。環境から取得したホーム ディレクトリに切り替えます。",
+  "loc.messages.Error_FallbackHomeNotAbsolute": "環境 ('%s') のホーム ディレクトリは絶対パスではないため、資格情報はそこに書き込まれません。ホーム ディレクトリを持つアカウントとしてエージェントを実行するか、代わりに Maven タスクのフィード認証を使用します。",
+  "loc.messages.Error_FallbackHomeUnreadable": "環境から取得したホーム ディレクトリ ('%s') を検査できません: %s。そこには資格情報を書き込みません。ホーム ディレクトリを持つアカウントとしてエージェントを実行するか、代わりに Maven タスクのフィード認証を使用してください。",
+  "loc.messages.Error_FallbackHomeInAgentFolder": "環境 ('%s') のホーム ディレクトリはエージェント フォルダー '%s' 内にあるため、資格情報はそこに書き込まれません。ホーム ディレクトリを持つアカウントとしてエージェントを実行するか、代わりに Maven タスクのフィード認証を使用します。",
+  "loc.messages.Error_FallbackHomeNotOwned": "環境から取得したホーム ディレクトリ ('%s') は現在のユーザーが所有していないため、そこには資格情報を書き込みません。ホーム ディレクトリを持つアカウントとしてエージェントを実行するか、代わりに Maven タスクのフィード認証を使用してください。",
+  "loc.messages.Error_FallbackHomeWritableByOthers": "環境 ('%s') のホーム ディレクトリは他のユーザーが書き込み可能であるため、資格情報はそこに書き込まれません。ホーム ディレクトリを持つアカウントとしてエージェントを実行するか、代わりに Maven タスクのフィード認証を使用します。",
+  "loc.messages.Error_FallbackHomeSymlink": "環境から取得したホーム ディレクトリの下にある Maven 設定パス '%s' はシンボリック リンクであるため、そこには資格情報を書き込みません。ホーム ディレクトリを持つアカウントとしてエージェントを実行するか、代わりに Maven タスクのフィード認証を使用してください。",
+  "loc.messages.Warning_FallbackHomeJavaCompat": "資格情報を %s に書き込んでいます。アカウントに使用可能なホーム ディレクトリがない場合、Java 18 以前ではこの場所から Maven 設定を読み取りません。認証に失敗した場合は、'-s %s' を Maven に渡してください。"
 }

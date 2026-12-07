@@ -106,6 +106,6 @@
   "loc.messages.RolloutStatusTimedout": "Il controllo dello stato di implementazione non è stato completato.",
   "loc.messages.EnvironmentLink": "Per altre informazioni, vedere %s",
   "loc.messages.KubeloginFailed": "Autenticazione Kubelogin non riuscita. Eccezione: %s",
-  "loc.messages.InvalidReleaseName": "The release name '%s' starts with '-', which Helm's own command-line parser could misinterpret as an option instead of the release name. Set a valid 'releaseName' input.",
-  "loc.messages.InvalidManifestObjectToken": "The manifest field '%s' is empty or contains whitespace, quotes, control characters, or starts with '-', which could be misinterpreted as a kubectl option. Use a valid Kubernetes object name."
+  "loc.messages.InvalidReleaseName": "Il nome della versione '%s' inizia con '-', che il parser della riga di comando di Helm potrebbe interpretare erroneamente come opzione anziché come nome della versione. Impostare un input 'releaseName' valido.",
+  "loc.messages.InvalidManifestObjectToken": "Il campo del manifesto '%s' è vuoto o contiene spazi vuoti, virgolette, caratteri di controllo o inizia con '-', che potrebbe essere interpretato erroneamente come un'opzione kubectl. Usare un nome di oggetto Kubernetes valido."
 }
