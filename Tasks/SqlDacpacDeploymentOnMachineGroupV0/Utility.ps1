@@ -359,6 +359,37 @@ function EscapeSpecialChars
     return $str.Replace('`', '``').Replace('$', '`$')
 }
 
+# Replaces the module's ExecuteCommand (this file is sourced after the module's scripts) so that the error output of
+# SqlPackage.exe is returned or thrown with the rest of the output.
+function ExecuteCommand
+{
+    param(
+        [String][Parameter(Mandatory=$true)] $FileName,
+        [String][Parameter(Mandatory=$true)] $Arguments
+    )
+
+    & (Get-Module TaskModuleSqlUtility) { param($file, $arguments) ExecuteCommand -FileName $file -Arguments $arguments } $FileName $Arguments 2>&1
+}
+
+# Write-Host for the legacy inline SQL call (see Main.ps1): writes message records as plain text.
+function Write-HostAsPlainText
+{
+    param(
+        [Parameter(Position=0)] $Object,
+        [switch] $NoNewline,
+        $Separator,
+        $ForegroundColor,
+        $BackgroundColor
+    )
+
+    if ($Object -is [System.Management.Automation.InformationalRecord])
+    {
+        $PSBoundParameters['Object'] = $Object.Message | Protect-ExternalOutput -Source 'remote'
+    }
+
+    Microsoft.PowerShell.Utility\Write-Host @PSBoundParameters
+}
+
 function GetSHA256String {
     [CmdletBinding()]
     param(
