@@ -66,7 +66,11 @@ param (
             [string]$fqdn
         )
         
-        $failMessage = "Copying failed for resource : $fqdn"
+        # $fqdn is a Deployment Group resource property, not this task's own validated input;
+        # sanitize once here since every caller embeds it in the thrown (and ultimately
+        # console-visible) message.
+        $sanitizedFqdn = $fqdn | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry'
+        $failMessage = "Copying failed for resource : $sanitizedFqdn"
         throw "$failMessage`n$errorMessage"
     }
     
@@ -319,7 +323,12 @@ param (
 
         if ($LASTEXITCODE -ne 0) 
         {
-            $errorMessage = (Get-LocalizedString -Key "Failed to connect to the path {0} with the user {1} for copying.`n" -ArgumentList $machineShare, $($credential.UserName)) + $dtl_mapOut
+            # $machineShare embeds $fqdn (resource-property-derived, "remote"); $dtl_mapOut is
+            # net.exe's own console output ("childProcess", same class as robocopy's). Sanitize
+            # each at its own source before they reach the thrown (console-visible) message.
+            $connectFailureMessage = (Get-LocalizedString -Key "Failed to connect to the path {0} with the user {1} for copying.`n" -ArgumentList $machineShare, $($credential.UserName)) | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry'
+            $sanitizedMapOut = "$dtl_mapOut" | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry'
+            $errorMessage = $connectFailureMessage + $sanitizedMapOut
             ThrowError -errorMessage $errorMessage -fqdn $fqdn
         }
     }
@@ -377,7 +386,7 @@ param (
         }
         else
         {            
-            $message = (Get-LocalizedString -Key "Copying recursively from {0} to {1} on machine {2} succeeded" -ArgumentList $sourcePath, $targetPath, $fqdn)
+            $message = (Get-LocalizedString -Key "Copying recursively from {0} to {1} on machine {2} succeeded" -ArgumentList $sourcePath, $targetPath, $fqdn) | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry'
             Write-Output $message            
         }        
     }

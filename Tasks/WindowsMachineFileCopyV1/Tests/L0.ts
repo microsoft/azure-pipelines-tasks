@@ -86,6 +86,9 @@ describe('WindowsMachineFileCopy Suite', function () {
         it('Filters the Copy-started message echoing targetPath or the resolved machine FQDN', (done) => {
             psr.run(path.join(__dirname, 'L0CopyStartedMessageVsoSanitization.ps1'), done);
         });
+        it('Filters the copy-completion and net-use connection-failure messages echoing targetPath or fqdn', (done) => {
+            psr.run(path.join(__dirname, 'L0CopyJobDiagnosticMessageSanitization.ps1'), done);
+        });
     }
     else {
         console.warn('Cannot run tests for WindowsMachineFileCopy on Non-Windows Platform');
