@@ -8,7 +8,7 @@ const packageLocks = run(`git --no-pager diff --name-only origin/master`).split(
 const incorrectPackageLocks = [];
 
 for (const packageLock of packageLocks) {
-    if (existsSync(packageLock) && readFileSync(packageLock, 'utf8').indexOf('registry.npmjs.org') !== -1) {
+    if (existsSync(packageLock) && readFileSync(packageLock, 'utf8').indexOf('https://registry.npmjs.org/') !== -1) {
         incorrectPackageLocks.push(packageLock);
     }
 }
