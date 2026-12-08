@@ -31,6 +31,10 @@ Import-Module $PSScriptRoot/ps_modules/VstsTaskSdk -ArgumentList @{ NonInteracti
 . $PSScriptRoot/RoboCopyJob.ps1
 . $PSScriptRoot/Utility.ps1
 
+# Sanitizes the machine FQDN / target path echoed below; these are resource properties
+# (e.g. a Deployment Group machine's FQDN), not this task's own validated input.
+Import-Module $PSScriptRoot\ps_modules\ExternalOutputSanitizer
+
 import-module "Microsoft.TeamFoundation.DistributedTask.Task.Common"
 import-module "Microsoft.TeamFoundation.DistributedTask.Task.Internal"
 import-module "Microsoft.TeamFoundation.DistributedTask.Task.DevTestLabs"
@@ -82,7 +86,7 @@ if([string]::IsNullOrWhiteSpace($environmentName))
 {
     Write-Verbose "No environment found. Copying to destination."
 
-    Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $targetPath)
+    Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $targetPath | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry')
     Copy-OnLocalMachine -sourcePath $sourcePath -targetPath $targetPath -adminUserName $adminUserName -adminPassword $adminPassword `
                         -cleanTargetBeforeCopy $cleanTargetBeforeCopy -additionalArguments $additionalArguments -useSanitizerActivate $useSanitizerActivate -enableWindowsMachineFileCopyArgumentsHardening $enableWindowsMachineFileCopyArgumentsHardening -scriptRoot $PSScriptRoot -enableLegacyWindowsMachineFileCopyNetUseCommand $enableLegacyWindowsMachineFileCopyNetUseCommand
     Write-Verbose "Files copied to destination successfully."
@@ -116,7 +120,7 @@ else
             $resourceProperties = $resourcesPropertyBag.Item($resource.Id)
             $machine = $resourceProperties.fqdn        
 
-            Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $machine)
+            Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $machine | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry')
 
             Invoke-Command -ScriptBlock $CopyJob -ArgumentList $machine, $sourcePath, $targetPath, $resourceProperties.credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $PSScriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand
         } 
@@ -131,7 +135,7 @@ else
 
             $machine = $resourceProperties.fqdn        
 
-            Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $machine)
+            Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $machine | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry')
 
             $job = Start-Job -ScriptBlock $CopyJob -ArgumentList $machine, $sourcePath, $targetPath, $resourceProperties.credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $PSScriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand
 

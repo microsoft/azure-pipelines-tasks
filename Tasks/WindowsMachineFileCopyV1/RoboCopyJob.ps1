@@ -328,12 +328,19 @@ param (
     {
         if($isFileCopy -and $doCleanUp -and (Test-Path -path $destinationNetworkPath -pathtype container))
         {
-            Get-ChildItem -Path $destinationNetworkPath -Recurse -force | Remove-Item -force -recurse;
+            $childDeleteOutput = Get-ChildItem -Path $destinationNetworkPath -Recurse -force | Remove-Item -force -recurse 2>&1
+            $childDeleteErrors = $childDeleteOutput | ?{$_.gettype().Name -eq "ErrorRecord"}
+            if($childDeleteErrors)
+            {
+                $sanitizedChildErr = ($childDeleteErrors | Out-String) | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry'
+                Write-Verbose -Verbose "Error occurred while deleting destination folder contents: $sanitizedChildErr"
+            }
             $output = Remove-Item -path $destinationNetworkPath -force -recurse 2>&1
             $err = $output | ?{$_.gettype().Name -eq "ErrorRecord"}
             if($err)
             {
-                Write-Verbose -Verbose "Error occurred while deleting the destination folder: $err"
+                $sanitizedErr = "$err" | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry'
+                Write-Verbose -Verbose "Error occurred while deleting the destination folder: $sanitizedErr"
             }
         }
 

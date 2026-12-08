@@ -80,6 +80,12 @@ describe('WindowsMachineFileCopy Suite', function () {
         it('Preserves argument boundaries when invoking net.exe for the use-mapping and cleanup commands', (done) => {
             psr.run(path.join(__dirname, 'L0NetUseArgumentBoundaries.ps1'), done);
         });
+        it('Filters the destination-folder deletion-failure diagnostic without changing cleanup behavior', (done) => {
+            psr.run(path.join(__dirname, 'L0DeletionFailureOutputSanitization.ps1'), done);
+        });
+        it('Filters the Copy-started message echoing targetPath or the resolved machine FQDN', (done) => {
+            psr.run(path.join(__dirname, 'L0CopyStartedMessageVsoSanitization.ps1'), done);
+        });
     }
     else {
         console.warn('Cannot run tests for WindowsMachineFileCopy on Non-Windows Platform');
