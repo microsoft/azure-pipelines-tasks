@@ -176,7 +176,7 @@ export class AzureAppServiceUtility {
             }
         }
 
-        console.log(tl.loc('UpdatingAppServiceConfigurationSettings', JSON.stringify(properties)));
+        tl.writeExternalOutput(tl.loc('UpdatingAppServiceConfiguration') + '\n', { source: 'remote', vsoCommandMode: 'blockOnly' });
         await this._appService.patchConfiguration({'properties': properties});
         console.log(tl.loc('UpdatedAppServiceConfigurationSettings'));
     }
