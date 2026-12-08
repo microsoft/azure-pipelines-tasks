@@ -15,7 +15,9 @@ param (
     # The parallel-copy path runs this scriptblock through Start-Job in a separate
     # process, where the calling script's imports are not present. VstsTaskSdk is
     # (re-)imported further below, after the legacy modules, to avoid a Get-TaskVariable
-    # name collision (see comment there).
+    # name collision (see comment there). ExternalOutputSanitizer has no such collision,
+    # so it is imported unconditionally right away.
+    Import-Module "$scriptRoot\ps_modules\ExternalOutputSanitizer"
 
     $sourcePath = $sourcePath.Trim().TrimEnd('\', '/')
     $targetPath = $targetPath.Trim().TrimEnd('\', '/')    
@@ -344,18 +346,21 @@ param (
         {
             $robocopyExtraArguments = Get-RoboCopyParameters -additionalArguments $additionalArguments -fileCopy:$isFileCopy -clean:$doCleanUp -AsArray
             $robocopyArguments = @($sourceDirectory, $destinationNetworkPath, $filesToCopy) + $robocopyExtraArguments
-            & robocopy @robocopyArguments
+            # Unconditional: production telemetry for this same filter on sibling RM tasks showed
+            # zero real-customer matches over 45 days, so this ships directly as always-blocking
+            # rather than behind a rollout flag.
+            & robocopy @robocopyArguments | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry'
         }
         elseif ($useSanitizerActivate -eq "true")
         {
             # Splitting arguments on space, but not on space inside quotes
             $sanitizedArguments = [regex]::Split($robocopyParameters, ' (?=(?:[^"]|"[^"]*")*$)')
-            & robocopy "$sourceDirectory" "$destinationNetworkPath" "$filesToCopy" $sanitizedArguments
+            & robocopy "$sourceDirectory" "$destinationNetworkPath" "$filesToCopy" $sanitizedArguments | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry'
         }
         else
         {
             $command = "robocopy `"`$sourceDirectory`" `"`$destinationNetworkPath`" `"`$filesToCopy`" $robocopyParameters"
-            Invoke-Expression $command
+            Invoke-Expression $command | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry'
         }
 
         if ($LASTEXITCODE -ge 8)
