@@ -162,6 +162,15 @@
         </Str>
         <Disp Icon="Str" />
       </Item>
+      <Item ItemId=";loc.messages.UnsupportedScriptArguments0" ItemType="0" PsrId="306" Leaf="true">
+        <Str Cat="Text">
+          <Val><![CDATA[Unsupported script arguments '{0}'. Only parameter names and literal values (strings, numbers, $true, $false, $null, $env: variables, and arrays or hashtables of these) are supported.]]></Val>
+          <Tgt Cat="Text" Stat="Loc" Orig="New">
+            <Val><![CDATA[Arguments de script non pris en charge '{0}'. Seuls les noms de paramètres et les valeurs littérales (chaînes, nombres, $true, $false, $null, $env : variables, et tableaux ou tables de hachage de celles-ci) sont pris en charge.]]></Val>
+          </Tgt>
+        </Str>
+        <Disp Icon="Str" />
+      </Item>
     </Item>
   </Item>
 </LCX>
