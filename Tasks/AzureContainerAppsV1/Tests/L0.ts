@@ -756,7 +756,7 @@ describe('AzureContainerApps registry login executable resolution', function () 
         });
     });
 
-    it('gets the ACR access token through task-lib without logging it and passes it to docker on stdin', async () => {
+    it('gets the ACR access token through task-lib and passes it to docker on stdin', async () => {
         await withStubbedTools({}, async (recorded) => {
             const helper = new ContainerRegistryHelper();
             await helper.loginAcrWithAccessTokenAsync('sampleacr');
@@ -764,7 +764,7 @@ describe('AzureContainerApps registry login executable resolution', function () 
             assert.strictEqual(recorded.az.length, 1, 'az must be started through task-lib, like every other az call of the task.');
             assert.strictEqual(recorded.az[0].tool, 'az');
             assert.deepStrictEqual(recorded.az[0].args, ['acr', 'login', '--name', 'sampleacr', '--output', 'json', '--expose-token', '--only-show-errors']);
-            assert.strictEqual(recorded.az[0].options.silent, true, 'the access token in the az output must not be written to the build log.');
+            assert.strictEqual(recorded.az[0].options.silent, true, 'az must be started with silent output.');
             assert.strictEqual(recorded.docker.length, 1);
             assert.strictEqual(recorded.docker[0].file, resolvedDocker);
             assert.strictEqual(recorded.docker[0].options.input, 'sample-token');
@@ -784,6 +784,22 @@ describe('AzureContainerApps registry login executable resolution', function () 
             assert(failure !== undefined, 'the login must fail when az fails.');
             assert.strictEqual(recorded.docker.length, 0, 'docker must not be started when there is no access token.');
             assert.notStrictEqual(recorded.errors.indexOf('sample az error'), -1, 'what az reported must be shown in the log.');
+        });
+    });
+
+    it('throws the error when az cannot be started', async () => {
+        const startupError = new Error('spawnSync az EACCES');
+        await withStubbedTools({ execSync: () => ({ code: null, stdout: '', stderr: '', error: startupError }) }, async (recorded) => {
+            let failure: any;
+            try {
+                await new ContainerRegistryHelper().loginAcrWithAccessTokenAsync('sampleacr');
+            } catch (error) {
+                failure = error;
+            }
+
+            assert(failure instanceof Error, 'the login must fail with an Error.');
+            assert.strictEqual(failure.message, 'spawnSync az EACCES', 'the reason az could not be started must be kept.');
+            assert.strictEqual(recorded.docker.length, 0, 'docker must not be started when az could not be started.');
         });
     });
 

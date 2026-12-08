@@ -48,6 +48,9 @@ export class ContainerRegistryHelper {
                 '--expose-token',
                 '--only-show-errors'
             ], { silent: true });
+            if (azResult.error) {
+                throw azResult.error;
+            }
             if (azResult.code !== 0 && azResult.stderr) {
                 tl.error(azResult.stderr);
             }
