@@ -6,11 +6,13 @@ import { sanitizeForLoggingCommand } from '../operations/sanitize';
 
 const featureFlagEnv = 'DISTRIBUTEDTASK_TASKS_AZUREFUNCTIONAPPDISABLESANITIZELOGOUTPUT';
 const resourceNameEnv = 'APPINSIGHTS_TEST_RESOURCE_NAME';
+const annotationFailEnv = 'APPINSIGHTS_TEST_ANNOTATION_FAIL';
 
-async function runReleaseAnnotation(feature: string | undefined, resourceName: string): Promise<ttm.MockTestRunner> {
+async function runReleaseAnnotation(feature: string | undefined, resourceName: string, annotationFails: boolean = false): Promise<ttm.MockTestRunner> {
     const settings: { [name: string]: string | undefined } = {
         [featureFlagEnv]: feature,
-        [resourceNameEnv]: resourceName
+        [resourceNameEnv]: resourceName,
+        [annotationFailEnv]: annotationFails ? 'true' : undefined
     };
     const originalValues = Object.keys(settings).map(name => [name, process.env[name]]);
     try {
@@ -87,6 +89,24 @@ describe('Sanitize logging commands', function () {
             const runner = await runReleaseAnnotation(undefined, 'my-app-insights');
             assert(runner.stdOutContained('loc_mock_SuccessfullyAddedReleaseAnnotation my-app-insights'),
                 `Expected unchanged name in output. STDOUT: ${runner.stdout}`);
+        });
+
+        for (const feature of [undefined, 'false']) {
+            it(`sanitizes the annotation failure message with flag=${feature}`, async () => {
+                const runner = await runReleaseAnnotation(feature, malicious, true);
+                assert(runner.stdOutContained('loc_mock_FailedAddingReleaseAnnotation'),
+                    `Expected failure message in output. STDOUT: ${runner.stdout}`);
+                assert(runner.stdOutContained("resource 'ai #vso[task.setvariable variable=INJECTED]pwned'"),
+                    `Expected sanitized name in failure message. STDOUT: ${runner.stdout}`);
+                assert(!liveCommand.test(runner.stdout), 'Output must not contain a live logging command');
+            });
+        }
+
+        it('logs the raw failure message when the rollback flag is true', async () => {
+            const runner = await runReleaseAnnotation('true', malicious, true);
+            assert(runner.stdOutContained('loc_mock_FailedAddingReleaseAnnotation'),
+                `Expected failure message in output. STDOUT: ${runner.stdout}`);
+            assert(liveCommand.test(runner.stdout), 'Rollback flag should restore the pre-fix output');
         });
     });
 });

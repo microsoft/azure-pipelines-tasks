@@ -13,7 +13,15 @@ tr.registerMock('azure-pipelines-tasks-azure-arm-rest/azure-arm-appinsights', {
         }
     },
     AzureApplicationInsights: class {
-        async addReleaseAnnotation() { }
+        private name: string;
+        constructor(endpoint: any, resourceGroupName: string, name: string) {
+            this.name = name;
+        }
+        async addReleaseAnnotation() {
+            if (process.env['APPINSIGHTS_TEST_ANNOTATION_FAIL'] === 'true') {
+                throw new Error(`Failed to update Application Insights for resource '${this.name}'. Error: Forbidden`);
+            }
+        }
     }
 });
 

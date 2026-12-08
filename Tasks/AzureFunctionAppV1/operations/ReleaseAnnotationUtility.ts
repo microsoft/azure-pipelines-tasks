@@ -31,7 +31,8 @@ export async function addReleaseAnnotation(endpoint: AzureEndpoint, azureAppServ
         }
     }
     catch(error) {
-        console.log(tl.loc("FailedAddingReleaseAnnotation", error));
+        // The error message from azure-arm-appinsights embeds the same untrusted App Insights resource name.
+        console.log(sanitizeAzureResourceNameForLog(tl.loc("FailedAddingReleaseAnnotation", error)));
     }
 }
 
