@@ -65,12 +65,12 @@
       </Item>
       <Item ItemId=";loc.input.help.architecture" ItemType="0" PsrId="306" Leaf="true">
         <Str Cat="Text">
-          <Val><![CDATA[The target architecture (x86, x64, arm64) of the Python interpreter.]]></Val>
+          <Val><![CDATA[The target architecture (x86, x64, arm64, x64-freethreaded, arm64-freethreaded) of the Python interpreter.]]></Val>
           <Tgt Cat="Text" Stat="Loc" Orig="New">
-            <Val><![CDATA[La arquitectura de destino (x86, x64, arm64) del intérprete de Python.]]></Val>
+            <Val><![CDATA[La arquitectura de destino (x86, x64, arm64, x64-freethreaded, arm64-freethreaded) del intérprete de Python.]]></Val>
           </Tgt>
           <Prev Cat="Text">
-            <Val><![CDATA[The target architecture (x86, x64) of the Python interpreter.]]></Val>
+            <Val><![CDATA[The target architecture (x86, x64, arm64) of the Python interpreter.]]></Val>
           </Prev>
         </Str>
         <Disp Icon="Str" />
@@ -206,10 +206,13 @@
       </Item>
       <Item ItemId=";loc.messages.InvalidArchitecture" ItemType="0" PsrId="306" Leaf="true">
         <Str Cat="Text">
-          <Val><![CDATA[Invalid architecture: %s. Allowed values are x86, x64, arm64.]]></Val>
+          <Val><![CDATA[Invalid architecture: %s. Allowed values are x86, x64, arm64, x64-freethreaded, arm64-freethreaded.]]></Val>
           <Tgt Cat="Text" Stat="Loc" Orig="New">
-            <Val><![CDATA[Arquitectura no válida: %s. Los valores permitidos son x86, x64 y arm64.]]></Val>
+            <Val><![CDATA[Arquitectura no válida: %s. Los valores permitidos son x86, x64, arm64, x64-freethreaded, arm64-freethreaded.]]></Val>
           </Tgt>
+          <Prev Cat="Text">
+            <Val><![CDATA[Invalid architecture: %s. Allowed values are x86, x64, arm64.]]></Val>
+          </Prev>
         </Str>
         <Disp Icon="Str" />
       </Item>

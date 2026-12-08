@@ -162,6 +162,15 @@
         </Str>
         <Disp Icon="Str" />
       </Item>
+      <Item ItemId=";loc.messages.UnsupportedScriptArguments0" ItemType="0" PsrId="306" Leaf="true">
+        <Str Cat="Text">
+          <Val><![CDATA[Unsupported script arguments '{0}'. Only parameter names and literal values (strings, numbers, $true, $false, $null, $env: variables, and arrays or hashtables of these) are supported.]]></Val>
+          <Tgt Cat="Text" Stat="Loc" Orig="New">
+            <Val><![CDATA[不支援指令碼引數 '{0}'。僅支援參數名稱和常值（字串、數字、$true、$false、$null、$env: 變數，以及由這些值組成的陣列或雜湊表）。]]></Val>
+          </Tgt>
+        </Str>
+        <Disp Icon="Str" />
+      </Item>
     </Item>
   </Item>
 </LCX>
