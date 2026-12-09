@@ -747,6 +747,15 @@
         </Str>
         <Disp Icon="Str" />
       </Item>
+      <Item ItemId=";loc.messages.InvalidAzureStorageContainerName" ItemType="0" PsrId="306" Leaf="true">
+        <Str Cat="Text">
+          <Val><![CDATA[The Azure Storage container name is invalid. Container names must be 3-63 characters long and contain only lowercase letters, numbers, and single hyphens, starting and ending with a letter or number.]]></Val>
+          <Tgt Cat="Text" Stat="Loc" Orig="New">
+            <Val><![CDATA[Azure Storage 컨테이너 이름이 잘못되었습니다. 컨테이너 이름은 3~63자여야 하며, 소문자, 숫자 및 연속되지 않은 하이픈만 사용할 수 있습니다. 이름은 문자나 숫자로 시작하고 끝나야 합니다.]]></Val>
+          </Tgt>
+        </Str>
+        <Disp Icon="Str" />
+      </Item>
       <Item ItemId=";loc.messages.InvalidBuildId" ItemType="0" PsrId="306" Leaf="true">
         <Str Cat="Text">
           <Val><![CDATA[Received an invalid buildId %s]]></Val>

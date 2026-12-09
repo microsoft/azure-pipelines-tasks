@@ -162,6 +162,15 @@
         </Str>
         <Disp Icon="Str" />
       </Item>
+      <Item ItemId=";loc.messages.UnsupportedScriptArguments0" ItemType="0" PsrId="306" Leaf="true">
+        <Str Cat="Text">
+          <Val><![CDATA[Unsupported script arguments '{0}'. Only parameter names and literal values (strings, numbers, $true, $false, $null, $env: variables, and arrays or hashtables of these) are supported.]]></Val>
+          <Tgt Cat="Text" Stat="Loc" Orig="New">
+            <Val><![CDATA[지원되지 않는 스크립트 인수 '{0}'입니다. 매개 변수 이름과 리터럴 값(문자열, 숫자, $true, $false, $null, $env: 변수, 그리고 이러한 값으로 구성된 배열 또는 해시 테이블)만 지원됩니다.]]></Val>
+          </Tgt>
+        </Str>
+        <Disp Icon="Str" />
+      </Item>
     </Item>
   </Item>
 </LCX>
