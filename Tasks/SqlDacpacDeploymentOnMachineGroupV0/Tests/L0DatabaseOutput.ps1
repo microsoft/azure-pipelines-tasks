@@ -97,6 +97,10 @@ function Invoke-TaskCase {
     $startInfo.RedirectStandardError = $true
 
     $environment = $startInfo.EnvironmentVariables
+    # Pipeline features (DISTRIBUTEDTASK_TASKS_*), inputs (INPUT_*) and argument-validation switches (AZP_*) reach a task
+    # as environment variables, and the CI agent passes its own on to this process (for example, verbose logging
+    # changes how a failed statement is reported). Clear them so that each case sets the flags it exercises.
+    foreach ($name in @($environment.Keys | Where-Object { $_ -match '^(DISTRIBUTEDTASK_TASKS_|AZP_|INPUT_)' })) { $environment.Remove($name) }
     # A caller that runs PowerShell 7 passes its module path on, and Windows PowerShell cannot load the modules in it.
     $machineModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
     if ($machineModulePath) { $environment['PSModulePath'] = $machineModulePath }
@@ -170,7 +174,13 @@ function Assert-FailureKeepsTextInert {
     Assert-AreEqual 0 @($completions | Where-Object { $_ -notmatch '^task\.complete result=Failed(;|$)' }).Count "[$Name] A failing deployment must complete as Failed. Output: $(Get-SafeExcerpt $Result.Output)"
 }
 
+# A CI agent passes the verbose logging feature on to this process. Simulate it, so that a local run covers it too: the
+# task processes must not see it (see Invoke-TaskCase).
+$verboseFeatureName = 'DISTRIBUTEDTASK_TASKS_ENABLEVERBOSELOGGING'
+$originalVerboseFeature = [Environment]::GetEnvironmentVariable($verboseFeatureName)
+
 try {
+    [Environment]::SetEnvironmentVariable($verboseFeatureName, 'true')
     New-Item -ItemType Directory -Path $stagedTask -Force | Out-Null
     Get-ChildItem -LiteralPath $taskRoot -Force | Where-Object { $_.Name -ne 'Tests' } | Copy-Item -Destination $stagedTask -Recurse -Force
     Set-Content -LiteralPath $childScriptPath -Value $childScript -Encoding UTF8
@@ -233,5 +243,6 @@ try {
     Assert-FailureKeepsTextInert -Name 'SQL failure (V1)' -Result $result -ExpectedFailure 'simulated SQL failure'
 }
 finally {
+    [Environment]::SetEnvironmentVariable($verboseFeatureName, $originalVerboseFeature)
     Remove-Item -LiteralPath $stagingRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
