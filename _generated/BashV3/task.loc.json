@@ -17,7 +17,7 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 3,
-    "Minor": 285,
+    "Minor": 282,
     "Patch": 0
   },
   "releaseNotes": "ms-resource:loc.releaseNotes",
@@ -134,7 +134,7 @@
     "ScriptArgsSanitized": "ms-resource:loc.messages.ScriptArgsSanitized"
   },
   "_buildConfigMapping": {
-    "Default": "3.285.0",
-    "minified_278": "3.285.1"
+    "Default": "3.282.0",
+    "minified_278": "3.282.1"
   }
 }
