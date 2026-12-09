@@ -1,4 +1,5 @@
 import * as tl from 'azure-pipelines-task-lib/task';
+import { IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs';
@@ -15,6 +16,16 @@ export class ContainerAppHelper {
 
     constructor(disableTelemetry: boolean) {
         this.disableTelemetry = disableTelemetry;
+    }
+
+    /**
+     * Runs an Azure CLI command, filtering logging commands from its output since Azure responses (e.g. Azure Policy
+     * denial messages) can contain text controlled by other principals.
+     * @param command - the Azure CLI arguments to execute
+     */
+    private execAz(command: string): IExecSyncResult {
+        const externalOutput = new Utility().getExternalOutputOptions(this.disableTelemetry);
+        return tl.execSync('az', command, { externalOutput });
     }
 
     /**
@@ -39,7 +50,7 @@ export class ContainerAppHelper {
                 });
 
                 new Utility().throwIfError(
-                    tl.execSync('az', command),
+                    this.execAz(command),
                     tl.loc('CreateContainerAppFailed')
                 );
             } catch (err) {
@@ -63,7 +74,7 @@ export class ContainerAppHelper {
                 let command = `containerapp create -n ${containerAppName} -g ${resourceGroup} --yaml ${yamlConfigPath}`;
 
                 new Utility().throwIfError(
-                    tl.execSync('az', command),
+                    this.execAz(command),
                     tl.loc('CreateContainerAppFromYamlFailed')
                 );
             } catch (err) {
@@ -92,7 +103,7 @@ export class ContainerAppHelper {
                 });
 
                 new Utility().throwIfError(
-                    tl.execSync('az', command),
+                    this.execAz(command),
                     tl.loc('UpdateContainerAppFailed')
                 );
             } catch (err) {
@@ -134,7 +145,7 @@ export class ContainerAppHelper {
                 }
 
                 util.throwIfError(
-                    tl.execSync('az', command),
+                    this.execAz(command),
                     tl.loc('UpdateContainerAppFailed')
                 );
             } catch (err) {
@@ -158,7 +169,7 @@ export class ContainerAppHelper {
                 let command = `containerapp update -n ${containerAppName} -g ${resourceGroup} --yaml ${yamlConfigPath}`;
 
                 new Utility().throwIfError(
-                    tl.execSync('az', command),
+                    this.execAz(command),
                     tl.loc('UpdateContainerAppFromYamlFailed')
                 );
             } catch (err) {
@@ -177,7 +188,7 @@ export class ContainerAppHelper {
         tl.debug(`Attempting to determine if Container App with name "${containerAppName}" exists in resource group "${resourceGroup}"`);
         try {
             const command = `containerapp show -n ${containerAppName} -g ${resourceGroup} -o none`;
-            const result = tl.execSync('az', command);
+            const result = this.execAz(command);
             return result.code == 0;
         } catch (err) {
             tl.warning(err.message);
@@ -195,7 +206,7 @@ export class ContainerAppHelper {
         tl.debug(`Attempting to determine if Container App Environment with name "${containerAppEnvironment}" exists in resource group "${resourceGroup}"`);
         try {
             const command = `containerapp env show -n ${containerAppEnvironment} -g ${resourceGroup} -o none`;
-            const result = tl.execSync('az', command);
+            const result = this.execAz(command);
             return result.code == 0;
         } catch (err) {
             tl.warning(err.message);
@@ -212,7 +223,7 @@ export class ContainerAppHelper {
         tl.debug(`Attempting to determine if resource group "${resourceGroup}" exists`);
         try {
             const command = `group show -n ${resourceGroup} -o none`;
-            const result = tl.execSync('az', command);
+            const result = this.execAz(command);
             return result.code == 0;
         } catch (err) {
             tl.warning(err.message);
@@ -228,7 +239,7 @@ export class ContainerAppHelper {
         tl.debug(`Attempting to get the default location for the Container App service for the subscription.`);
         try {
             const command = `provider show -n Microsoft.App --query "resourceTypes[?resourceType=='containerApps'].locations[] | [0]"`
-            const result = tl.execSync('az', command);
+            const result = this.execAz(command);
 
             // If successful, strip out double quotes, spaces and parentheses from the first location returned
             return result.code == 0 ? result.stdout.toLowerCase().replace(/["() ]/g, "") : `eastus2`;
@@ -248,7 +259,7 @@ export class ContainerAppHelper {
         try {
             const command = `group create -n ${name} -l ${location}`;
             new Utility().throwIfError(
-                tl.execSync('az', command),
+                this.execAz(command),
                 tl.loc('CreateResourceGroupFailed', name)
             );
         } catch (err) {
@@ -266,7 +277,7 @@ export class ContainerAppHelper {
         tl.debug(`Attempting to get the existing Container App Environment in resource group "${resourceGroup}"`);
         try {
             const command = `containerapp env list -g ${resourceGroup} --query [0].name"`;
-            const result = tl.execSync('az', command);
+            const result = this.execAz(command);
             return result.code == 0 ? result.stdout : null;
         } catch (err) {
             tl.warning(err.message);
@@ -290,7 +301,7 @@ export class ContainerAppHelper {
             }
 
             util.throwIfError(
-                tl.execSync('az', command),
+                this.execAz(command),
                 tl.loc('CreateContainerAppEnvironmentFailed')
             );
         } catch (err) {
@@ -309,7 +320,7 @@ export class ContainerAppHelper {
         try {
             const command = `containerapp ingress disable -n ${name} -g ${resourceGroup}`;
             new Utility().throwIfError(
-                tl.execSync('az', command),
+                this.execAz(command),
                 tl.loc('DisableContainerAppIngressFailed')
             );
         } catch (err) {
@@ -331,7 +342,7 @@ export class ContainerAppHelper {
         try {
             const command = `containerapp registry set -n ${name} -g ${resourceGroup} --server ${acrName}.azurecr.io --username ${acrUsername} --password ${acrPassword}`;
             new Utility().throwIfError(
-                tl.execSync('az', command),
+                this.execAz(command),
                 tl.loc('UpdateContainerAppRegistryDetailsFailed')
             );
         } catch (err) {
