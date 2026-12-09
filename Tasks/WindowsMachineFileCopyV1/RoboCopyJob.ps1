@@ -341,8 +341,6 @@ param (
     {
         if($isFileCopy -and $doCleanUp -and (Test-Path -path $destinationNetworkPath -pathtype container))
         {
-            # An uncaught error here reaches the host's error stream, which fails the task the
-            # same way master does; capturing it would hide a real failure with no security benefit.
             Get-ChildItem -Path $destinationNetworkPath -Recurse -force | Remove-Item -force -recurse;
             $output = Remove-Item -path $destinationNetworkPath -force -recurse 2>&1
             $err = $output | ?{$_.gettype().Name -eq "ErrorRecord"}
@@ -362,8 +360,6 @@ param (
         {
             $robocopyExtraArguments = Get-RoboCopyParameters -additionalArguments $additionalArguments -fileCopy:$isFileCopy -clean:$doCleanUp -AsArray
             $robocopyArguments = @($sourceDirectory, $destinationNetworkPath, $filesToCopy) + $robocopyExtraArguments
-            # Unconditional (no flag): 90 days of production telemetry showed zero real-customer
-            # matches for this filter on sibling tasks.
             & robocopy @robocopyArguments | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
         }
         elseif ($useSanitizerActivate -eq "true")
