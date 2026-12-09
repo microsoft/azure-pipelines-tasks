@@ -223,6 +223,40 @@ export function runSanitizeTests() {
         });
 
         for (const disabled of [undefined, 'false', 'true']) {
+            it(`Should retain endpoint-secret aliases after successful override conversion with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const endpointSecret = 'endpoint##vso[later-diagnostic]';
+                const originalEndpoint = tl.getEndpointAuthorizationParameter;
+                const originalVariables = tl.getVariables;
+                const originalCommand = tl.command;
+                const registered: string[] = [];
+                try {
+                    (tl as any).getEndpointAuthorizationParameter = () => endpointSecret;
+                    (tl as any).getVariables = () => [];
+                    (tl as any).command = (name, properties, value) => {
+                        if (name === 'task.setsecret') { registered.push(value); }
+                        else { originalCommand(name, properties, value); }
+                    };
+                    (Utils as any).updateOverrideParameters({
+                        overrideParameters: '-credential $servicePrincipalKey',
+                        addSpnToEnvironment: true
+                    }, {
+                        parameters: { credential: { type: 'string' } }
+                    }, {});
+                    const laterDiagnostic = 'ARM response: ' + endpointSecret;
+                    sanitizeForLoggingCommandIfEnabled(laterDiagnostic);
+                    assert.strictEqual(
+                        registered.includes(endpointSecret.replace('##vso[', '#vso[')),
+                        disabled !== 'true',
+                        'A successfully parsed endpoint secret must remain maskable in later diagnostics');
+                } finally {
+                    (tl as any).getEndpointAuthorizationParameter = originalEndpoint;
+                    (tl as any).getVariables = originalVariables;
+                    (tl as any).command = originalCommand;
+                }
+            });
+
             it(`Should mask serialized secret representations with kill switch ${disabled}`, () => {
                 if (disabled === undefined) { delete process.env[flag]; }
                 else { process.env[flag] = disabled; }
@@ -364,7 +398,12 @@ export function runSanitizeTests() {
                         disabled === 'true' ? multiline : 'line1\r\n#vso[example]');
                     assert.ok(disabled === 'true' || registered.includes('line1\r\n#vso[example]'),
                         'Existing multiline secrets must retain masking without a new failure');
-                    assert.ok(registered.every(value => ['#vso[example]', '#vso[direct]', 'line1\r\n#vso[example]'].includes(value)),
+                    assert.ok(registered.every(value => [
+                        '#vso[example]',
+                        '#vso[direct]',
+                        'line1\r\n#vso[example]',
+                        'line1\\r\\n#vso[example]'
+                    ].includes(value)),
                         'Do not register ordinary, public or unused values');
                     assert.ok(disabled === 'true' ? lookups === 0 && registered.length === 0 : registered.length > 0,
                         'The kill switch must preserve the baseline without secret lookup or registration');
@@ -409,23 +448,46 @@ export function runSanitizeTests() {
                 const params = path.join(directory, 'deployment.prod.bicepparam');
                 const calls: any[] = [];
                 const originalExec = tl.execSync;
+                const originalTool = tl.tool;
                 const originalCleanup = Utils.cleanupFileList;
                 try {
                     (tl as any).execSync = (tool, args, options) => {
                         calls.push({ tool, args, options });
                         return { code: 0, stdout: 'Build succeeded.\n', stderr: '' };
                     };
+                    (tl as any).tool = (tool) => {
+                        const runner: any = {
+                            args: [],
+                            arg(values) {
+                                this.args = this.args.concat(values);
+                                return this;
+                            },
+                            _windowsQuoteCmdArg(value) {
+                                return value;
+                            },
+                            execSync(options) {
+                                calls.push({ tool, args: this.args, options });
+                                return { code: 0, stdout: 'Build succeeded.\n', stderr: '' };
+                            }
+                        };
+                        return runner;
+                    };
                     Utils.cleanupFileList = [];
                     await (Utils as any).execBicepBuild(bicep, 'az');
                     await (Utils as any).execBicepBuild(params, 'az');
                     assert.deepStrictEqual(calls.map(({ tool, args }) => ({ tool, args })), [
-                        { tool: 'az', args: `bicep build --file "${bicep}"` },
-                        { tool: 'az', args: `bicep build-params --file "${params}" --outfile "${path.join(directory, 'deployment.parameters.json')}"` }
+                        disabled === 'true'
+                            ? { tool: 'az', args: `bicep build --file "${bicep}"` }
+                            : { tool: 'az', args: ['bicep', 'build', '--file', bicep] },
+                        disabled === 'true'
+                            ? { tool: 'az', args: `bicep build-params --file "${params}" --outfile "${path.join(directory, 'deployment.parameters.json')}"` }
+                            : { tool: 'az', args: ['bicep', 'build-params', '--file', params, '--outfile', path.join(directory, 'deployment.parameters.json')] }
                     ]);
                     assert.ok(calls.every(call => disabled === 'true'
                         ? call.options === undefined : !!call.options), 'The log options must follow the kill switch');
                 } finally {
                     (tl as any).execSync = originalExec;
+                    (tl as any).tool = originalTool;
                     Utils.cleanupFileList = originalCleanup;
                 }
             });

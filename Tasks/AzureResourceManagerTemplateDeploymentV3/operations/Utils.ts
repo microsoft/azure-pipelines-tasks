@@ -367,6 +367,10 @@ class Utils {
                 if (overrideParameter.value === "$servicePrincipalKey") {
                     isSecretParameter = true;
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(taskParameters.connectedService, 'serviceprincipalkey', false);
+                    registerTransformedSecretAliases(
+                        secret => secret.replace(/#+vso\[/gi, '#vso['),
+                        overrideParameter.value,
+                        overrideParameter.value);
                 }
             }
 
@@ -486,7 +490,8 @@ class Utils {
         if (!isLogSanitizationEnabled()) {
             return undefined;
         }
-        registerTransformedSecretAliases(value => value.replace(/##vso\[/g, '##_vso['));
+        registerTransformedSecretAliases(
+            value => value.replace(/##vso\[/g, '##_vso['));
         return {
             externalOutput: { source: "childProcess" }
         };
@@ -496,8 +501,7 @@ class Utils {
         let azcliversion: string = "" ;
         // Route through tl.execSync (instead of a raw child_process call) for both the resolved
         // and legacy "az" invocations, so the agent's own tool-resolution/mocking applies consistently.
-        const result: IExecSyncResult = tl.execSync(azureCliPath || "az", "version",
-            this.getAzureCliLogOptions());
+        const result = this.execAzureCliSync(azureCliPath || "az", ["version"], "version");
         if(result && result.code !== 0){
             throw new Error(tl.loc("FailedToFetchAzureCLIVersion", result.stderr));
         }else{
@@ -518,18 +522,23 @@ class Utils {
         var finalPathExtension: string = ".json" 
 
         if(filePathExtension === 'bicep'){
-            const result: IExecSyncResult = tl.execSync(azureCliPath, `bicep build --file "${filePath}"`,
-                this.getAzureCliLogOptions());
+            const result = this.execAzureCliSync(
+                azureCliPath,
+                ["bicep", "build", "--file", filePath],
+                `bicep build --file "${filePath}"`);
             if(result && result.code !== 0){
                 throw new Error(tl.loc("BicepBuildFailed", result.stderr));
             }
         }
         else{
             finalPathExtension = ".parameters.json"
+            const outfile = path.join(fileDir, fileName + finalPathExtension);
 
             //Using --outfile to avoid overwriting primary bicep file in the case bicep and param file have the the same file name.
-            const result: IExecSyncResult = tl.execSync(azureCliPath, `bicep build-params --file "${filePath}" --outfile "${path.join(fileDir, fileName + finalPathExtension)}"`,
-                this.getAzureCliLogOptions());
+            const result = this.execAzureCliSync(
+                azureCliPath,
+                ["bicep", "build-params", "--file", filePath, "--outfile", outfile],
+                `bicep build-params --file "${filePath}" --outfile "${outfile}"`);
             if(result && result.code !== 0){
                 throw new Error(tl.loc("BicepParamBuildFailed", result.stderr));
             } 
@@ -539,11 +548,38 @@ class Utils {
     }
 
     private static async logoutAzure(azureCliPath: string) {
-        const result: IExecSyncResult = tl.execSync(azureCliPath, "account clear",
-            this.getAzureCliLogOptions());
+        const result = this.execAzureCliSync(
+            azureCliPath,
+            ["account", "clear"],
+            "account clear");
         if(result && result.code !== 0){
             throw new Error(tl.loc("BicepBuildFailed", result.stderr));
         }
+    }
+
+    private static execAzureCliSync(
+        azureCliPath: string,
+        protectedArgs: string[],
+        legacyArgs: string
+    ): IExecSyncResult {
+        const logOptions = this.getAzureCliLogOptions();
+        if (!logOptions) {
+            return tl.execSync(azureCliPath, legacyArgs);
+        }
+
+        const runner = tl.tool(azureCliPath);
+        runner.arg(protectedArgs);
+        const toolArgs = (runner as any).args as string[];
+        registerTransformedSecretAliases(
+            value => value.replace(/##vso\[/g, '##_vso['),
+            undefined,
+            undefined,
+            secret => toolArgs
+                .filter(arg => arg.includes(secret))
+                .map(arg => process.platform === "win32"
+                    ? (runner as any)._windowsQuoteCmdArg(arg)
+                    : arg));
+        return runner.execSync(logOptions);
     }
 
     private static isBicepAvailable(azcliversion,extension): Boolean{

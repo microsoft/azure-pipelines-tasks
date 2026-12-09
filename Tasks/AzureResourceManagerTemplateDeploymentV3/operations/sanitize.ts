@@ -59,7 +59,8 @@ export function isLogSanitizationEnabled(): boolean {
 export function registerTransformedSecretAliases(
     transform: (value: string) => string,
     additionalSecret?: string,
-    displayedText?: string
+    displayedText?: string,
+    additionalRepresentations?: (secret: string) => string[]
 ): void {
     if (!isLogSanitizationEnabled()) {
         return;
@@ -81,6 +82,9 @@ export function registerTransformedSecretAliases(
         const representations = encoded
             ? [secret, encoded.substring(1, encoded.length - 1)]
             : [secret];
+        if (additionalRepresentations) {
+            representations.push(...additionalRepresentations(secret));
+        }
         if (displayedText !== undefined &&
             !representations.some(representation => displayedText.includes(representation))) {
             continue;

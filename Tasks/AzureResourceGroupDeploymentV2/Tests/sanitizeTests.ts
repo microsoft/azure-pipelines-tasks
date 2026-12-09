@@ -222,6 +222,41 @@ export function runSanitizeTests() {
         });
 
         for (const disabled of [undefined, 'false', 'true']) {
+            it(`Should retain endpoint-secret aliases after successful override conversion with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const endpointSecret = 'endpoint##vso[later-diagnostic]';
+                const originalEndpoint = tl.getEndpointAuthorizationParameter;
+                const originalVariables = tl.getVariables;
+                const originalCommand = tl.command;
+                const registered: string[] = [];
+                const group: any = Object.create(ResourceGroup.prototype);
+                group.taskParameters = {
+                    overrideParameters: '-credential $servicePrincipalKey',
+                    addSpnToEnvironment: true
+                };
+                try {
+                    (tl as any).getEndpointAuthorizationParameter = () => endpointSecret;
+                    (tl as any).getVariables = () => [];
+                    (tl as any).command = (name, properties, value) => {
+                        if (name === 'task.setsecret') { registered.push(value); }
+                        else { originalCommand(name, properties, value); }
+                    };
+                    group.updateOverrideParameters(
+                        { parameters: { credential: { type: 'string' } } }, {});
+                    const laterDiagnostic = 'ARM response: ' + endpointSecret;
+                    sanitizeForLoggingCommandIfEnabled(laterDiagnostic);
+                    assert.strictEqual(
+                        registered.includes(endpointSecret.replace('##vso[', '#vso[')),
+                        disabled !== 'true',
+                        'A successfully parsed endpoint secret must remain maskable in later diagnostics');
+                } finally {
+                    (tl as any).getEndpointAuthorizationParameter = originalEndpoint;
+                    (tl as any).getVariables = originalVariables;
+                    (tl as any).command = originalCommand;
+                }
+            });
+
             it(`Should mask serialized secret representations with kill switch ${disabled}`, () => {
                 if (disabled === undefined) { delete process.env[flag]; }
                 else { process.env[flag] = disabled; }
@@ -321,7 +356,12 @@ export function runSanitizeTests() {
                         disabled === 'true' ? multiline : 'line1\r\n#vso[example]');
                     assert.ok(disabled === 'true' || registered.includes('line1\r\n#vso[example]'),
                         'Existing multiline secrets must retain masking without a new failure');
-                    assert.ok(registered.every(value => ['#vso[example]', '#vso[direct]', 'line1\r\n#vso[example]'].includes(value)),
+                    assert.ok(registered.every(value => [
+                        '#vso[example]',
+                        '#vso[direct]',
+                        'line1\r\n#vso[example]',
+                        'line1\\r\\n#vso[example]'
+                    ].includes(value)),
                         'Do not register ordinary, public or unused values');
                     assert.ok(disabled === 'true' ? lookups === 0 && registered.length === 0 : registered.length > 0,
                         'The kill switch must preserve the baseline without secret lookup or registration');

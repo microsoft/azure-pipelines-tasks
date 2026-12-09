@@ -10,7 +10,7 @@ import winRM = require("./WinRMExtensionHelper");
 import dgExtensionHelper = require("./DeploymentGroupExtensionHelper");
 import { PowerShellParameters, NameValuePair } from "./ParameterParser";
 import utils = require("./Utils");
-import { sanitizeAzureResourceNameForLog, sanitizeForLoggingCommand, sanitizeForLoggingCommandIfEnabled, wasTruncatedByLegacyCommandFormat } from "./sanitize";
+import { registerTransformedSecretAliases, sanitizeAzureResourceNameForLog, sanitizeForLoggingCommand, sanitizeForLoggingCommandIfEnabled, wasTruncatedByLegacyCommandFormat } from "./sanitize";
 import { canEmitSafeOutputVariables } from "./agentCompatibility";
 import fileEncoding = require('./FileEncoding');
 import { ParametersFileObject, TemplateObject, ParameterValue } from "../models/Types";
@@ -336,6 +336,10 @@ export class ResourceGroup {
                 if (overrideParameter.value === "$servicePrincipalKey") {
                     isSecretParameter = true;
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(this.taskParameters.connectedService, 'serviceprincipalkey', false);
+                    registerTransformedSecretAliases(
+                        secret => secret.replace(/#+vso\[/gi, '#vso['),
+                        overrideParameter.value,
+                        overrideParameter.value);
                 }
             }
 

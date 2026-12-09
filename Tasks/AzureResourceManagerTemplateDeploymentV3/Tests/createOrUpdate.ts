@@ -85,10 +85,15 @@ const successAzVersionJsonExec = {
     "stdout": JSON.stringify({"azure-cli": "2.66.0"})
 }
 exec[bicepbuildCmd] = successExec;
+exec[`${azureCliExecutable} bicep build --file ${CSMBicep}`] = successExec;
 exec[bicepbuildwithspaceinpathCmd] = successExec;
+exec[`${azureCliExecutable} bicep build --file ${CSMBicepWithSpaceInPath}`] = successExec;
 exec[bicepparambuildCmd] = successExec;
+exec[`${azureCliExecutable} bicep build-params --file ${CSMBicepParam} --outfile ${path.join(__dirname, "CSMwithBicep.parameters.json")}`] = successExec;
 exec[bicepparambuildwithenvironmentCmd] = successExec;
+exec[`${azureCliExecutable} bicep build-params --file ${CSMBicepParamWithEnv} --outfile ${path.join(__dirname, "CSMwithBicep.parameters.json")}`] = successExec;
 exec[bicepbuildwithWarning] = successExec;
+exec[`${azureCliExecutable} bicep build --file ${CSMBicepWithWarning}`] = successExec;
 exec[azloginCommand] = successExec;
 exec[azaccountSet] = successExec;
 exec[azlogoutCommand] = successExec;
@@ -99,6 +104,7 @@ exec[`${azureCliExecutable} bicep build --file "${diagnosticFile}"`] = {
     stdout: process.env["TEST_ARM_COMPILER_STDOUT"] || "",
     stderr: process.env["TEST_ARM_COMPILER_STDERR"] || "BCP009: Compilation failed."
 };
+exec[`${azureCliExecutable} bicep build --file ${diagnosticFile}`] = exec[`${azureCliExecutable} bicep build --file "${diagnosticFile}"`];
 
 let a: ma.TaskLibAnswers = <ma.TaskLibAnswers>{
     "which": {
