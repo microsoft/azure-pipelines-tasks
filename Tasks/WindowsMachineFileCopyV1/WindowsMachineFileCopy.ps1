@@ -77,6 +77,13 @@ $targetPath = $targetPath.Trim('"')
 # Default + constants #
 $resourceFQDNKeyName = Get-ResourceFQDNTagKey
 
+# Protect-ExternalOutput's encoding round-trip must reflect whatever encoding this process will
+# actually use when it writes redirected console output (so the look-alike-character defense
+# simulates reality), computed once, here, in the main process. A background job spawned by
+# Start-Job (parallel copy) runs as a separate, console-less process with its own unrelated
+# default encoding, so it must not re-derive this itself - it inherits this value instead.
+$outputEncodingWebName = [Console]::OutputEncoding.WebName
+
 $envOperationStatus = 'Passed'
 
 Validate-SourcePath $sourcePath
@@ -88,7 +95,7 @@ if([string]::IsNullOrWhiteSpace($environmentName))
 
     Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $targetPath | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry')
     Copy-OnLocalMachine -sourcePath $sourcePath -targetPath $targetPath -adminUserName $adminUserName -adminPassword $adminPassword `
-                        -cleanTargetBeforeCopy $cleanTargetBeforeCopy -additionalArguments $additionalArguments -useSanitizerActivate $useSanitizerActivate -enableWindowsMachineFileCopyArgumentsHardening $enableWindowsMachineFileCopyArgumentsHardening -scriptRoot $PSScriptRoot -enableLegacyWindowsMachineFileCopyNetUseCommand $enableLegacyWindowsMachineFileCopyNetUseCommand
+                        -cleanTargetBeforeCopy $cleanTargetBeforeCopy -additionalArguments $additionalArguments -useSanitizerActivate $useSanitizerActivate -enableWindowsMachineFileCopyArgumentsHardening $enableWindowsMachineFileCopyArgumentsHardening -scriptRoot $PSScriptRoot -enableLegacyWindowsMachineFileCopyNetUseCommand $enableLegacyWindowsMachineFileCopyNetUseCommand -outputEncodingWebName $outputEncodingWebName
     Write-Verbose "Files copied to destination successfully."
 }
 else
@@ -122,7 +129,7 @@ else
 
             Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $machine | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry')
 
-            Invoke-Command -ScriptBlock $CopyJob -ArgumentList $machine, $sourcePath, $targetPath, $resourceProperties.credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $PSScriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand
+            Invoke-Command -ScriptBlock $CopyJob -ArgumentList $machine, $sourcePath, $targetPath, $resourceProperties.credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $PSScriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand, $outputEncodingWebName
         } 
     }
     else
@@ -137,7 +144,7 @@ else
 
             Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $machine | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry')
 
-            $job = Start-Job -ScriptBlock $CopyJob -ArgumentList $machine, $sourcePath, $targetPath, $resourceProperties.credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $PSScriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand
+            $job = Start-Job -ScriptBlock $CopyJob -ArgumentList $machine, $sourcePath, $targetPath, $resourceProperties.credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $PSScriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand, $outputEncodingWebName
 
             $Jobs.Add($job.Id, $resourceProperties)
         }        
