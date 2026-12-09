@@ -41,8 +41,7 @@ try {
                 $script:failures = @()
                 $script:results = @()
 
-                # fqdn is empty and targetPath is a plain local path (not UNC), so no
-                # net-use mapping is attempted; only the robocopy call site is exercised.
+                # fqdn is empty, targetPath isn't UNC, so only robocopy runs (no net-use).
                 $output = & $CopyJob '' 'C:\source' 'C:\target' $credential 'true' '' $argumentSanitizer $hardening (Split-Path $PSScriptRoot -Parent) $false 6>&1
 
                 $text = ($output | ForEach-Object { "$_" }) -join "`n"

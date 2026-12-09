@@ -31,8 +31,7 @@ Import-Module $PSScriptRoot/ps_modules/VstsTaskSdk -ArgumentList @{ NonInteracti
 . $PSScriptRoot/RoboCopyJob.ps1
 . $PSScriptRoot/Utility.ps1
 
-# Sanitizes the machine FQDN / target path echoed below; these are resource properties
-# (e.g. a Deployment Group machine's FQDN), not this task's own validated input.
+# Sanitizes the machine FQDN / target path echoed below (resource properties, not this task's own input).
 Import-Module $PSScriptRoot\ps_modules\ExternalOutputSanitizer
 
 import-module "Microsoft.TeamFoundation.DistributedTask.Task.Common"
@@ -77,11 +76,8 @@ $targetPath = $targetPath.Trim('"')
 # Default + constants #
 $resourceFQDNKeyName = Get-ResourceFQDNTagKey
 
-# Protect-ExternalOutput's encoding round-trip must reflect whatever encoding this process will
-# actually use when it writes redirected console output (so the look-alike-character defense
-# simulates reality), computed once, here, in the main process. A background job spawned by
-# Start-Job (parallel copy) runs as a separate, console-less process with its own unrelated
-# default encoding, so it must not re-derive this itself - it inherits this value instead.
+# Computed once here (main process); a parallel copy's Start-Job has its own unrelated
+# console encoding, so it must inherit this value instead of re-deriving it.
 $outputEncodingWebName = [Console]::OutputEncoding.WebName
 
 $envOperationStatus = 'Passed'

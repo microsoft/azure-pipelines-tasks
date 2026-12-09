@@ -13,19 +13,13 @@ param (
     [string]$outputEncodingWebName = ""
     )
 
-    # The parallel-copy path runs this scriptblock through Start-Job in a separate
-    # process, where the calling script's imports are not present. VstsTaskSdk is
-    # (re-)imported further below, after the legacy modules, to avoid a Get-TaskVariable
-    # name collision (see comment there). ExternalOutputSanitizer has no such collision,
-    # so it is imported unconditionally right away.
+    # ExternalOutputSanitizer has no naming collision (unlike VstsTaskSdk below), so it's
+    # imported directly here.
     Import-Module "$scriptRoot\ps_modules\ExternalOutputSanitizer"
 
-    # Protect-ExternalOutput's own [Console]::OutputEncoding auto-detection is only correct in
-    # the process that will actually write the final, agent-monitored console bytes. A Start-Job
-    # background process (parallel copy) is a separate, console-less process whose own default
-    # encoding is unrelated to that; $outputEncodingWebName carries the correct value in from the
-    # caller's process instead. Falls back to $null (the function's own auto-detect) if absent,
-    # e.g. from callers/tests that do not pass it.
+    # A Start-Job background process (parallel copy) has its own, unrelated console encoding,
+    # so $outputEncodingWebName carries the real one in from the caller. Empty/invalid falls
+    # back to Protect-ExternalOutput's own auto-detect.
     $outputEncoding = $null
     if (-not [string]::IsNullOrEmpty($outputEncodingWebName))
     {
@@ -79,9 +73,8 @@ param (
             [string]$fqdn
         )
         
-        # $fqdn is a Deployment Group resource property, not this task's own validated input;
-        # sanitize once here since every caller embeds it in the thrown (and ultimately
-        # console-visible) message. $outputEncoding resolves via the enclosing scope (see top).
+        # $fqdn is a Deployment Group resource property, sanitized once here since every
+        # caller embeds it in the thrown message.
         $sanitizedFqdn = $fqdn | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
         $failMessage = "Copying failed for resource : $sanitizedFqdn"
         throw "$failMessage`n$errorMessage"
@@ -336,9 +329,7 @@ param (
 
         if ($LASTEXITCODE -ne 0) 
         {
-            # $machineShare embeds $fqdn (resource-property-derived, "remote"); $dtl_mapOut is
-            # net.exe's own console output ("childProcess", same class as robocopy's). Sanitize
-            # each at its own source before they reach the thrown (console-visible) message.
+            # $machineShare embeds $fqdn (remote); $dtl_mapOut is net.exe's own output (childProcess).
             $connectFailureMessage = (Get-LocalizedString -Key "Failed to connect to the path {0} with the user {1} for copying.`n" -ArgumentList $machineShare, $($credential.UserName)) | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
             $sanitizedMapOut = "$dtl_mapOut" | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
             $errorMessage = $connectFailureMessage + $sanitizedMapOut
@@ -350,12 +341,8 @@ param (
     {
         if($isFileCopy -and $doCleanUp -and (Test-Path -path $destinationNetworkPath -pathtype container))
         {
-            # Deliberately NOT capturing this one with 2>&1: on the legacy PowerShell3 host, an
-            # uncaptured error record reaches the runspace's own error stream, which the host reads
-            # directly (not by scanning console text) and uses to fail the task - the same way it
-            # already does on master. Capturing it here would hide a real delete failure (and the
-            # stale files it leaves behind) without any sanitization benefit, since this path was
-            # never exposed to the agent's untrusted-stdout VSO-command scan in the first place.
+            # An uncaught error here reaches the host's error stream, which fails the task the
+            # same way master does; capturing it would hide a real failure with no security benefit.
             Get-ChildItem -Path $destinationNetworkPath -Recurse -force | Remove-Item -force -recurse;
             $output = Remove-Item -path $destinationNetworkPath -force -recurse 2>&1
             $err = $output | ?{$_.gettype().Name -eq "ErrorRecord"}
@@ -375,9 +362,8 @@ param (
         {
             $robocopyExtraArguments = Get-RoboCopyParameters -additionalArguments $additionalArguments -fileCopy:$isFileCopy -clean:$doCleanUp -AsArray
             $robocopyArguments = @($sourceDirectory, $destinationNetworkPath, $filesToCopy) + $robocopyExtraArguments
-            # Unconditional: production telemetry for this same filter on sibling RM tasks showed
-            # zero real-customer matches over 90 days, so this ships directly as always-blocking
-            # rather than behind a rollout flag.
+            # Unconditional (no flag): 90 days of production telemetry showed zero real-customer
+            # matches for this filter on sibling tasks.
             & robocopy @robocopyArguments | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
         }
         elseif ($useSanitizerActivate -eq "true")

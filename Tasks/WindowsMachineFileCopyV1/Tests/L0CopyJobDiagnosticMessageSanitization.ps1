@@ -5,13 +5,10 @@ param()
 . $PSScriptRoot\..\..\Common\ExternalOutputSanitizer\ExternalOutputSanitizer.ps1
 . $PSScriptRoot\..\RoboCopyJob.ps1
 
-# RoboCopyJob.ps1 constructs two of its own diagnostic messages directly - independent of
-# robocopy's own stdout (already sanitized separately) and of the "Copy started for" message in
-# WindowsMachineFileCopy.ps1 (see L0CopyStartedMessageVsoSanitization.ps1): the final
-# "...succeeded" completion message, and the connection-failure message thrown when mapping a
-# Deployment Group machine's net-use share fails. Both embed targetPath/fqdn - the same
-# resource-property/task-input values - and must be sanitized the same way before they reach the
-# console.
+# RoboCopyJob.ps1 constructs two of its own diagnostic messages directly: the final
+# "...succeeded" completion message, and the net-use connection-failure message. Both embed
+# targetPath/fqdn and must be sanitized the same way as the "Copy started for" message
+# (see L0CopyStartedMessageVsoSanitization.ps1).
 $payload = '##vso[task.setvariable variable=PWNED]untrusted'
 $expected = $payload -replace '##vso\[', '##_vso['
 
@@ -33,18 +30,13 @@ try {
     Assert-DiagnosticSanitized $successOutput 'Copy-completion message (targetPath echo)'
 }
 finally {
-    # -LiteralPath, not -Path: $dst1's square brackets would otherwise be parsed as a wildcard
-    # character class, so Remove-Item would silently fail to match the real (literal) folder name
-    # robocopy actually created, leaking it on every run.
+    # -LiteralPath: $dst1's square brackets are wildcard syntax to Remove-Item otherwise.
     Remove-Item -LiteralPath $src1, $dst1 -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# --- Scenario 2: net-use connection failure - the thrown message embeds the raw fqdn twice (once
-# via $machineShare, once via ThrowError's own "Copying failed for resource : $fqdn" prefix). This
-# throw is outside $CopyJob's own try/catch, so it is genuinely uncaught at this level, matching
-# production. A stub net.exe (same technique as L0TreatsResourceFqdnAsData.ps1) proves the real
-# code path - a real failed net-use attempt, not a mocked function - without the test reaching an
-# actual network destination. ---
+# --- Scenario 2: net-use connection failure - the thrown message embeds the raw fqdn twice
+# (via $machineShare and via ThrowError's own prefix). Uses a stub net.exe (same technique as
+# L0TreatsResourceFqdnAsData.ps1) for a real failed net-use attempt without reaching the network. ---
 function New-NoOpExe {
     param([string]$Path, [int]$ExitCode = 1)
     Add-Type -TypeDefinition "public static class NoOpProgram { public static int Main(string[] a) { return $ExitCode; } }" `
@@ -77,12 +69,9 @@ finally {
     Remove-Item $fakeWindir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# --- Scenario 3: outputEncodingWebName must actually reach Protect-ExternalOutput's -Encoding
-# parameter (review finding: a parallel copy's Start-Job background process has its own,
-# unrelated default console encoding - verified live as IBM437 vs the real agent's utf-8 - so
-# Protect-ExternalOutput's own auto-detection silently mangles non-Latin text there unless the
-# caller's correct encoding is threaded in explicitly). Compared by exact string value, not
-# console display, since the local test console's own encoding is unrelated to either case. ---
+# --- Scenario 3: outputEncodingWebName must reach Protect-ExternalOutput's -Encoding parameter.
+# A parallel copy's Start-Job process has its own unrelated console encoding (verified live:
+# IBM437 vs the real agent's utf-8), which mangles non-Latin text unless threaded in explicitly. ---
 $nonLatinChars = [string][char]0x90E8 + [char]0x7F72  # "部署"
 $src3 = Join-Path $env:TEMP "wmfc-ccms-src3-$([guid]::NewGuid().ToString('N'))"
 $dst3 = Join-Path $env:TEMP ("wmfc-ccms-dst3-$([guid]::NewGuid().ToString('N'))-" + $nonLatinChars)

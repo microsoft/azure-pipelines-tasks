@@ -5,20 +5,10 @@ param()
 . $PSScriptRoot\..\..\Common\ExternalOutputSanitizer\ExternalOutputSanitizer.ps1
 . $PSScriptRoot\..\RoboCopyJob.ps1
 
-# Single-file copy + clean-target, where the destination already exists as a directory, deletes
-# the existing destination before copying.
-#
-# The two deletes behave differently by design, matching master:
-#   - The initial best-effort child-item cleanup (Get-ChildItem | Remove-Item) is NOT captured.
-#     A failure there reaches the legacy PowerShell3 host's own error stream uncaught, the same
-#     way it already does on master, which is how the host fails the task on a real delete
-#     failure. Capturing it would hide that failure (and the stale files it leaves behind)
-#     without any sanitization benefit, since this path was never exposed to the agent's
-#     untrusted-stdout VSO-command scan in the first place - so there is nothing to sanitize here,
-#     only to confirm it still surfaces as a failure the same way master's code does.
-#   - The second, explicit destination-folder delete is already captured via 2>&1 and reported
-#     only through Write-Verbose -Verbose on master; that message DOES reach the legacy handler's
-#     VSO-command scan, so it is sanitized.
+# Single-file copy + clean-target deletes a pre-existing destination. The initial child-item
+# cleanup delete is uncaptured, matching master: a real failure reaches the host's own error
+# stream and fails the task. The later folder-level delete is captured, and its diagnostic
+# sanitized.
 $payload = '##vso[task.setvariable variable=PWNED]untrusted'
 $expected = $payload -replace '##vso\[', '##_vso['
 
@@ -43,12 +33,8 @@ function robocopy {
 try {
     $credential = New-Object System.Net.NetworkCredential('user', 'password')
 
-    # --- Scenario 1: a child item (found during the initial best-effort cleanup) fails to
-    # delete. Deliberately NOT captured, matching master: the failure must still reach a stream
-    # that bubbles all the way out of $CopyJob uncaught (what the real legacy host's own
-    # error-stream-based task-failure detection relies on), and must NOT be intercepted by
-    # $CopyJob's own catch block (which would otherwise mask the real host-level signal with a
-    # different, script-level one). ---
+    # --- Scenario 1: a child item fails to delete during the initial best-effort cleanup. The
+    # failure must bubble out of $CopyJob uncaught, not be intercepted by its own catch block. ---
     Register-Mock Write-VstsTaskError { }
     $global:writeVstsSetResultCalls = New-Object System.Collections.Generic.List[object]
     Register-Mock Write-VstsSetResult {
@@ -63,19 +49,13 @@ try {
         param([Parameter(ValueFromPipeline = $true)]$Path, [switch]$force, [switch]$recurse)
         process {
             if ($Path -and "$Path".Contains($payload)) {
-                # A real Write-Error (not a returned ErrorRecord): only a genuine, non-terminating
-                # error reaching the real error stream can prove this line still lets a real
-                # delete failure bubble out unconverted, the same way master's code does.
                 Write-Error "Cannot remove item '$Path': the process cannot access the file."
             }
         }
     }
-    # $CopyJob does not itself set ErrorActionPreference, so it inherits whatever the caller's is
-    # at invocation time. The test harness forces 'Stop' globally, under which Write-Error always
-    # throws immediately (regardless of any 2>&1 the product code applies), which would mask the
-    # very distinction this test needs: that is a test-harness artifact, not how this code runs in
-    # production, where a non-terminating ErrorActionPreference is what lets 2>&1 do its job of
-    # capturing (Scenario 2) versus, here, deliberately not capturing at all.
+    # The harness's global Stop preference makes Write-Error always throw, masking the real
+    # distinction; overridden to Continue here to match production, where 2>&1 is what makes
+    # capturing (Scenario 2) differ from not capturing (here).
     $previousEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     $childFailureOutput = $null
@@ -88,8 +68,7 @@ try {
     Assert-AreEqual $true ($null -ne $bubbledError -and @($bubbledError).Count -gt 0) 'Child-item delete failure must still bubble out of $CopyJob uncaught - silently absorbing it would hide a real failure (and the stale files it leaves behind).'
     Assert-AreEqual 0 $global:writeVstsSetResultCalls.Count '$CopyJob itself must not intercept/report this as a script-level failure - it must pass through untouched, to the host-level signal.'
 
-    # --- Scenario 2: no problematic children, but the destination folder itself fails to
-    # delete - this path IS captured and sanitized (unchanged from the original fix). ---
+    # --- Scenario 2: the destination folder itself fails to delete - captured and sanitized. ---
     $previousExitCode = $global:LASTEXITCODE
     function Assert-DeletionDiagnosticSanitized([object[]]$output, [string]$because) {
         $text = ($output | ForEach-Object { "$_" }) -join "`n"
