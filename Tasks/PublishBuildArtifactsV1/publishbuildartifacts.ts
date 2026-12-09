@@ -9,10 +9,10 @@ import { error } from 'console';
 // used for escaping the path to the Invoke-Robocopy.ps1 script that is passed to the powershell command
 let pathToScriptPSString = (filePath: string) => {
     // remove double quotes
-    let result: string = filePath.replace(/"/g, '');
+    let result: string = filePath.replace(/["\u201C\u201D]/g, '');
 
     // double-up single quotes and enclose in single quotes. this is to create a single-quoted string in powershell.
-    result = result.replace(/'/g, "''");
+    result = result.replace(/['\u2018\u2019]/g, "''");
     return `'${result}'`;
 }
 
@@ -33,7 +33,7 @@ let pathToRobocopyPSString = (filePath: string) => {
     // https://github.com/PowerShell/PowerShell/blob/v0.6.0/src/System.Management.Automation/engine/NativeCommandParameterBinder.cs
 
     // remove double quotes
-    let result: string = filePath.replace(/"/g, '');
+    let result: string = filePath.replace(/["\u201C\u201D]/g, '');
 
     // append a "." if the path ends with a backslash. e.g. "C:\some path\" -> "C:\some path\."
     if (result.endsWith('\\')) {
@@ -41,7 +41,7 @@ let pathToRobocopyPSString = (filePath: string) => {
     }
 
     // double-up single quotes and enclose in single quotes. this is to create a single-quoted string in powershell.
-    result = result.replace(/'/g, "''");
+    result = result.replace(/['\u2018\u2019]/g, "''");
     return `'${result}'`;
 }
 
@@ -179,7 +179,7 @@ async function run() {
                 if (tl.stats(pathToUpload).isFile()) {
                     let parentFolder = path.dirname(pathToUpload);
                     let file = path.basename(pathToUpload);
-                    command = `& ${pathToScriptPSString(script)} -Source ${pathToRobocopyPSString(parentFolder)} -Target ${pathToRobocopyPSString(artifactPath)} -ParallelCount ${parallelCount} -File '${file}'`
+                    command = `& ${pathToScriptPSString(script)} -Source ${pathToRobocopyPSString(parentFolder)} -Target ${pathToRobocopyPSString(artifactPath)} -ParallelCount ${parallelCount} -File '${pathToRobocopyPSString(file)}'`
                 }
 
                 let powershell = new tr.ToolRunner('powershell.exe');
