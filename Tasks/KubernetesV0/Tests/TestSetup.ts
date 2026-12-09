@@ -16,7 +16,7 @@ let taskPath = path.join(__dirname, '../src', 'kubernetes.js');
 let tr: tmrm.TaskMockRunner = new tmrm.TaskMockRunner(taskPath);
 
 tr.setInput('containerregistrytype', process.env[shared.TestEnvVars.containerType] || shared.ContainerTypes.ContainerRegistry);
-tr.setInput('command', process.env[shared.TestEnvVars.command] || shared.Commands.apply);
+tr.setInput('command', process.env[shared.TestEnvVars.command] === undefined ? shared.Commands.apply : process.env[shared.TestEnvVars.command]);
 tr.setInput('useConfigurationFile', process.env[shared.TestEnvVars.useConfigurationFile] || "false");
 tr.setInput('configuration', ConfigurationFilePath);
 tr.setInput('arguments', process.env[shared.TestEnvVars.arguments] || '');
@@ -152,6 +152,40 @@ a.exec[`kubectl --kubeconfig ${KubconfigFile} get secrets my-secret -o yaml`] = 
 };
 a.exec[`kubectl --kubeconfig ${KubconfigFile} logs nginx`] = {
     "code": 0
+};
+
+// kubectl output carrying inert logging-command sentinels, used by the output-handling tests.
+a.exec[`kubectl --kubeconfig ${KubconfigFile} logs injected-pod`] = {
+    "code": 0,
+    "stdout": `ordinary pod log line 1\n${shared.syntheticMarker("LOG")}\nprogress ${shared.syntheticMarker("MIDLINE")}\nordinary pod log line 2`
+};
+a.exec[`kubectl --kubeconfig ${KubconfigFile} get event injected-event`] = {
+    "code": 0,
+    "stdout": `LAST SEEN   TYPE     REASON   OBJECT             MESSAGE\n5s          Normal   Synced   pod/injected-pod   deploy note ${shared.syntheticMarker("EVENT")}`
+};
+a.exec[`kubectl --kubeconfig ${KubconfigFile} get pod injected-missing`] = {
+    "code": 1,
+    "stderr": `Error from server (NotFound): pods "injected-missing" not found ${shared.syntheticMarker("ERROR")}`
+};
+a.exec[`kubectl --kubeconfig ${KubconfigFile} get pod injected-output -o json`] = {
+    "code": 0,
+    "stdout": shared.KubectlOutputWithMarker
+};
+a.exec[`kubectl --kubeconfig ${KubconfigFile} delete secret injected-secret`] = {
+    "code": 0,
+    "stdout": `secret "injected-secret" deleted ${shared.syntheticMarker("SILENT")}`
+};
+a.exec[`kubectl --kubeconfig ${KubconfigFile} create secret generic injected-secret --from-literal=key1=value1`] = {
+    "code": 0,
+    "stdout": `secret/injected-secret created ${shared.syntheticMarker("SECRET")}`
+};
+a.exec[`kubectl --kubeconfig ${KubconfigFile} get configmap injected-configmap`] = {
+    "code": 1,
+    "stderr": `Error from server (NotFound): configmaps "injected-configmap" not found ${shared.syntheticMarker("LOOKUP")}`
+};
+a.exec[`kubectl --kubeconfig ${KubconfigFile} create configmap injected-configmap --from-literal=key1=value1`] = {
+    "code": 0,
+    "stdout": `configmap/injected-configmap created ${shared.syntheticMarker("CONFIGMAP")}`
 };
 
 process.env["MOCK_NORMALIZE_SLASHES"] = "true";
