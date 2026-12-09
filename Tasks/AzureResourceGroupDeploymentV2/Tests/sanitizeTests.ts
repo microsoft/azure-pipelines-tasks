@@ -222,6 +222,37 @@ export function runSanitizeTests() {
         });
 
         for (const disabled of [undefined, 'false', 'true']) {
+            it(`Should mask serialized secret representations with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const secret = 'quoted"\\path\r\n##vso[serialized]';
+                const serialized = JSON.stringify({ value: secret });
+                const originalVariables = tl.getVariables;
+                const originalCommand = tl.command;
+                const registered: string[] = [];
+                try {
+                    (tl as any).getVariables = () => [
+                        { name: 'password', value: secret, secret: true },
+                        { name: 'public', value: secret, secret: false }
+                    ];
+                    (tl as any).command = (name, properties, value) => {
+                        if (name === 'task.setsecret') { registered.push(value); }
+                        else { originalCommand(name, properties, value); }
+                    };
+                    assert.strictEqual(
+                        sanitizeForLoggingCommandIfEnabled(serialized),
+                        disabled === 'true' ? serialized : serialized.replace(/##vso\[/g, '#vso['));
+                    const encodedSecret = JSON.stringify(secret).slice(1, -1);
+                    assert.strictEqual(
+                        registered.includes(encodedSecret.replace(/##vso\[/g, '#vso[')),
+                        disabled !== 'true',
+                        'Serialized secrets need the exact transformed masking alias');
+                } finally {
+                    (tl as any).getVariables = originalVariables;
+                    (tl as any).command = originalCommand;
+                }
+            });
+
             it(`Should preserve full override diagnostics and masking with kill switch ${disabled}`, () => {
                 if (disabled === undefined) { delete process.env[flag]; }
                 else { process.env[flag] = disabled; }

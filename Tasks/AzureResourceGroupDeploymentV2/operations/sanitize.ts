@@ -56,6 +56,45 @@ export function isLogSanitizationEnabled(): boolean {
     return !tl.getPipelineFeature("DisableArmTemplateLogSanitization");
 }
 
+export function registerTransformedSecretAliases(
+    transform: (value: string) => string,
+    additionalSecret?: string,
+    displayedText?: string
+): void {
+    if (!isLogSanitizationEnabled()) {
+        return;
+    }
+
+    const secrets = tl.getVariables()
+        .filter(variable => variable.secret)
+        .map(variable => variable.value);
+    if (additionalSecret) {
+        secrets.push(additionalSecret);
+    }
+
+    const registered = new Set<string>();
+    for (const secret of secrets) {
+        if (!secret) {
+            continue;
+        }
+        const encoded = JSON.stringify(secret);
+        const representations = encoded
+            ? [secret, encoded.substring(1, encoded.length - 1)]
+            : [secret];
+        if (displayedText !== undefined &&
+            !representations.some(representation => displayedText.includes(representation))) {
+            continue;
+        }
+        for (const representation of representations) {
+            const transformed = transform(representation);
+            if (transformed !== representation && !registered.has(transformed)) {
+                tl.command('task.setsecret', {}, transformed);
+                registered.add(transformed);
+            }
+        }
+    }
+}
+
 export function sanitizeForLoggingCommandIfEnabled<T>(value: T, additionalSecret?: string): T | string {
     if (!isLogSanitizationEnabled() || value === null || value === undefined) {
         return value;
@@ -63,19 +102,10 @@ export function sanitizeForLoggingCommandIfEnabled<T>(value: T, additionalSecret
     const text = String(value);
     const sanitized = text.replace(vsoCommandPattern, '#vso[');
     if (sanitized !== text) {
-        const secrets = tl.getVariables().filter(variable => variable.secret).map(variable => variable.value);
-        if (additionalSecret) {
-            secrets.push(additionalSecret);
-        }
-        for (const secret of secrets) {
-            if (secret && text.includes(secret)) {
-                const sanitizedSecret = secret.replace(vsoCommandPattern, '#vso[');
-                if (sanitizedSecret !== secret) {
-                    // Preserve masks for rewritten secrets, including existing multiline secrets.
-                    tl.command('task.setsecret', {}, sanitizedSecret);
-                }
-            }
-        }
+        registerTransformedSecretAliases(
+            secret => secret.replace(vsoCommandPattern, '#vso['),
+            additionalSecret,
+            text);
     }
     return sanitized;
 }

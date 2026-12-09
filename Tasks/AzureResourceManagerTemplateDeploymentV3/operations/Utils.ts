@@ -12,7 +12,7 @@ import { DeploymentParameters } from "./DeploymentParameters";
 import { IExecSyncOptions, IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
 import { setAzureCloudBasedOnServiceEndpoint, loginAzureRM } from 'azure-pipelines-tasks-azure-arm-rest/azCliUtility';
 import { v4 as uuidv4 } from "uuid";
-import { isLogSanitizationEnabled, sanitizeForLoggingCommandIfEnabled } from "./sanitize";
+import { isLogSanitizationEnabled, registerTransformedSecretAliases, sanitizeForLoggingCommandIfEnabled } from "./sanitize";
 
 var hm = require("typed-rest-client/HttpClient");
 
@@ -486,6 +486,7 @@ class Utils {
         if (!isLogSanitizationEnabled()) {
             return undefined;
         }
+        registerTransformedSecretAliases(value => value.replace(/##vso\[/g, '##_vso['));
         return {
             externalOutput: { source: "childProcess" }
         };
