@@ -66,8 +66,8 @@
       <Item ItemId=";loc.input.help.architecture" ItemType="0" PsrId="306" Leaf="true">
         <Str Cat="Text">
           <Val><![CDATA[The target architecture (x86, x64, arm64, x64-freethreaded, arm64-freethreaded) of the Python interpreter.]]></Val>
-          <Tgt Cat="Text" Stat="Update" Orig="New">
-            <Val><![CDATA[Architettura di destinazione (x86, x64, arm64) dell'interprete Python.]]></Val>
+          <Tgt Cat="Text" Stat="Loc" Orig="New">
+            <Val><![CDATA[Architettura di destinazione (x86, x64, arm64, x64-freethreaded, arm64-freethreaded) dell'interprete Python.]]></Val>
           </Tgt>
           <Prev Cat="Text">
             <Val><![CDATA[The target architecture (x86, x64, arm64) of the Python interpreter.]]></Val>
