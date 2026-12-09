@@ -46,6 +46,17 @@ export let Commands = {
 export let isKubectlPresentOnMachine = "true"; 
 export let endpointAuthorizationType = "Kubeconfig";
 
+// Inert logging-command sentinels for the kubectl output-handling tests. Tests must never print them,
+// because the CI agent also parses test output for logging commands.
+export const SyntheticMarkerPrefix = "SYNTHETIC_MARKER_";
+
+export function syntheticMarker(id: string): string {
+    return "##vso[task.setvariable variable=" + SyntheticMarkerPrefix + id + "]synthetic";
+}
+
+export const KubectlOutputVariable = "KUBECTL_TEST_OUTPUT";
+export const KubectlOutputWithMarker = "{\"usage\": \"100%\",\n\"note\": \"" + syntheticMarker("OUTPUT") + "\"}";
+
 export let ContainerTypes = {
     AzureContainerRegistry: "Azure Container Registry",
     ContainerRegistry: "Container Registry"
