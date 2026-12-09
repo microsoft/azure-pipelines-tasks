@@ -81,5 +81,6 @@
   "loc.messages.ScriptArgsSanitizedBash": "Caractères détectés dans les arguments qui peuvent ne pas être exécutés correctement par le shell. Veuillez échapper les caractères spéciaux en utilisant une barre oblique inverse (\\). Plus d'informations sont disponibles ici: https://aka.ms/ado/75787",
   "loc.messages.InvalidWindowsCustomScript": "L’appel de Windows protégé nécessite un script de .ps1 relatif dans le répertoire de script personnalisé.",
   "loc.messages.WindowsScriptPayloadTooLarge": "La charge utile du script personnalisé Windows au format UTF-8 dépasse la limite de 1 Mio.",
-  "loc.messages.WindowsScriptCleanupFailed": "Impossible de supprimer les fichiers temporaires de script personnalisé Windows. Supprimez les fichiers intermédiaires de tâche avant de réutiliser l’agent."
+  "loc.messages.WindowsScriptCleanupFailed": "Impossible de supprimer les fichiers temporaires de script personnalisé Windows. Supprimez les fichiers intermédiaires de tâche avant de réutiliser l’agent.",
+  "loc.messages.InputContainsUnsupportedText": "The value of input '%s' contains a line break or a logging command sequence, which is not supported."
 }

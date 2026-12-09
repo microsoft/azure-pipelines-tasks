@@ -106,6 +106,6 @@
   "loc.messages.RolloutStatusTimedout": "Сбой проверки состояния выпуска.",
   "loc.messages.EnvironmentLink": "Дополнительные сведения: %s",
   "loc.messages.KubeloginFailed": "Сбой проверки подлинности Kubelogin. Исключение: %s",
-  "loc.messages.InvalidReleaseName": "The release name '%s' starts with '-', which Helm's own command-line parser could misinterpret as an option instead of the release name. Set a valid 'releaseName' input.",
-  "loc.messages.InvalidManifestObjectToken": "The manifest field '%s' is empty or contains whitespace, quotes, control characters, or starts with '-', which could be misinterpreted as a kubectl option. Use a valid Kubernetes object name."
+  "loc.messages.InvalidReleaseName": "Имя выпуска \"%s\" пусто или начинается с \"-\", поэтому собственный синтаксический анализатор командной строки Helm может неправильно интерпретировать его как параметр вместо имени выпуска. Укажите допустимое входное значение releaseName.",
+  "loc.messages.InvalidManifestObjectToken": "Поле манифеста '%s' пусто, содержит пробелы, кавычки, управляющие символы или начинается с \"-\", что может быть неправильно истолковано как параметр kubectl. Используйте допустимое имя объекта Kubernetes."
 }
