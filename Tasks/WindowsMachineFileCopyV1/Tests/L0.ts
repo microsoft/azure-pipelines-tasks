@@ -65,6 +65,9 @@ describe('WindowsMachineFileCopy Suite', function () {
         it('Round-trips sanitized Robocopy arguments without altering any token', (done) => {
             psr.run(path.join(__dirname, 'L0RoboCopyArgumentsRoundTrip.ps1'), done);
         });
+        it('Filters robocopy output without changing robocopy exit-code handling', (done) => {
+            psr.run(path.join(__dirname, 'L0RoboCopyOutput.ps1'), done);
+        });
         it('Imports VstsTaskSdk non-interactively so unset variables never prompt through Read-Host', (done) => {
             psr.run(path.join(__dirname, 'L0VstsTaskSdkNonInteractiveImport.ps1'), done);
         });
@@ -76,6 +79,15 @@ describe('WindowsMachineFileCopy Suite', function () {
         });
         it('Preserves argument boundaries when invoking net.exe for the use-mapping and cleanup commands', (done) => {
             psr.run(path.join(__dirname, 'L0NetUseArgumentBoundaries.ps1'), done);
+        });
+        it('Filters the destination-folder deletion-failure diagnostic without changing cleanup behavior', (done) => {
+            psr.run(path.join(__dirname, 'L0DeletionFailureOutputSanitization.ps1'), done);
+        });
+        it('Filters the Copy-started message echoing targetPath or the resolved machine FQDN', (done) => {
+            psr.run(path.join(__dirname, 'L0CopyStartedMessageVsoSanitization.ps1'), done);
+        });
+        it('Filters the copy-completion and net-use connection-failure messages echoing targetPath or fqdn', (done) => {
+            psr.run(path.join(__dirname, 'L0CopyJobDiagnosticMessageSanitization.ps1'), done);
         });
     }
     else {
