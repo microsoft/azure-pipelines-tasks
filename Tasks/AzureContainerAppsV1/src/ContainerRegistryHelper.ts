@@ -51,10 +51,12 @@ export class ContainerRegistryHelper {
             if (azResult.error) {
                 throw azResult.error;
             }
-            if (azResult.code !== 0 && azResult.stderr) {
-                tl.error(azResult.stderr);
+            if (azResult.code !== 0) {
+                if (azResult.stderr) {
+                    tl.error(azResult.stderr);
+                }
+                throw new Error(tl.loc('ErrorCodeFormat', azResult.code));
             }
-            new Utility().throwIfError(azResult);
 
             const accessToken = JSON.parse(azResult.stdout).accessToken;
 
@@ -112,6 +114,13 @@ export class ContainerRegistryHelper {
      * @throws Error if docker is not found on PATH
      */
     private getDockerPath(): string {
+        if (IS_WINDOWS_AGENT) {
+            const dockerExe = new Utility().findFileOnPath('docker.exe');
+            if (dockerExe) {
+                return dockerExe;
+            }
+        }
+
         return tl.which(IS_WINDOWS_AGENT ? 'docker.exe' : 'docker', true);
     }
 }
