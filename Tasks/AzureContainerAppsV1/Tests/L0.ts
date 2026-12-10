@@ -697,3 +697,75 @@ describe('AzureContainerApps Docker output filtering', function () {
         }
     }
 });
+
+describe('AzureContainerApps Azure CLI output filtering', function () {
+    const tl = require('azure-pipelines-task-lib/task');
+    const childProcess = require('child_process');
+    const { Writable } = require('stream');
+    const { ContainerAppHelper } = require('../src/ContainerAppHelper');
+    const blockingFeature = 'DISTRIBUTEDTASK_TASKS_AZURECONTAINERAPPSENABLEVSOCOMMANDBLOCKING';
+    // Azure Policy denial messages are controlled by whoever can write policy assignments and are echoed by the CLI.
+    const stderr = 'ERROR: (RequestDisallowedByPolicy) Resource was disallowed by policy. Reasons: \'denied\n##vso[task.setvariable variable=NODE_OPTIONS]--trace-warnings\n\'\n';
+
+    for (const featureValue of [undefined, 'true']) {
+        it(`filters az containerapp update output with blocking=${featureValue}`, () => {
+            const originalExecSync = tl.execSync;
+            const originalSpawnSync = childProcess.spawnSync;
+            const originalBlockingFeature = process.env[blockingFeature];
+            let loggedStderr = '';
+            let capturedOptions: any;
+            let failure: any;
+            const capture = (write: (value: string) => void) => new Writable({
+                write(chunk, encoding, callback) {
+                    write(chunk.toString());
+                    callback();
+                }
+            });
+            try {
+                if (featureValue === undefined) {
+                    delete process.env[blockingFeature];
+                } else {
+                    process.env[blockingFeature] = featureValue;
+                }
+                tl.setStdStream(capture(() => { }));
+                childProcess.spawnSync = () => ({ status: 1, stdout: Buffer.from(''), stderr: Buffer.from(stderr) });
+                tl.execSync = (tool: string, args: string | string[], options: any) => {
+                    assert.strictEqual(tool, 'az');
+                    assert(String(args).startsWith('containerapp update -n sample-app -g sample-rg'));
+                    capturedOptions = options;
+                    return originalExecSync.call(tl, process.execPath, args, {
+                        ...options,
+                        outStream: capture(() => { }),
+                        errStream: capture(value => { loggedStderr += value; })
+                    });
+                };
+                try {
+                    new ContainerAppHelper(true).updateContainerApp('sample-app', 'sample-rg', 'sample-image:tag', []);
+                } catch (error) {
+                    failure = error;
+                }
+            } finally {
+                tl.execSync = originalExecSync;
+                childProcess.spawnSync = originalSpawnSync;
+                tl.setStdStream(process.stdout);
+                if (originalBlockingFeature === undefined) {
+                    delete process.env[blockingFeature];
+                } else {
+                    process.env[blockingFeature] = originalBlockingFeature;
+                }
+            }
+
+            assert.strictEqual(failure && failure.code, 1);
+            assert.strictEqual(failure.stderr, stderr, 'the returned result must keep the original CLI output');
+            assert.deepStrictEqual(capturedOptions && capturedOptions.externalOutput, {
+                source: 'childProcess',
+                vsoCommandMode: featureValue === 'true' ? 'blockOnly' : 'disabled'
+            }, 'az must be executed with external output filtering');
+            const blocked = featureValue === 'true';
+            assert.strictEqual(loggedStderr, blocked ? stderr.replace(/##vso\[/g, '##_vso[') : stderr);
+            if (blocked) {
+                assert(!/(^|\n)##vso\[/.test(loggedStderr), 'logging commands from az output must not reach the agent');
+            }
+        });
+    }
+});
