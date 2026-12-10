@@ -6,13 +6,19 @@ import * as tl from 'azure-pipelines-task-lib/task';
 import * as tr from 'azure-pipelines-task-lib/toolrunner';
 import { error } from 'console';
 
+// PowerShell treats these five characters as single-quote delimiters/escape targets:
+// ' (U+0027), ‘ (U+2018), ’ (U+2019), ‚ (U+201A), ‛ (U+201B).
+// All are legal Windows filename characters, so each must be escaped by doubling the
+// exact character encountered -- never normalized/converted to a different character,
+// or the resulting string no longer matches the real file on disk.
+const psSingleQuoteFamily = /['\u2018\u2019\u201A\u201B]/g;
+
 // used for escaping the path to the Invoke-Robocopy.ps1 script that is passed to the powershell command
 let pathToScriptPSString = (filePath: string) => {
-    // remove double quotes
-    let result: string = filePath.replace(/["\u201C\u201D]/g, '');
-
-    // double-up single quotes and enclose in single quotes. this is to create a single-quoted string in powershell.
-    result = result.replace(/['\u2018\u2019]/g, "''");
+    // double quotes need no special handling inside a single-quoted PowerShell string literal --
+    // do not strip them, or filenames containing " no longer match the real file.
+    // double-up each single-quote-family character (in place) and enclose in single quotes.
+    let result: string = filePath.replace(psSingleQuoteFamily, (m) => m + m);
     return `'${result}'`;
 }
 
@@ -32,16 +38,14 @@ let pathToRobocopyPSString = (filePath: string) => {
     // source code here:
     // https://github.com/PowerShell/PowerShell/blob/v0.6.0/src/System.Management.Automation/engine/NativeCommandParameterBinder.cs
 
-    // remove double quotes
-    let result: string = filePath.replace(/["\u201C\u201D]/g, '');
-
     // append a "." if the path ends with a backslash. e.g. "C:\some path\" -> "C:\some path\."
+    let result: string = filePath;
     if (result.endsWith('\\')) {
         result += '.';
     }
 
-    // double-up single quotes and enclose in single quotes. this is to create a single-quoted string in powershell.
-    result = result.replace(/['\u2018\u2019]/g, "''");
+    // double-up each single-quote-family character (in place);.
+    result = result.replace(psSingleQuoteFamily, (m) => m + m);
     return `'${result}'`;
 }
 
@@ -179,7 +183,7 @@ async function run() {
                 if (tl.stats(pathToUpload).isFile()) {
                     let parentFolder = path.dirname(pathToUpload);
                     let file = path.basename(pathToUpload);
-                    command = `& ${pathToScriptPSString(script)} -Source ${pathToRobocopyPSString(parentFolder)} -Target ${pathToRobocopyPSString(artifactPath)} -ParallelCount ${parallelCount} -File '${pathToRobocopyPSString(file)}'`
+                    command = `& ${pathToScriptPSString(script)} -Source ${pathToRobocopyPSString(parentFolder)} -Target ${pathToRobocopyPSString(artifactPath)} -ParallelCount ${parallelCount} -File ${pathToRobocopyPSString(file)}`
                 }
 
                 let powershell = new tr.ToolRunner('powershell.exe');

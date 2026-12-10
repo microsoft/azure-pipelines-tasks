@@ -66,6 +66,30 @@ describe('PublishBuildArtifactsV1 Suite', function () {
             assert(testRunner.stdout.search(/artifact.associate/gi) >= 0, 'should associate artifact.');
         });
 
+        it('escapes PowerShell quote-family characters in the target path (folder publish)', async () => {
+            const testPath: string = path.join(__dirname, 'L0EscapesQuoteFamilyCharsInTargetPath.js');
+            const testRunner = new MockTestRunner(testPath);
+
+            await testRunner.runAsync();
+
+            assert(!testRunner.stderr, 'should not have written to stderr. error: ' + testRunner.stderr);
+            assert(testRunner.succeeded, 'task should have succeeded');
+            assert(testRunner.stdout.indexOf('test stdout from robocopy (escaped quote-family target)') >= 0, 'should copy files with the exact expected, escaped robocopy command.');
+            assert(testRunner.stdout.search(/artifact.associate/gi) >= 0, 'should associate artifact.');
+        });
+
+        it('escapes PowerShell quote-family characters in a single published file name', async () => {
+            const testPath: string = path.join(__dirname, 'L0EscapesQuoteFamilyCharsInSingleFileName.js');
+            const testRunner = new MockTestRunner(testPath);
+
+            await testRunner.runAsync();
+
+            assert(!testRunner.stderr, 'should not have written to stderr. error: ' + testRunner.stderr);
+            assert(testRunner.succeeded, 'task should have succeeded');
+            assert(testRunner.stdout.indexOf('test stdout from robocopy (escaped quote-family filename, single file)') >= 0, 'should copy the file with the exact expected, correctly escaped -File argument.');
+            assert(testRunner.stdout.search(/artifact.associate/gi) >= 0, 'should associate artifact.');
+        });
+
         it('filters a logging command embedded in a robocopy-reported filename', async () => {
             const testPath: string = path.join(__dirname, 'L0FiltersLoggingCommandFromRobocopyOutput.js');
             const testRunner = new MockTestRunner(testPath);
