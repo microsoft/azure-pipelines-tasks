@@ -222,6 +222,115 @@ export function runSanitizeTests() {
         });
 
         for (const disabled of [undefined, 'false', 'true']) {
+            it(`Should mask glob-escaped secret filenames in logs with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const secret = 'prefix##vso[task.setvariable variable=MASKED_COMMAND_SENTINEL]value';
+                const escapedSecret = 'prefix##vso[[]task.setvariable variable=MASKED_COMMAND_SENTINEL]value';
+                const pattern = `D:\\a\\1\\s\\${secret}.bicep`;
+                const originalVariables = tl.getVariables;
+                const originalCommand = tl.command;
+                const registered: string[] = [];
+                try {
+                    (tl as any).getVariables = () => [{ name: 'maskedCliPath', value: secret, secret: true }];
+                    (tl as any).command = (name, properties, value) => {
+                        if (name === 'task.setsecret') { registered.push(value); }
+                        else { originalCommand(name, properties, value); }
+                    };
+                    const group: any = Object.create(ResourceGroup.prototype);
+                    const escapedPattern = group.escapeBlockCharacters(pattern);
+                    const rawLog = `##[debug]pattern: '${escapedPattern}'`;
+                    const visibleLog = [secret, ...registered].reduce(
+                        (log, masked) => log.split(masked).join('***'),
+                        rawLog);
+                    if (disabled === 'true') {
+                        assert.deepStrictEqual(registered, []);
+                        assert.ok(visibleLog.includes(escapedSecret), 'The rollback baseline should not add a glob alias');
+                    } else {
+                        assert.ok(registered.includes(escapedSecret), 'The agent needs the exact glob-escaped secret alias');
+                        assert.ok(!visibleLog.includes(escapedSecret), 'The escaped secret must be masked in the log');
+                    }
+                } finally {
+                    (tl as any).getVariables = originalVariables;
+                    (tl as any).command = originalCommand;
+                }
+            });
+
+            it(`Should redact secrets at sanitizer replacement boundaries with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const secret = 'credential##';
+                const diagnostic = `Error: ${secret}vso[task.setvariable variable=MASKED_COMMAND_SENTINEL]value`;
+                const originalVariables = tl.getVariables;
+                const originalDebug = tl.debug;
+                const logged: string[] = [];
+                try {
+                    (tl as any).getVariables = () => [
+                        { name: 'maskedCliPath', value: secret, secret: true },
+                        { name: 'publicText', value: secret, secret: false }
+                    ];
+                    (tl as any).debug = (message: string) => { logged.push(message); };
+                    tl.debug(sanitizeForLoggingCommandIfEnabled(diagnostic) as string);
+                    const rendered = logged[logged.length - 1];
+                    if (disabled === 'true') {
+                        assert.strictEqual(rendered, diagnostic);
+                    } else {
+                        assert.strictEqual(
+                            rendered,
+                            'Error: ***vso[task.setvariable variable=MASKED_COMMAND_SENTINEL]value');
+                        assert.ok(!rendered.includes(secret), 'The final diagnostic must not expose the secret');
+                        assert.ok(!rendered.includes('credential#'), 'A boundary-transformed secret prefix must not survive');
+                    }
+                } finally {
+                    (tl as any).getVariables = originalVariables;
+                    (tl as any).debug = originalDebug;
+                }
+            });
+
+            it(`Should preserve mixed secret marker spellings with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const secrets = [
+                    'only##vso[raw]',
+                    'only#vso[alreadySanitized]',
+                    'only##_vso[externalOutputSanitized]',
+                    'mixed##vso[raw]-#vso[local]-##_vso[external]'
+                ];
+                const originalVariables = tl.getVariables;
+                const originalCommand = tl.command;
+                const registered: string[] = [];
+                try {
+                    (tl as any).getVariables = () => secrets.map((value, index) => ({
+                        name: `secret${index}`,
+                        value,
+                        secret: true
+                    }));
+                    (tl as any).command = (name, properties, value) => {
+                        if (name === 'task.setsecret') { registered.push(value); }
+                        else { originalCommand(name, properties, value); }
+                    };
+                    for (const secret of secrets) {
+                        const serialized = JSON.stringify({ value: secret });
+                        const expected = disabled === 'true'
+                            ? serialized
+                            : secret.includes('##vso[') ? JSON.stringify({ value: '***' }) : serialized;
+                        assert.strictEqual(sanitizeForLoggingCommandIfEnabled(serialized), expected);
+                    }
+                    if (disabled === 'true') {
+                        assert.deepStrictEqual(registered, []);
+                    } else {
+                        const expectedAliases = [
+                            'only#vso[raw]',
+                            'mixed#vso[raw]-#vso[local]-##_vso[external]'
+                        ];
+                        assert.deepStrictEqual(registered, expectedAliases);
+                    }
+                } finally {
+                    (tl as any).getVariables = originalVariables;
+                    (tl as any).command = originalCommand;
+                }
+            });
+
             it(`Should retain endpoint-secret aliases after successful override conversion with kill switch ${disabled}`, () => {
                 if (disabled === undefined) { delete process.env[flag]; }
                 else { process.env[flag] = disabled; }
@@ -276,7 +385,7 @@ export function runSanitizeTests() {
                     };
                     assert.strictEqual(
                         sanitizeForLoggingCommandIfEnabled(serialized),
-                        disabled === 'true' ? serialized : serialized.replace(/##vso\[/g, '#vso['));
+                        disabled === 'true' ? serialized : JSON.stringify({ value: '***' }));
                     const encodedSecret = JSON.stringify(secret).slice(1, -1);
                     assert.strictEqual(
                         registered.includes(encodedSecret.replace(/##vso\[/g, '#vso[')),
@@ -288,7 +397,7 @@ export function runSanitizeTests() {
                 }
             });
 
-            it(`Should preserve full override diagnostics and masking with kill switch ${disabled}`, () => {
+            it(`Should render full override diagnostics with secret-safe masking and kill switch ${disabled}`, () => {
                 if (disabled === undefined) { delete process.env[flag]; }
                 else { process.env[flag] = disabled; }
                 const syntheticKey = '##vso[example]';
@@ -347,13 +456,21 @@ export function runSanitizeTests() {
                         assert.deepStrictEqual(parameters[name], { value: values[name] });
                         let detail: string;
                         try { JSON.parse(values[name]); } catch (error) { detail = error.toString(); }
-                        const expected = disabled === 'true' ? detail : detail.replace(/##vso\[/g, '#vso[');
+                        let expected = detail;
+                        if (disabled !== 'true') {
+                            const secretValues = [directKey];
+                            if (name === 'credential') { secretValues.push(syntheticKey); }
+                            for (const secret of secretValues) {
+                                expected = expected.split(secret).join('***');
+                            }
+                            expected = expected.replace(/##vso\[/g, '#vso[');
+                        }
                         assert.ok(messages.includes(tl.loc('ErrorWhileParsingParameter', name, expected)),
-                            'Full parsing diagnostics must change only VSO markers');
+                            'Full parsing diagnostics must retain ordinary detail and mask secrets');
                     }
                     const multiline = 'line1\r\n##vso[example]';
                     assert.strictEqual(sanitizeForLoggingCommandIfEnabled(multiline, multiline),
-                        disabled === 'true' ? multiline : 'line1\r\n#vso[example]');
+                        disabled === 'true' ? multiline : '***');
                     assert.ok(disabled === 'true' || registered.includes('line1\r\n#vso[example]'),
                         'Existing multiline secrets must retain masking without a new failure');
                     assert.ok(registered.every(value => [

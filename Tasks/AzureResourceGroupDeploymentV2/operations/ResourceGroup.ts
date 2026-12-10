@@ -671,7 +671,9 @@ export class ResourceGroup {
     }
 
     private escapeBlockCharacters(str: string): string {
-        return str.replace(/[\[]/g, '$&[]');
+        const transform = (value: string) => value.replace(/[\[]/g, '$&[]');
+        registerTransformedSecretAliases(transform, undefined, str);
+        return transform(str);
     }
 
     private enablePrereqDG = "ConfigureVMWithDGAgent";

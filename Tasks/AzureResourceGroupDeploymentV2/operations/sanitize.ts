@@ -56,6 +56,43 @@ export function isLogSanitizationEnabled(): boolean {
     return !tl.getPipelineFeature("DisableArmTemplateLogSanitization");
 }
 
+function getSecretRepresentations(additionalSecret?: string, additionalRepresentations?: (secret: string) => string[]): string[] {
+    const secrets = tl.getVariables()
+        .filter(variable => variable.secret)
+        .map(variable => variable.value);
+    if (additionalSecret) {
+        secrets.push(additionalSecret);
+    }
+
+    const representations = new Set<string>();
+    for (const secret of secrets) {
+        if (!secret) {
+            continue;
+        }
+        const encoded = JSON.stringify(secret);
+        representations.add(secret);
+        if (encoded) {
+            representations.add(encoded.substring(1, encoded.length - 1));
+        }
+        if (additionalRepresentations) {
+            for (const representation of additionalRepresentations(secret)) {
+                if (representation) {
+                    representations.add(representation);
+                }
+            }
+        }
+    }
+    return [...representations];
+}
+
+function redactKnownSecretRepresentations(value: string, additionalSecret?: string): string {
+    const representations = getSecretRepresentations(additionalSecret)
+        .sort((left, right) => right.length - left.length);
+    return representations.reduce(
+        (redacted, representation) => redacted.split(representation).join('***'),
+        value);
+}
+
 export function registerTransformedSecretAliases(
     transform: (value: string) => string,
     additionalSecret?: string,
@@ -66,35 +103,16 @@ export function registerTransformedSecretAliases(
         return;
     }
 
-    const secrets = tl.getVariables()
-        .filter(variable => variable.secret)
-        .map(variable => variable.value);
-    if (additionalSecret) {
-        secrets.push(additionalSecret);
-    }
-
     const registered = new Set<string>();
-    for (const secret of secrets) {
-        if (!secret) {
-            continue;
-        }
-        const encoded = JSON.stringify(secret);
-        const representations = encoded
-            ? [secret, encoded.substring(1, encoded.length - 1)]
-            : [secret];
-        if (additionalRepresentations) {
-            representations.push(...additionalRepresentations(secret));
-        }
+    for (const representation of getSecretRepresentations(additionalSecret, additionalRepresentations)) {
         if (displayedText !== undefined &&
-            !representations.some(representation => displayedText.includes(representation))) {
+            !displayedText.includes(representation)) {
             continue;
         }
-        for (const representation of representations) {
-            const transformed = transform(representation);
-            if (transformed !== representation && !registered.has(transformed)) {
-                tl.command('task.setsecret', {}, transformed);
-                registered.add(transformed);
-            }
+        const transformed = transform(representation);
+        if (transformed !== representation && !registered.has(transformed)) {
+            tl.command('task.setsecret', {}, transformed);
+            registered.add(transformed);
         }
     }
 }
@@ -105,11 +123,13 @@ export function sanitizeForLoggingCommandIfEnabled<T>(value: T, additionalSecret
     }
     const text = String(value);
     const sanitized = text.replace(vsoCommandPattern, '#vso[');
-    if (sanitized !== text) {
-        registerTransformedSecretAliases(
-            secret => secret.replace(vsoCommandPattern, '#vso['),
-            additionalSecret,
-            text);
+    if (sanitized === text) {
+        return sanitized;
     }
-    return sanitized;
+    registerTransformedSecretAliases(
+        secret => secret.replace(vsoCommandPattern, '#vso['),
+        additionalSecret,
+        text);
+    return redactKnownSecretRepresentations(text, additionalSecret)
+        .replace(vsoCommandPattern, '#vso[');
 }

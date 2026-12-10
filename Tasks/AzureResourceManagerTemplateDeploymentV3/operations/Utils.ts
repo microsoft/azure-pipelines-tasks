@@ -434,7 +434,9 @@ class Utils {
     }
 
     private static escapeBlockCharacters(str: string): string {
-        return str.replace(/[\[]/g, '$&[]');
+        const transform = (value: string) => value.replace(/[\[]/g, '$&[]');
+        registerTransformedSecretAliases(transform, undefined, str);
+        return transform(str);
     }
 
     private static async getFilePathForLinkedArtifact(filePath: string, taskParameters: armDeployTaskParameters.TaskParameters): Promise<string> {
