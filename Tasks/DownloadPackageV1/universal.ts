@@ -89,7 +89,9 @@ function downloadPackageUsingArtifactTool(
         command.push("--project", options.projectId);
     }
 
-    console.log(tl.loc("Info_Downloading", options.packageName, options.packageVersion, options.feedId, options.projectId));
+    tl.writeExternalOutput(
+        tl.loc("Info_Downloading", options.packageName, options.packageVersion, options.feedId, options.projectId) + "\n",
+        { source: "repository", vsoCommandMode: "blockOnly" });
     const execResult: IExecSyncResult = artifactToolRunner.runArtifactTool(
         options.artifactToolPath,
         command,
