@@ -7,6 +7,7 @@ param()
 # the resulting error record fails the task even though the copy itself succeeds (#22579).
 
 . $PSScriptRoot\..\..\..\Tests\lib\Initialize-Test.ps1
+. $PSScriptRoot\..\..\Common\ExternalOutputSanitizer\ExternalOutputSanitizer.ps1
 
 $previousHardeningSetting = [Environment]::GetEnvironmentVariable('DISTRIBUTEDTASK_TASKS_ENABLEWINDOWSMACHINEFILECOPYARGUMENTSHARDENING', 'Process')
 $testFunctionNames = @('Get-VstsPipelineFeature', 'Test-Path', 'Invoke-Command', 'robocopy', 'Get-LocalizedString')
