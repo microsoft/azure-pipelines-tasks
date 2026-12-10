@@ -36,6 +36,7 @@ describe('Docker Suite', function() {
         delete process.env[shared.TestEnvVars.addBaseImageData];
         delete process.env[shared.TestEnvVars.useDockerSkipRedundantTagFeatureFlag];
         delete process.env[shared.TestEnvVars.sanitizeDockerTagLogOutputFeatureFlag];
+        delete process.env[shared.TestEnvVars.sanitizeDockerOutputFeatureFlag];
     });
     after(function () {
     });
@@ -286,11 +287,12 @@ describe('Docker Suite', function() {
         return { start, block: start >= 0 ? lines.slice(start).join('\n') : '' };
     }
 
-    it('Sanitizes injected vso command in redundant-tag skip log when sanitize feature flag is enabled', async () => {
+    it('Sanitizes the redundant-tag skip log with only the tag sanitization flag enabled', async () => {
         let tp = path.join(__dirname, 'TestSetup.js');
         let tr : ttm.MockTestRunner = new ttm.MockTestRunner(tp);
         setupTagTestEnv(true);
         process.env[shared.TestEnvVars.sanitizeDockerTagLogOutputFeatureFlag] = "true";
+        process.env[shared.TestEnvVars.sanitizeDockerOutputFeatureFlag] = "false";
         process.env[shared.TestEnvVars.imageName] = "tag-proof\n##vso[task.prependpath]/tmp/evil";
         await tr.runAsync();
 
@@ -521,6 +523,7 @@ describe('Docker Suite', function() {
 
     it('Runs successfully for docker build and neutralizes ##vso[ commands in output', async () => {
         let tp = path.join(__dirname, 'TestSetup.js');
+        process.env[shared.TestEnvVars.sanitizeDockerOutputFeatureFlag] = "true";
         process.env[shared.TestEnvVars.imageName] = "testuser/vsoinjection:1";
         process.env[shared.TestEnvVars.command] = shared.CommandTypes.buildImage;
         process.env[shared.TestEnvVars.addBaseImageData] = "false";
