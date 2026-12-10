@@ -31,6 +31,9 @@ Import-Module $PSScriptRoot/ps_modules/VstsTaskSdk -ArgumentList @{ NonInteracti
 . $PSScriptRoot/RoboCopyJob.ps1
 . $PSScriptRoot/Utility.ps1
 
+# Sanitizes the machine FQDN / target path echoed below (resource properties, not this task's own input).
+Import-Module $PSScriptRoot\ps_modules\ExternalOutputSanitizer
+
 import-module "Microsoft.TeamFoundation.DistributedTask.Task.Common"
 import-module "Microsoft.TeamFoundation.DistributedTask.Task.Internal"
 import-module "Microsoft.TeamFoundation.DistributedTask.Task.DevTestLabs"
@@ -73,6 +76,10 @@ $targetPath = $targetPath.Trim('"')
 # Default + constants #
 $resourceFQDNKeyName = Get-ResourceFQDNTagKey
 
+# Computed once here (main process); a parallel copy's Start-Job has its own unrelated
+# console encoding, so it must inherit this value instead of re-deriving it.
+$outputEncodingWebName = [Console]::OutputEncoding.WebName
+
 $envOperationStatus = 'Passed'
 
 Validate-SourcePath $sourcePath
@@ -82,9 +89,9 @@ if([string]::IsNullOrWhiteSpace($environmentName))
 {
     Write-Verbose "No environment found. Copying to destination."
 
-    Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $targetPath)
+    Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $targetPath | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry')
     Copy-OnLocalMachine -sourcePath $sourcePath -targetPath $targetPath -adminUserName $adminUserName -adminPassword $adminPassword `
-                        -cleanTargetBeforeCopy $cleanTargetBeforeCopy -additionalArguments $additionalArguments -useSanitizerActivate $useSanitizerActivate -enableWindowsMachineFileCopyArgumentsHardening $enableWindowsMachineFileCopyArgumentsHardening -scriptRoot $PSScriptRoot -enableLegacyWindowsMachineFileCopyNetUseCommand $enableLegacyWindowsMachineFileCopyNetUseCommand
+                        -cleanTargetBeforeCopy $cleanTargetBeforeCopy -additionalArguments $additionalArguments -useSanitizerActivate $useSanitizerActivate -enableWindowsMachineFileCopyArgumentsHardening $enableWindowsMachineFileCopyArgumentsHardening -scriptRoot $PSScriptRoot -enableLegacyWindowsMachineFileCopyNetUseCommand $enableLegacyWindowsMachineFileCopyNetUseCommand -outputEncodingWebName $outputEncodingWebName
     Write-Verbose "Files copied to destination successfully."
 }
 else
@@ -116,9 +123,9 @@ else
             $resourceProperties = $resourcesPropertyBag.Item($resource.Id)
             $machine = $resourceProperties.fqdn        
 
-            Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $machine)
+            Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $machine | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry')
 
-            Invoke-Command -ScriptBlock $CopyJob -ArgumentList $machine, $sourcePath, $targetPath, $resourceProperties.credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $PSScriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand
+            Invoke-Command -ScriptBlock $CopyJob -ArgumentList $machine, $sourcePath, $targetPath, $resourceProperties.credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $PSScriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand, $outputEncodingWebName
         } 
     }
     else
@@ -131,9 +138,9 @@ else
 
             $machine = $resourceProperties.fqdn        
 
-            Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $machine)
+            Write-Output (Get-LocalizedString -Key "Copy started for - '{0}'" -ArgumentList $machine | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry')
 
-            $job = Start-Job -ScriptBlock $CopyJob -ArgumentList $machine, $sourcePath, $targetPath, $resourceProperties.credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $PSScriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand
+            $job = Start-Job -ScriptBlock $CopyJob -ArgumentList $machine, $sourcePath, $targetPath, $resourceProperties.credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $PSScriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand, $outputEncodingWebName
 
             $Jobs.Add($job.Id, $resourceProperties)
         }        

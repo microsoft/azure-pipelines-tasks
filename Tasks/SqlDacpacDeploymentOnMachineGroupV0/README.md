@@ -54,6 +54,10 @@ Carry out the following steps to create a Deployment group:
 10.Wait for the script to finish with a message Service vstsagent.account.computername started successfully.
 11.In the Deployment groups page of the Build & Release hub, open the Machines tab and verify that the agent is running. If the tag named web is not visible, refresh the page.
 
+## Output from the database
+
+Output from SQL Server and SqlPackage.exe is written to the log as plain text.
+
 ## Parameters of the task:
 
 The parameters of the task are described in details, including examples, to show how to input the parameters. The parameters listed with a \* are required parameters for the task:
