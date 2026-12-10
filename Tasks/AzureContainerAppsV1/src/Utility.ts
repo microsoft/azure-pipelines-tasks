@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import * as tl from 'azure-pipelines-task-lib/task';
 import { IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
 
@@ -36,6 +38,26 @@ export class Utility {
      */
     public isNullOrEmpty(str: string): boolean {
         return str === null || str === undefined || str === "";
+    }
+
+    public findFileOnPath(fileName: string, pathValue: string = process.env['PATH'] || ''): string | undefined {
+        for (const entry of pathValue.split(path.delimiter)) {
+            const folder = entry.replace(/^"(.*)"$/, '$1');
+            if (!folder) {
+                continue;
+            }
+
+            const candidate = path.resolve(folder, fileName);
+            try {
+                if (fs.statSync(candidate).isFile()) {
+                    return candidate;
+                }
+            } catch (err) {
+                // the file is not in this folder
+            }
+        }
+
+        return undefined;
     }
 
     /**
