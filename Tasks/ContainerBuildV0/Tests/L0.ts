@@ -24,6 +24,7 @@ describe("ContainerBuildV0 Suite", function () {
         delete process.env[shared.TestEnvVars.dockerFile];
         delete process.env[shared.TestEnvVars.buildContext];
         delete process.env[shared.TestEnvVars.tags];
+        delete process.env[shared.TestEnvVars.buildctlOutput];
     });
 
     after(async function () {
@@ -251,6 +252,76 @@ describe("ContainerBuildV0 Suite", function () {
                 done();
             });
     });
+    // buildctl output logging-command neutralization tests
+    // The agent parses only the first "##vso[" marker of a line as a logging command.
+    function getDispatchedInjectedCommands(output: string): string[] {
+        return output.split(/\r?\n/).filter(line => {
+            const markerIndex = line.indexOf("##vso[");
+            return markerIndex != -1 && shared.BuildctlLoggingCommandOutput.injectedCommands.some(
+                command => line.startsWith(command, markerIndex + "##vso[".length));
+        });
+    }
+
+    function assertBuildctlOutputNeutralized(tr: ttm.MockTestRunner) {
+        const dispatched = getDispatchedInjectedCommands(tr.stdout);
+        assert(dispatched.length == 0, 'buildctl output should not issue logging commands. actual: ' + dispatched.join(' | '));
+        shared.BuildctlLoggingCommandOutput.injectedCommands.forEach(command => {
+            assert(tr.stdout.indexOf("##_vso[" + command) != -1, 'buildctl output should still be displayed with the neutralized marker: ' + command);
+        });
+    }
+
+    it('Buildctl build should neutralize logging commands in build output', (done: Mocha.Done) => {
+        let tp = path.join(__dirname, 'TestSetup.js');
+        process.env['RUNNING_ON'] = 'KUBERNETES';
+        process.env[shared.TestEnvVars.repository] = "testuser/testrepo";
+        process.env[shared.TestEnvVars.dockerFile] = shared.formatPath("a/w/meta/Dockerfile");
+        process.env[shared.TestEnvVars.buildContext] = shared.formatPath("a/w/context");
+        process.env[shared.TestEnvVars.buildctlOutput] = shared.BuildctlOutputModes.loggingCommands;
+        let tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        tr.runAsync()
+            .then(() => {
+                assert(tr.succeeded, 'task should have succeeded');
+                assertBuildctlOutputNeutralized(tr);
+                done();
+            })
+            .catch(done);
+    });
+
+    it('Buildctl build and push should neutralize logging commands in build output', (done: Mocha.Done) => {
+        let tp = path.join(__dirname, 'TestSetup.js');
+        process.env['RUNNING_ON'] = 'KUBERNETES';
+        process.env[shared.TestEnvVars.dockerRegistryServiceConnection] = "dockerhubendpoint";
+        process.env[shared.TestEnvVars.repository] = "testuser/testrepo";
+        process.env[shared.TestEnvVars.dockerFile] = shared.formatPath("a/w/meta/Dockerfile");
+        process.env[shared.TestEnvVars.buildContext] = shared.formatPath("a/w/context");
+        process.env[shared.TestEnvVars.buildctlOutput] = shared.BuildctlOutputModes.loggingCommands;
+        let tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        tr.runAsync()
+            .then(() => {
+                assert(tr.succeeded, 'task should have succeeded');
+                assertBuildctlOutputNeutralized(tr);
+                done();
+            })
+            .catch(done);
+    });
+
+    it('Buildctl build failure should fail the task and neutralize logging commands in build output', (done: Mocha.Done) => {
+        let tp = path.join(__dirname, 'TestSetup.js');
+        process.env['RUNNING_ON'] = 'KUBERNETES';
+        process.env[shared.TestEnvVars.repository] = "testuser/testrepo";
+        process.env[shared.TestEnvVars.dockerFile] = shared.formatPath("a/w/meta/Dockerfile");
+        process.env[shared.TestEnvVars.buildContext] = shared.formatPath("a/w/context");
+        process.env[shared.TestEnvVars.buildctlOutput] = shared.BuildctlOutputModes.loggingCommandsAndFailure;
+        let tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+        tr.runAsync()
+            .then(() => {
+                assert(tr.failed, 'task should have failed');
+                assertBuildctlOutputNeutralized(tr);
+                done();
+            })
+            .catch(done);
+    });
+
     // Connection cleanup tests - verify connection.close() is called after docker build/push
     it('Docker build and push should close connection and cleanup Docker credentials', (done: Mocha.Done) => {
         let tp = path.join(__dirname, 'TestSetup.js');

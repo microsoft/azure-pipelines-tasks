@@ -9,13 +9,22 @@ param (
     [string]$useSanitizerActivate,
     [bool]$enableWindowsMachineFileCopyArgumentsHardening,
     [string]$scriptRoot,
-    [bool]$enableLegacyWindowsMachineFileCopyNetUseCommand = $false
+    [bool]$enableLegacyWindowsMachineFileCopyNetUseCommand = $false,
+    [string]$outputEncodingWebName = ""
     )
 
-    # The parallel-copy path runs this scriptblock through Start-Job in a separate
-    # process, where the calling script's imports are not present. VstsTaskSdk is
-    # (re-)imported further below, after the legacy modules, to avoid a Get-TaskVariable
-    # name collision (see comment there).
+    # ExternalOutputSanitizer has no naming collision (unlike VstsTaskSdk below), so it's
+    # imported directly here.
+    Import-Module "$scriptRoot\ps_modules\ExternalOutputSanitizer"
+
+    # A Start-Job background process (parallel copy) has its own, unrelated console encoding,
+    # so $outputEncodingWebName carries the real one in from the caller. Empty/invalid falls
+    # back to Protect-ExternalOutput's own auto-detect.
+    $outputEncoding = $null
+    if (-not [string]::IsNullOrEmpty($outputEncodingWebName))
+    {
+        try { $outputEncoding = [System.Text.Encoding]::GetEncoding($outputEncodingWebName) } catch { $outputEncoding = $null }
+    }
 
     $sourcePath = $sourcePath.Trim().TrimEnd('\', '/')
     $targetPath = $targetPath.Trim().TrimEnd('\', '/')    
@@ -64,7 +73,10 @@ param (
             [string]$fqdn
         )
         
-        $failMessage = "Copying failed for resource : $fqdn"
+        # $fqdn is a Deployment Group resource property, sanitized once here since every
+        # caller embeds it in the thrown message.
+        $sanitizedFqdn = $fqdn | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
+        $failMessage = "Copying failed for resource : $sanitizedFqdn"
         throw "$failMessage`n$errorMessage"
     }
     
@@ -317,7 +329,10 @@ param (
 
         if ($LASTEXITCODE -ne 0) 
         {
-            $errorMessage = (Get-LocalizedString -Key "Failed to connect to the path {0} with the user {1} for copying.`n" -ArgumentList $machineShare, $($credential.UserName)) + $dtl_mapOut
+            # $machineShare embeds $fqdn (remote); $dtl_mapOut is net.exe's own output (childProcess).
+            $connectFailureMessage = (Get-LocalizedString -Key "Failed to connect to the path {0} with the user {1} for copying.`n" -ArgumentList $machineShare, $($credential.UserName)) | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
+            $sanitizedMapOut = "$dtl_mapOut" | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
+            $errorMessage = $connectFailureMessage + $sanitizedMapOut
             ThrowError -errorMessage $errorMessage -fqdn $fqdn
         }
     }
@@ -331,7 +346,8 @@ param (
             $err = $output | ?{$_.gettype().Name -eq "ErrorRecord"}
             if($err)
             {
-                Write-Verbose -Verbose "Error occurred while deleting the destination folder: $err"
+                $sanitizedErr = "$err" | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
+                Write-Verbose -Verbose "Error occurred while deleting the destination folder: $sanitizedErr"
             }
         }
 
@@ -344,18 +360,18 @@ param (
         {
             $robocopyExtraArguments = Get-RoboCopyParameters -additionalArguments $additionalArguments -fileCopy:$isFileCopy -clean:$doCleanUp -AsArray
             $robocopyArguments = @($sourceDirectory, $destinationNetworkPath, $filesToCopy) + $robocopyExtraArguments
-            & robocopy @robocopyArguments
+            & robocopy @robocopyArguments | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
         }
         elseif ($useSanitizerActivate -eq "true")
         {
             # Splitting arguments on space, but not on space inside quotes
             $sanitizedArguments = [regex]::Split($robocopyParameters, ' (?=(?:[^"]|"[^"]*")*$)')
-            & robocopy "$sourceDirectory" "$destinationNetworkPath" "$filesToCopy" $sanitizedArguments
+            & robocopy "$sourceDirectory" "$destinationNetworkPath" "$filesToCopy" $sanitizedArguments | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
         }
         else
         {
             $command = "robocopy `"`$sourceDirectory`" `"`$destinationNetworkPath`" `"`$filesToCopy`" $robocopyParameters"
-            Invoke-Expression $command
+            Invoke-Expression $command | Protect-ExternalOutput -Source 'childProcess' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
         }
 
         if ($LASTEXITCODE -ge 8)
@@ -365,7 +381,7 @@ param (
         }
         else
         {            
-            $message = (Get-LocalizedString -Key "Copying recursively from {0} to {1} on machine {2} succeeded" -ArgumentList $sourcePath, $targetPath, $fqdn)
+            $message = (Get-LocalizedString -Key "Copying recursively from {0} to {1} on machine {2} succeeded" -ArgumentList $sourcePath, $targetPath, $fqdn) | Protect-ExternalOutput -Source 'remote' -VsoCommandMode 'blockAndTelemetry' -Encoding $outputEncoding
             Write-Output $message            
         }        
     }
