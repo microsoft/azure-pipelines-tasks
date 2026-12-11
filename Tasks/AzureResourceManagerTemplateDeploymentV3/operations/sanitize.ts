@@ -98,12 +98,12 @@ export function registerTransformedSecretAliases(
     additionalSecret?: string,
     displayedText?: string,
     additionalRepresentations?: (secret: string) => string[]
-): void {
+): Set<string> {
+    const registered = new Set<string>();
     if (!isLogSanitizationEnabled()) {
-        return;
+        return registered;
     }
 
-    const registered = new Set<string>();
     for (const representation of getSecretRepresentations(additionalSecret, additionalRepresentations)) {
         if (displayedText !== undefined &&
             !displayedText.includes(representation)) {
@@ -115,6 +115,7 @@ export function registerTransformedSecretAliases(
             registered.add(transformed);
         }
     }
+    return registered;
 }
 
 export function sanitizeForLoggingCommandIfEnabled<T>(value: T, additionalSecret?: string): T | string {

@@ -2,6 +2,7 @@ import util = require("util");
 import path = require("path");
 import tl = require("azure-pipelines-task-lib/task");
 import fs = require("fs");
+import { Writable } from "stream";
 
 import armDeployTaskParameters = require("../models/TaskParameters");
 import { PowerShellParameters, NameValuePair } from "./ParameterParser";
@@ -9,6 +10,7 @@ import fileEncoding = require('./FileEncoding');
 import { TemplateObject, ParameterValue } from "../models/Types";
 import httpInterfaces = require("typed-rest-client/Interfaces");
 import { DeploymentParameters } from "./DeploymentParameters";
+import { filterExternalOutput } from "azure-pipelines-task-lib/externaloutput";
 import { IExecSyncOptions, IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
 import { setAzureCloudBasedOnServiceEndpoint, loginAzureRM } from 'azure-pipelines-tasks-azure-arm-rest/azCliUtility';
 import { v4 as uuidv4 } from "uuid";
@@ -488,17 +490,6 @@ class Utils {
         return filePath
     }
 
-    private static getAzureCliLogOptions(): IExecSyncOptions | undefined {
-        if (!isLogSanitizationEnabled()) {
-            return undefined;
-        }
-        registerTransformedSecretAliases(
-            value => value.replace(/##vso\[/g, '##_vso['));
-        return {
-            externalOutput: { source: "childProcess" }
-        };
-    }
-
     private static async getAzureCliVersion(azureCliPath?: string): Promise<string> {
         let azcliversion: string = "" ;
         // Route through tl.execSync (instead of a raw child_process call) for both the resolved
@@ -564,16 +555,16 @@ class Utils {
         protectedArgs: string[],
         legacyArgs: string
     ): IExecSyncResult {
-        const logOptions = this.getAzureCliLogOptions();
-        if (!logOptions) {
+        if (!isLogSanitizationEnabled()) {
             return tl.execSync(azureCliPath, legacyArgs);
         }
 
         const runner = tl.tool(azureCliPath);
         runner.arg(protectedArgs);
         const toolArgs = (runner as any).args as string[];
-        registerTransformedSecretAliases(
-            value => value.replace(/##vso\[/g, '##_vso['),
+        const externalOutput = { source: "childProcess" } as const;
+        const aliases = registerTransformedSecretAliases(
+            value => filterExternalOutput(value, externalOutput).toString("utf8"),
             undefined,
             undefined,
             secret => toolArgs
@@ -581,6 +572,24 @@ class Utils {
                 .map(arg => process.platform === "win32"
                     ? (runner as any)._windowsQuoteCmdArg(arg)
                     : arg));
+        const logOptions: IExecSyncOptions = { externalOutput };
+        if (aliases.size) {
+            // Match on bytes so masking does not re-encode unrelated CLI output.
+            const pattern = new RegExp([...aliases]
+                .map(alias => Buffer.from(alias).toString("latin1"))
+                .sort((left, right) => right.length - left.length)
+                .map(alias => alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+                .join("|"), "g");
+            const displayStream = (destination: Writable) => new Writable({
+                write(chunk: Buffer, _encoding, done) {
+                    const redacted = chunk.toString("latin1").replace(pattern, "***");
+                    destination.write(Buffer.from(redacted, "latin1"));
+                    done();
+                }
+            });
+            logOptions.outStream = displayStream(process.stdout);
+            logOptions.errStream = displayStream(process.stderr);
+        }
         return runner.execSync(logOptions);
     }
 

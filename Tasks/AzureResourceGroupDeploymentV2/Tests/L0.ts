@@ -41,7 +41,7 @@ describe('Azure Resource Group Deployment', function () {
                         useWithoutJSON: 'false',
                         agentVersion: '3.245.0',
                         DISTRIBUTEDTASK_TASKS_ENABLESAFEARMDEPLOYMENTOUTPUTVARIABLES: String(flagEnabled),
-                        DISTRIBUTEDTASK_TASKS_DISABLEARMTEMPLATELOGSANITIZATION: 'true',
+                        DISTRIBUTEDTASK_TASKS_DISABLEARMTEMPLATELOGSANITIZATION: 'false',
                         DECODE_PERCENTS: testCase.value
                     };
                     const originalValues = Object.keys(settings).map(name => [name, process.env[name]]);

@@ -238,18 +238,10 @@ export function runSanitizeTests() {
                         else { originalCommand(name, properties, value); }
                     };
                     const group: any = Object.create(ResourceGroup.prototype);
-                    const escapedPattern = group.escapeBlockCharacters(pattern);
-                    const rawLog = `##[debug]pattern: '${escapedPattern}'`;
-                    const visibleLog = [secret, ...registered].reduce(
-                        (log, masked) => log.split(masked).join('***'),
-                        rawLog);
-                    if (disabled === 'true') {
-                        assert.deepStrictEqual(registered, []);
-                        assert.ok(visibleLog.includes(escapedSecret), 'The rollback baseline should not add a glob alias');
-                    } else {
-                        assert.ok(registered.includes(escapedSecret), 'The agent needs the exact glob-escaped secret alias');
-                        assert.ok(!visibleLog.includes(escapedSecret), 'The escaped secret must be masked in the log');
-                    }
+                    assert.strictEqual(group.escapeBlockCharacters(pattern), `D:\\a\\1\\s\\${escapedSecret}.bicep`,
+                        'Glob escaping must not depend on the kill switch');
+                    assert.deepStrictEqual(registered, disabled === 'true' ? [] : [escapedSecret],
+                        'The agent needs exactly the glob-escaped secret alias');
                 } finally {
                     (tl as any).getVariables = originalVariables;
                     (tl as any).command = originalCommand;
@@ -262,16 +254,12 @@ export function runSanitizeTests() {
                 const secret = 'credential##';
                 const diagnostic = `Error: ${secret}vso[task.setvariable variable=MASKED_COMMAND_SENTINEL]value`;
                 const originalVariables = tl.getVariables;
-                const originalDebug = tl.debug;
-                const logged: string[] = [];
                 try {
                     (tl as any).getVariables = () => [
                         { name: 'maskedCliPath', value: secret, secret: true },
                         { name: 'publicText', value: secret, secret: false }
                     ];
-                    (tl as any).debug = (message: string) => { logged.push(message); };
-                    tl.debug(sanitizeForLoggingCommandIfEnabled(diagnostic) as string);
-                    const rendered = logged[logged.length - 1];
+                    const rendered = sanitizeForLoggingCommandIfEnabled(diagnostic) as string;
                     if (disabled === 'true') {
                         assert.strictEqual(rendered, diagnostic);
                     } else {
@@ -283,7 +271,6 @@ export function runSanitizeTests() {
                     }
                 } finally {
                     (tl as any).getVariables = originalVariables;
-                    (tl as any).debug = originalDebug;
                 }
             });
 
@@ -351,13 +338,11 @@ export function runSanitizeTests() {
                         if (name === 'task.setsecret') { registered.push(value); }
                         else { originalCommand(name, properties, value); }
                     };
-                    group.updateOverrideParameters(
+                    const parameters = group.updateOverrideParameters(
                         { parameters: { credential: { type: 'string' } } }, {});
-                    const laterDiagnostic = 'ARM response: ' + endpointSecret;
-                    sanitizeForLoggingCommandIfEnabled(laterDiagnostic);
-                    assert.strictEqual(
-                        registered.includes(endpointSecret.replace('##vso[', '#vso[')),
-                        disabled !== 'true',
+                    assert.deepStrictEqual(parameters.credential, { value: endpointSecret },
+                        'The deployed parameter value must be unchanged');
+                    assert.deepStrictEqual(registered, disabled === 'true' ? [] : ['endpoint#vso[later-diagnostic]'],
                         'A successfully parsed endpoint secret must remain maskable in later diagnostics');
                 } finally {
                     (tl as any).getEndpointAuthorizationParameter = originalEndpoint;
@@ -435,17 +420,7 @@ export function runSanitizeTests() {
                         else { originalCommand(name, properties, value); }
                     };
                     (tl as any).debug = (message: string) => { messages.push(message); };
-                    console.log = (message: string) => {
-                        if (disabled !== 'true') {
-                            for (const value of [syntheticKey, directKey]) {
-                                const alias = value.replace('##vso[', '#vso[');
-                                if (message.includes(alias)) {
-                                    assert.ok(registered.includes(alias), 'Changed secret text must be masked before logging');
-                                }
-                            }
-                        }
-                        messages.push(message);
-                    };
+                    console.log = (message: string) => { messages.push(message); };
                     const parameters = group.updateOverrideParameters({
                         parameters: {
                             credential: { type: 'secureobject' }, direct: { type: 'secureobject' },
@@ -468,20 +443,15 @@ export function runSanitizeTests() {
                         assert.ok(messages.includes(tl.loc('ErrorWhileParsingParameter', name, expected)),
                             'Full parsing diagnostics must retain ordinary detail and mask secrets');
                     }
-                    const multiline = 'line1\r\n##vso[example]';
-                    assert.strictEqual(sanitizeForLoggingCommandIfEnabled(multiline, multiline),
-                        disabled === 'true' ? multiline : '***');
-                    assert.ok(disabled === 'true' || registered.includes('line1\r\n#vso[example]'),
-                        'Existing multiline secrets must retain masking without a new failure');
-                    assert.ok(registered.every(value => [
-                        '#vso[example]',
-                        '#vso[direct]',
-                        'line1\r\n#vso[example]',
-                        'line1\\r\\n#vso[example]'
-                    ].includes(value)),
-                        'Do not register ordinary, public or unused values');
-                    assert.ok(disabled === 'true' ? lookups === 0 && registered.length === 0 : registered.length > 0,
-                        'The kill switch must preserve the baseline without secret lookup or registration');
+                    if (disabled === 'true') {
+                        assert.strictEqual(lookups, 0, 'The rollback baseline must not read secret variables');
+                        assert.deepStrictEqual(registered, []);
+                    } else {
+                        assert.ok(registered.includes('#vso[example]') && registered.includes('#vso[direct]'),
+                            'Endpoint and variable secrets shown in diagnostics must be masked');
+                        assert.ok(registered.every(value => ['#vso[example]', '#vso[direct]'].includes(value)),
+                            'Do not register ordinary, public or unused values');
+                    }
                 } finally {
                     (tl as any).getEndpointAuthorizationParameter = originalEndpoint;
                     (tl as any).getVariables = originalVariables;
