@@ -4,3 +4,6 @@
 import './Unit/Unit.npmauthutils';
 import './Unit/Unit.npmrcBackupManager';
 import './Unit/Unit.npmrcCredential';
+#if WIF
+import './Unit/Unit.npmUserConfig';
+#endif

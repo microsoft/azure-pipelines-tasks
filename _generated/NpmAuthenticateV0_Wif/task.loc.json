@@ -9,7 +9,7 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 0,
-    "Minor": 283,
+    "Minor": 285,
     "Patch": 3
   },
   "runsOn": [
@@ -19,6 +19,14 @@
   "minimumAgentVersion": "2.115.0",
   "instanceNameFormat": "ms-resource:loc.instanceNameFormat",
   "inputs": [
+    {
+      "name": "useUserConfig",
+      "label": "ms-resource:loc.input.label.useUserConfig",
+      "helpMarkDown": "ms-resource:loc.input.help.useUserConfig",
+      "type": "boolean",
+      "defaultValue": "false",
+      "required": false
+    },
     {
       "name": "workloadIdentityServiceConnection",
       "aliases": [
@@ -100,11 +108,18 @@
       "allowed": [
         "SAVE_NPMRC_PATH",
         "NPM_AUTHENTICATE_TEMP_DIRECTORY",
-        "EXISTING_ENDPOINTS"
+        "EXISTING_ENDPOINTS",
+        "NPM_CONFIG_USERCONFIG"
       ]
     }
   },
   "messages": {
+    "Error_UserConfigTempDirectory": "ms-resource:loc.messages.Error_UserConfigTempDirectory",
+    "Error_UserConfigNotFile": "ms-resource:loc.messages.Error_UserConfigNotFile",
+    "Error_UserConfigSections": "ms-resource:loc.messages.Error_UserConfigSections",
+    "Error_UserConfigInvalidEntry": "ms-resource:loc.messages.Error_UserConfigInvalidEntry",
+    "Debug_UserConfigRegistrySettingSkipped": "ms-resource:loc.messages.Debug_UserConfigRegistrySettingSkipped",
+    "Warning_UserConfigPrecedence": "ms-resource:loc.messages.Warning_UserConfigPrecedence",
     "FoundBuildCredentials": "ms-resource:loc.messages.FoundBuildCredentials",
     "ServiceEndpointNotDefined": "ms-resource:loc.messages.ServiceEndpointNotDefined",
     "NpmrcNotNpmrc": "ms-resource:loc.messages.NpmrcNotNpmrc",
@@ -148,7 +163,7 @@
     "Debug_EndpointProbeFailed": "ms-resource:loc.messages.Debug_EndpointProbeFailed"
   },
   "_buildConfigMapping": {
-    "Default": "0.283.2",
-    "wif_242": "0.283.3"
+    "Default": "0.285.2",
+    "wif_242": "0.285.3"
   }
 }

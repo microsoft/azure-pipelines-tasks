@@ -1,5 +1,9 @@
 // Test environment variable keys
 export const TestEnvVars = {
+    userScenario: '__npmauth_userScenario__',
+    userTestRoot: '__npmauth_userTestRoot__',
+    useUserConfig: '__npmauth_useUserConfig__',
+    userSourcePath: '__npmauth_userSourcePath__',
     systemAccessToken: '__npmauth_systemAccessToken__',
     npmrcPath: '__npmauth_npmrcPath__',
     npmrcShouldExist: '__npmauth_npmrcShouldExist__',   // 'false' to simulate missing file

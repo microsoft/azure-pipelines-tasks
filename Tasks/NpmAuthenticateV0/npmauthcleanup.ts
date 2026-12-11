@@ -7,6 +7,10 @@ import { emitNpmConfigTelemetry, writeRepositoryOutput } from './npmauthutils';
 async function run() {
     emitNpmConfigTelemetry(constants.NpmConfigTelemetryPhase.PostJob);
     tl.setResourcePath(path.join(__dirname, 'task.json'));
+    // The agent removes the user config with Agent.TempDirectory after the job's steps finish.
+    if (tl.getBoolInput('useUserConfig')) {
+        return;
+    }
     const npmrcPath = tl.getVariable("SAVE_NPMRC_PATH");
     const workingFilePath = tl.getInput(constants.NpmAuthenticateTaskInput.WorkingFile);
     const indexFile = npmrcPath && path.join(npmrcPath, 'index.json');

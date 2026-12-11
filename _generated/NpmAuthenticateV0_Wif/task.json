@@ -9,7 +9,7 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 0,
-    "Minor": 283,
+    "Minor": 285,
     "Patch": 3
   },
   "runsOn": [
@@ -19,6 +19,14 @@
   "minimumAgentVersion": "2.115.0",
   "instanceNameFormat": "npm Authenticate $(workingFile)",
   "inputs": [
+    {
+      "name": "useUserConfig",
+      "label": "Store credentials in temporary user configuration",
+      "helpMarkDown": "Opt in to writing credentials to a task-generated user npm config at $(Agent.TempDirectory)/npmAuthenticate-user/.npmrc instead of modifying workingFile. workingFile remains required for registry discovery and is not modified. Existing user settings are not copied; only authenticated registry settings from workingFile and their credentials are written. Later runs in the same job update this file. Sets NPM_CONFIG_USERCONFIG for subsequent steps; use `npm config set` to add other user settings. Project settings, including expired credentials, take precedence. The agent deletes the file when it cleans Agent.TempDirectory after the job.",
+      "type": "boolean",
+      "defaultValue": "false",
+      "required": false
+    },
     {
       "name": "workloadIdentityServiceConnection",
       "aliases": [
@@ -44,7 +52,7 @@
     {
       "name": "workingFile",
       "label": ".npmrc file to authenticate",
-      "helpMarkDown": "Path to the .npmrc file that specifies the registries you want to work with. Select the file, not the folder e.g. \"/packages/mypackage.npmrc\". If Azure Artifacts URL and Entra Workload ID-backed Azure DevOps user' Service Connection are set, registries in npmrc will be ignored. Post-job cleanup restores the original contents only after validating the backup and confirming this is still the same regular file. If validation fails, cleanup warns and skips restoration without writing file contents. Index-loading, filesystem, and write errors still fail cleanup.",
+      "helpMarkDown": "Path to the .npmrc file that specifies the registries you want to work with. Select the file, not the folder e.g. \"/packages/mypackage.npmrc\". With useUserConfig enabled, this file is read only for registry discovery and is not modified. When Azure Artifacts URL and its service connection are set, authentication is restricted to matching registries in this file. Otherwise, post-job cleanup restores the original contents only after validating the backup and confirming this is still the same regular file. If validation fails, cleanup warns and skips restoration without writing file contents. Index-loading, filesystem, and write errors still fail cleanup.",
       "type": "filePath",
       "required": true
     },
@@ -100,11 +108,18 @@
       "allowed": [
         "SAVE_NPMRC_PATH",
         "NPM_AUTHENTICATE_TEMP_DIRECTORY",
-        "EXISTING_ENDPOINTS"
+        "EXISTING_ENDPOINTS",
+        "NPM_CONFIG_USERCONFIG"
       ]
     }
   },
   "messages": {
+    "Error_UserConfigTempDirectory": "Agent.TempDirectory is required for user npm authentication.",
+    "Error_UserConfigNotFile": "The user npm config path %s exists but is not a regular file.",
+    "Error_UserConfigSections": "The task-generated user npm config contains INI sections, which are not supported. Use `npm config set` to change user settings.",
+    "Error_UserConfigInvalidEntry": "Refusing to write a registry or authentication entry that is not a single, valid npm setting for an authenticated registry.",
+    "Debug_UserConfigRegistrySettingSkipped": "Skipped a registry setting with an unsupported key or URL. Its authentication can still be written.",
+    "Warning_UserConfigPrecedence": "User npm authentication is enabled. Project credentials take precedence, including expired credentials. Do not override NPM_CONFIG_USERCONFIG in later steps.",
     "FoundBuildCredentials": "Found build credentials",
     "ServiceEndpointNotDefined": "Couldn't find the service connection. Make sure the selected service connection still exists.",
     "NpmrcNotNpmrc": "The file you selected to authenticate (%s) is not a valid .npmrc file.",
@@ -148,7 +163,7 @@
     "Debug_EndpointProbeFailed": "isEndpointInternal check failed: %s"
   },
   "_buildConfigMapping": {
-    "Default": "0.283.2",
-    "wif_242": "0.283.3"
+    "Default": "0.285.2",
+    "wif_242": "0.285.3"
   }
 }

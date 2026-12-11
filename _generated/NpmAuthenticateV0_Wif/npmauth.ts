@@ -11,6 +11,7 @@ import * as npmauthutils from './npmauthutils';
 import { NpmrcCredential } from './npmrcCredential';
 import { NpmrcBackupManager, NpmrcFileIdentityTaskVariable } from './npmrcBackupManager';
 import { NpmConfigTelemetryPhase } from './constants';
+import { saveAndActivateUserConfig } from './npmUserConfig';
 
 let internalFeedSuccessCount: number = 0;
 let externalFeedSuccessCount: number = 0;
@@ -21,14 +22,25 @@ async function main(): Promise<void> {
     tl.setResourcePath(path.join(__dirname, 'task.json'));
     // Path to user provided npmrc
     const npmrc = npmauthutils.validateNpmrcPath();
+    const useUserConfig = tl.getBoolInput('useUserConfig');
     const previouslyAuthenticatedUrls = npmauthutils.getPreviouslyAuthenticatedUrls();
 
-    // Preserve the original user provided .npmrc on first task execution, so the post-job cleanup can restore it. 
-    const backupDirectory = npmauthutils.initializeBackupDirectory();
-    const backupManager = new NpmrcBackupManager(backupDirectory);
-    const fileIdentity = backupManager.ensureBackedUp(npmrc);
-    tl.setTaskVariable(NpmrcFileIdentityTaskVariable, JSON.stringify(fileIdentity));
-    let npmrcRegistries = npmauthutils.getRegistriesFromNpmrc(npmrc);
+    let userCredentials: NpmrcCredential[];
+    let registrySettings: npmauthutils.NpmrcRegistrySetting[];
+    let npmrcRegistries: string[];
+    if (useUserConfig) {
+        // Leave the project .npmrc untouched; its registry keys are copied into the user config.
+        userCredentials = [];
+        registrySettings = npmauthutils.getRegistriesFromNpmrc(npmrc, 'readOnlySettings');
+        npmrcRegistries = registrySettings.map(setting => setting.url);
+    } else {
+        // Preserve the original user provided .npmrc on first task execution, so the post-job cleanup can restore it.
+        const backupDirectory = npmauthutils.initializeBackupDirectory();
+        const backupManager = new NpmrcBackupManager(backupDirectory);
+        const fileIdentity = backupManager.ensureBackedUp(npmrc);
+        tl.setTaskVariable(NpmrcFileIdentityTaskVariable, JSON.stringify(fileIdentity));
+        npmrcRegistries = npmauthutils.getRegistriesFromNpmrc(npmrc);
+    }
     
     let packagingLocation;
     try {
@@ -39,13 +51,18 @@ async function main(): Promise<void> {
     }
 
     // Collect internal feeds (from .npmrc) and external registries (from service connections)
-    const internalFeedCredentials = npmauthutils.resolveInternalFeedCredentials(npmrc, packagingLocation.PackagingUris);
+    const internalFeedCredentials = npmauthutils.resolveInternalFeedCredentials(npmrcRegistries, packagingLocation.PackagingUris);
     const endpointRegistries = await npmauthutils.resolveEndpointRegistries(previouslyAuthenticatedUrls);
 
-    // Read the target .npmrc into memory for credential line replacement
-    const npmrcFile = fs.readFileSync(npmrc, 'utf8').split(os.EOL);
-
-    const addedRegistries: URL[] = [];
+    let recordCredential: (entry: NpmrcCredential, registryURL: URL) => void;
+    if (useUserConfig) {
+        recordCredential = entry => userCredentials.push(entry);
+    } else {
+        // Read the target .npmrc into memory for credential line replacement
+        const npmrcFile = fs.readFileSync(npmrc, 'utf8').split(os.EOL);
+        const addedRegistries: URL[] = [];
+        recordCredential = (entry, registryURL) => writeCredentialEntry(npmrc, npmrcFile, entry, registryURL, addedRegistries);
+    }
 
     const entraWifServiceConnectionName = tl.getInput("workloadIdentityServiceConnection");
     const feedUrlInput = tl.getInput("feedUrl");
@@ -104,7 +121,7 @@ async function main(): Promise<void> {
             npmauthutils.writeRepositoryOutput(tl.loc("Info_AddingFederatedFeedAuth", entraWifServiceConnectionName, registryDisplay));
             npmauthutils.writeRepositoryOutput(tl.loc("AddingEndpointCredentials", entraWifServiceConnectionName));
             const npmrcEntry: NpmrcCredential = { url: registryUrlString, auth: `${npmauthutils.toNerfDart(registryUrlString)}:_authToken=${accessToken}` };
-            writeCredentialEntry(npmrc, npmrcFile, npmrcEntry, registryURL, addedRegistries);
+            recordCredential(npmrcEntry, registryURL);
             federatedFeedAuthSuccessCount++;
             npmauthutils.writeRepositoryOutput(tl.loc("Info_SuccessAddingFederatedFeedAuth", registryDisplay));
             continue;
@@ -114,7 +131,7 @@ async function main(): Promise<void> {
             const npmrcEntry = npmauthutils.tryResolveFromEndpoints(registryUrlString, endpointRegistries);
             if (npmrcEntry) {
                 npmauthutils.writeRepositoryOutput(tl.loc("AddingEndpointCredentials", registryURL.host));
-                writeCredentialEntry(npmrc, npmrcFile, npmrcEntry, new URL(npmrcEntry.url), addedRegistries);
+                recordCredential(npmrcEntry, new URL(npmrcEntry.url));
                 externalFeedSuccessCount++;
                 continue;
             }
@@ -128,12 +145,15 @@ async function main(): Promise<void> {
         );
         if (npmrcEntry) {
             npmauthutils.writeRepositoryOutput(tl.loc("AddingLocalCredentials"));
-            writeCredentialEntry(npmrc, npmrcFile, npmrcEntry, new URL(npmrcEntry.url), addedRegistries);
+            recordCredential(npmrcEntry, new URL(npmrcEntry.url));
             internalFeedSuccessCount++;
             continue;
         }
 
         npmauthutils.writeRepositoryOutput(tl.loc("IgnoringRegistry", registryURL.host));
+    }
+    if (useUserConfig) {
+        saveAndActivateUserConfig(registrySettings, userCredentials);
     }
 }
 
@@ -195,7 +215,8 @@ async function acquireFederatedAccessTokens(
 }
 
 main().catch(error => {
-    if (tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY")) {
+    // User mode writes only to Agent.TempDirectory, which the agent removes after the job.
+    if (!tl.getBoolInput('useUserConfig') && tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY")) {
         tl.rmRF(tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY"));
         // Clear the variables after we rm-rf the main root directory
         tl.setVariable("SAVE_NPMRC_PATH", "", false);

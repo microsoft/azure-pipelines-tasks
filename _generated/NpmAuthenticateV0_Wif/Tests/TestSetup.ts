@@ -14,6 +14,20 @@ const npmrcPath = process.env[TestEnvVars.npmrcPath] || '';
 if (npmrcPath) {
     tr.setInput('workingFile', npmrcPath);
 }
+if (process.env[TestEnvVars.useUserConfig] !== undefined) {
+    tr.setInput('useUserConfig', process.env[TestEnvVars.useUserConfig]);
+}
+if (process.env[TestEnvVars.useUserConfig] === 'true') {
+    process.env.AGENT_TEMPDIRECTORY = process.env[TestEnvVars.userTestRoot];
+    delete process.env.npm_config_userconfig;
+    delete process.env.NPM_CONFIG_USERCONFIG;
+    if (process.env[TestEnvVars.userSourcePath]) {
+        process.env.NPM_CONFIG_USERCONFIG = process.env[TestEnvVars.userSourcePath];
+    }
+    tr.registerMockExport('execSync', () => {
+        throw new Error('User configuration must not invoke external tools');
+    });
+}
 if (process.env[TestEnvVars.customEndpoint]) {
     tr.setInput('customEndpoint', process.env[TestEnvVars.customEndpoint]);
 }

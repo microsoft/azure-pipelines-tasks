@@ -1,6 +1,14 @@
 {
   "inputs": [
     {
+      "name": "useUserConfig",
+      "label": "ms-resource:loc.input.label.useUserConfig",
+      "helpMarkDown": "ms-resource:loc.input.help.useUserConfig",
+      "type": "boolean",
+      "defaultValue": "false",
+      "required": false
+    },
+    {
       "name": "workloadIdentityServiceConnection",
       "aliases": ["azureDevOpsServiceConnection"],
       "label": "ms-resource:loc.input.label.workloadIdentityServiceConnection",
