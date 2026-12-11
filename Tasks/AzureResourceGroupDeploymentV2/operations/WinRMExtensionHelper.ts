@@ -7,6 +7,7 @@ import deployAzureRG = require("../models/DeployAzureRG");
 import az = require("azure-pipelines-tasks-azure-arm-rest/azureModels");
 import utils = require("./Utils");
 import webRequestUtility = require("azure-pipelines-tasks-azure-arm-rest/webRequestUtility");
+import { sanitizeForLoggingCommandIfEnabled } from "./sanitize";
 
 export class WinRMExtensionHelper {
     private taskParameters: deployAzureRG.AzureRGTaskParameters;
@@ -48,7 +49,7 @@ export class WinRMExtensionHelper {
         var resourceGroupDetails = await this.azureUtils.getResourceGroupDetails();
         for (var virtualMachine of resourceGroupDetails.VirtualMachines) {
             if (!utils.isNonEmpty(virtualMachine.WinRMHttpsPublicAddress)) {
-                tl.debug("Adding Inbound Nat Rule for the VM: " + virtualMachine.Name);
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Adding Inbound Nat Rule for the VM: " + virtualMachine.Name));
                 var lb: azure_utils.LoadBalancer;
                 var nicId: string;
                 for (var nic of virtualMachine.NetworkInterfaceIds) {
@@ -58,7 +59,7 @@ export class WinRMExtensionHelper {
                 }
 
                 if (lb) {
-                    tl.debug("LB to which Inbound Nat Rule for VM " + virtualMachine.Name + " is to be added is " + lb.Id);
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("LB to which Inbound Nat Rule for VM " + virtualMachine.Name + " is to be added is " + lb.Id));
                     var frontendPort: number = this.GetFreeFrontendPort(lb);
                     await this.AddNatRuleInternal(lb.Id, nicId, frontendPort, 5986, virtualMachine.Name);
                     lb.FrontEndPortsInUse.push(frontendPort);
@@ -68,7 +69,7 @@ export class WinRMExtensionHelper {
                 }
             }
             else {
-                tl.debug("No need to add Inbound Nat rule for vm " + virtualMachine.Name);
+                tl.debug(sanitizeForLoggingCommandIfEnabled("No need to add Inbound Nat rule for vm " + virtualMachine.Name));
             }
         }
     }
@@ -78,7 +79,7 @@ export class WinRMExtensionHelper {
         while (loadBalancer.FrontEndPortsInUse.find(p => p == port)) {
             port++;
         }
-        tl.debug("Free port for Load balancer " + loadBalancer.Id + " is " + port);
+        tl.debug(sanitizeForLoggingCommandIfEnabled("Free port for Load balancer " + loadBalancer.Id + " is " + port));
         return port;
     }
 
@@ -127,25 +128,25 @@ export class WinRMExtensionHelper {
 
     private AddInboundNatRule(networkInterface: az.NetworkInterface, loadBalancer: az.LoadBalancer, ipConfiguration: az.IPConfiguration, fronendPort: number, virtualMachineName: string) {
         return new Promise<void>(async (resolve, reject) => {
-            console.log(tl.loc("AddingInboundNatRule", virtualMachineName, loadBalancer.name));
+            console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("AddingInboundNatRule", virtualMachineName, loadBalancer.name)));
             this.networkClient.loadBalancers.createOrUpdate(this.resourceGroupName, loadBalancer.name, loadBalancer, null, (error, result, request, response) => {
                 if (error) {
-                    console.log(tl.loc("InboundNatRuleAdditionFailed", loadBalancer.name, utils.getError(error)));
+                    console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("InboundNatRuleAdditionFailed", loadBalancer.name, utils.getError(error))));
                     reject(tl.loc("InboundNatRuleAdditionFailed", loadBalancer.name, utils.getError(error)));
                 }
                 else {
                     var loadBalancerUpdated = <az.LoadBalancer>result;
                     var addedRule = loadBalancerUpdated.properties.inboundNatRules.find(r => r.properties.frontendPort == fronendPort);
                     ipConfiguration.properties.loadBalancerInboundNatRules.push(addedRule);
-                    tl.debug("Updating the loadBalancerInboundNatRules of nic " + networkInterface.name);
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("Updating the loadBalancerInboundNatRules of nic " + networkInterface.name));
                     this.networkClient.networkInterfaces.createOrUpdate(this.resourceGroupName, networkInterface.name, networkInterface, null,
                         (error2, result2, request2, response2) => {
                             if (error2) {
-                                console.log(tl.loc("InboundNatRulesToNICFailed", networkInterface.name, utils.getError(error2)));
+                                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("InboundNatRulesToNICFailed", networkInterface.name, utils.getError(error2))));
                                 reject(tl.loc("InboundNatRulesToNICFailed", networkInterface.name, utils.getError(error2)));
                                 return;
                             }
-                            console.log(tl.loc("AddedTargetInboundNatRuleLB", networkInterface.name));
+                            console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("AddedTargetInboundNatRuleLB", networkInterface.name)));
                             resolve();
                         });
                 }
@@ -162,11 +163,11 @@ export class WinRMExtensionHelper {
         if (securityGroups && securityGroups.length) {
             tl.debug("Trying to add a network security group rule");
             for (var i = 0; i < securityGroups.length; i++) {
-                console.log(tl.loc("AddingSecurityRuleNSG", securityGroups[i]["name"]));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("AddingSecurityRuleNSG", securityGroups[i]["name"])));
                 var securityGrp = securityGroups[i];
                 var securityGrpName = securityGrp["name"];
 
-                tl.debug("Getting the network security rule config " + ruleName + " under security group " + securityGrpName);
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Getting the network security rule config " + ruleName + " under security group " + securityGrpName));
                 promises.push(this.TryAddNetworkSecurityRule(securityGrpName, ruleName, rulePriority, winrmHttpsPort));
             }
         }
@@ -176,7 +177,7 @@ export class WinRMExtensionHelper {
                 tl.debug("Finished adding rules to the network security groups");
                 resolve(null);
             }).catch((exception) => {
-                tl.debug("Failed to add the network security rules with the exception " + exception);
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Failed to add the network security rules with the exception " + exception));
                 reject(exception);
             });
         });
@@ -184,7 +185,7 @@ export class WinRMExtensionHelper {
 
     private async AddInboundNetworkSecurityRule(securityGrpName: string, ruleName: string, rulePriority: number, winrmHttpsPort: string): Promise<void> {
         return new Promise<void>(async (resolve, reject) => {
-            tl.debug("Adding inbound network security rule config " + ruleName + " with priority " + rulePriority + " for port " + winrmHttpsPort + " under security group " + securityGrpName);
+            tl.debug(sanitizeForLoggingCommandIfEnabled("Adding inbound network security rule config " + ruleName + " with priority " + rulePriority + " for port " + winrmHttpsPort + " under security group " + securityGrpName));
             var securityRuleParameters = {
                 properties: {
                     direction: "Inbound",
@@ -199,12 +200,12 @@ export class WinRMExtensionHelper {
             };
             this.networkClient.securityRules.createOrUpdate(this.resourceGroupName, securityGrpName, ruleName, securityRuleParameters, (error, result, request, response) => {
                 if (error) {
-                    tl.debug("Error in adding network security rule " + util.inspect(error, { depth: null }));
-                    tl.debug("Failed to add inbound network security rule config " + ruleName + " with priority " + rulePriority + " for port " + winrmHttpsPort + " under security group " + securityGrpName);
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("Error in adding network security rule " + util.inspect(error, { depth: null })));
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("Failed to add inbound network security rule config " + ruleName + " with priority " + rulePriority + " for port " + winrmHttpsPort + " under security group " + securityGrpName));
                     rulePriority = rulePriority + 50;
                     return reject(utils.getError(error));
                 }
-                console.log(tl.loc("AddedSecurityRuleNSG", ruleName, rulePriority, winrmHttpsPort, securityGrpName, util.inspect(result, { depth: null })));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("AddedSecurityRuleNSG", ruleName, rulePriority, winrmHttpsPort, securityGrpName, util.inspect(result, { depth: null }))));
                 return resolve();
             });
         });
@@ -226,12 +227,12 @@ export class WinRMExtensionHelper {
     private async TryAddNetworkSecurityRule(securityGrpName: string, ruleName: string, rulePriority: number, winrmHttpsPort: string) {
         var result = await this.GetSecurityRules(securityGrpName, ruleName);
         if (!result) {
-            tl.debug("Rule " + ruleName + " not found under security Group " + securityGrpName);
+            tl.debug(sanitizeForLoggingCommandIfEnabled("Rule " + ruleName + " not found under security Group " + securityGrpName));
             var maxRetries = 3;
             await this.AddInboundNetworkSecurityRuleWithRetry(maxRetries, securityGrpName, ruleName, rulePriority, winrmHttpsPort);
         }
         else {
-            console.log(tl.loc("RuleExistsAlready", ruleName, securityGrpName));
+            console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("RuleExistsAlready", ruleName, securityGrpName)));
         }
     }
 
@@ -250,7 +251,7 @@ export class WinRMExtensionHelper {
         return new Promise<any>((resolve, reject) => {
             this.networkClient.networkSecurityGroups.list(this.resourceGroupName, null, (error, result, request, response) => {
                 if (error) {
-                    tl.debug("Failed to get the list of NSG " + JSON.stringify(error));
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("Failed to get the list of NSG " + JSON.stringify(error)));
                     reject(utils.getError(error));
                     return;
                 }
@@ -269,12 +270,12 @@ export class WinRMExtensionHelper {
             var resourceFQDN = vmResource.WinRMHttpsPublicAddress;
             var resourceWinRmHttpsPort = vmResource.WinRMHttpsPort
             if (vm["properties"]["storageProfile"]["osDisk"]["osType"] === 'Windows') {
-                tl.debug("Enabling winrm for virtual machine " + resourceName);
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Enabling winrm for virtual machine " + resourceName));
                 promises.push(this.AddWinRMExtension(resourceId, resourceName, resourceFQDN, vm["location"]));
             }
             else {
-                tl.debug("WinRM extension cannot be enabled on the virtual machine: " + resourceName + "since the OS type is " +
-                    vm.properties["storageProfile"]["osDisk"]["osType"]);
+                tl.debug(sanitizeForLoggingCommandIfEnabled("WinRM extension cannot be enabled on the virtual machine: " + resourceName + "since the OS type is " +
+                    vm.properties["storageProfile"]["osDisk"]["osType"]));
             }
         }
         return new Promise<any>((resolve, reject) => {
@@ -282,7 +283,7 @@ export class WinRMExtensionHelper {
                 tl.debug("Added custom script extension to all the vms in the resource group");
                 resolve(null);
             }).catch((exception) => {
-                tl.debug("Failed to add extension to the vms with the exception: " + exception);
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Failed to add extension to the vms with the exception: " + exception));
                 reject(exception);
             });
         });
@@ -298,24 +299,24 @@ export class WinRMExtensionHelper {
         
         var fileUris = [configWinRMScriptFile, makeCertFile];
 
-        tl.debug("Adding custom script extension for virtual machine " + vmName);
-        tl.debug("VM Location: " + location);
-        tl.debug("VM DNS: " + dnsName);
+        tl.debug(sanitizeForLoggingCommandIfEnabled("Adding custom script extension for virtual machine " + vmName));
+        tl.debug(sanitizeForLoggingCommandIfEnabled("VM Location: " + location));
+        tl.debug(sanitizeForLoggingCommandIfEnabled("VM DNS: " + dnsName));
 
-        tl.debug("Checking if the extension " + extensionName + " is present on vm " + vmName);
+        tl.debug(sanitizeForLoggingCommandIfEnabled("Checking if the extension " + extensionName + " is present on vm " + vmName));
         var result = await this.GetCustomScriptExtension(vmName);
-        tl.debug("Matching extension: " + JSON.stringify(result));
+        tl.debug(sanitizeForLoggingCommandIfEnabled("Matching extension: " + JSON.stringify(result)));
         var extensionStatusValid = false;
         if (result) {
             if (result["name"] == extensionName && result["properties"]["settings"]["fileUris"].length == fileUris.length && fileUris.every((element, index) => { return element === result["properties"]["settings"]["fileUris"][index]; })) {
-                tl.debug("Custom Script extension is for enabling Https Listener on VM: " + vmName);
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Custom Script extension is for enabling Https Listener on VM: " + vmName));
                 if (result["properties"]["provisioningState"] === 'Succeeded') {
                     try {
                         await this.ValidateExtensionExecutionStatus(vmName, dnsName, extensionName, location, fileUris);
                         extensionStatusValid = true;
                     }
                     catch (exception) {
-                        tl.debug("Extension substatus is: " + exception);
+                        tl.debug(sanitizeForLoggingCommandIfEnabled("Extension substatus is: " + exception));
                     }
                 }
             }
@@ -327,7 +328,7 @@ export class WinRMExtensionHelper {
         if (!extensionStatusValid) {
             await this.AddExtensionToVM(vmName, dnsName, extensionName, location, fileUris);
         }
-        tl.debug("Addition of Custom Script Extension is completed on vm: " + vmName);
+        tl.debug(sanitizeForLoggingCommandIfEnabled("Addition of Custom Script Extension is completed on vm: " + vmName));
     }
 
     private GetCustomScriptExtension(vmName: string): Promise<any> {
@@ -338,7 +339,7 @@ export class WinRMExtensionHelper {
                     return;
                 }
 
-                tl.debug("Result of listing the extensions: " + JSON.stringify(result));
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Result of listing the extensions: " + JSON.stringify(result)));
                 var extensions: az.VMExtension[] = result || [];
                 var matchingExtension: az.VMExtension = null;
                 extensions.forEach((extension: az.VMExtension) => {
@@ -353,7 +354,7 @@ export class WinRMExtensionHelper {
     }
 
     private async ValidateExtensionExecutionStatus(vmName: string, dnsName: string, extensionName: string, location: string, fileUris): Promise<void> {
-        tl.debug("Validating the winrm configuration custom script extension status on vm: " + vmName);
+        tl.debug(sanitizeForLoggingCommandIfEnabled("Validating the winrm configuration custom script extension status on vm: " + vmName));
 
         return new Promise<void>((resolve, reject) => {
             this.computeClient.virtualMachines.get(this.resourceGroupName, vmName, { expand: 'instanceView' }, async (error, result, request, response) => {
@@ -362,7 +363,7 @@ export class WinRMExtensionHelper {
                     return;
                 }
                 var extensionPresent: boolean = false;
-                tl.debug("Got the Instance View of the virtualMachine " + vmName + ": " + JSON.stringify(result));
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Got the Instance View of the virtualMachine " + vmName + ": " + JSON.stringify(result)));
                 var errorMessage = null;
                 if (result["properties"]["instanceView"] && result["properties"]["instanceView"]["extensions"]) {
                     var extensions = result["properties"]["instanceView"]["extensions"];
@@ -386,7 +387,7 @@ export class WinRMExtensionHelper {
                     reject(errorMessage);
                 }
                 else {
-                    tl.debug("Custom Script Extension status validated for vm: " + vmName + "!!");
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("Custom Script Extension status validated for vm: " + vmName + "!!"));
                     resolve();
                 }
             });
@@ -415,47 +416,47 @@ export class WinRMExtensionHelper {
             }
         };
 
-        console.log(tl.loc("AddExtension", extensionName, vmName));
+        console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("AddExtension", extensionName, vmName)));
         return new Promise<any>((resolve, reject) => {
             this.computeClient.virtualMachineExtensions.createOrUpdate(this.resourceGroupName, vmName, az.ComputeResourceType.VirtualMachine, extensionName, parameters, async (error, result, request, response) => {
                 if (error) {
-                    console.log(tl.loc("CreationOfExtensionFailed", vmName, utils.getError(error)));
+                    console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("CreationOfExtensionFailed", vmName, utils.getError(error))));
                 }
                 else {
-                    tl.debug("Addition of extension completed for vm: " + vmName);
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("Addition of extension completed for vm: " + vmName));
                     if (result["properties"]["provisioningState"] != 'Succeeded') {
-                        console.log(tl.loc("ProvisioningStatusOfExtensionIsNotSucceeded", vmName));
-                        tl.debug("Result: " + JSON.stringify(result));
+                        console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("ProvisioningStatusOfExtensionIsNotSucceeded", vmName)));
+                        tl.debug(sanitizeForLoggingCommandIfEnabled("Result: " + JSON.stringify(result)));
                     }
                 }
                 try {
                     await this.ValidateExtensionExecutionStatus(vmName, dnsName, extensionName, location, _fileUris);
                 }
                 catch (exception) {
-                    tl.debug("WinRMCustomScriptExtension is not valid on vm " + vmName);
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("WinRMCustomScriptExtension is not valid on vm " + vmName));
                     reject(tl.loc("ARG_SetExtensionFailedForVm", vmName, exception));
                     return;
                 }
-                tl.debug("Provisioning of CustomScriptExtension on vm " + vmName + " is in Succeeded State");
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Provisioning of CustomScriptExtension on vm " + vmName + " is in Succeeded State"));
                 this.customScriptExtensionInstalled = true;
-                console.log(tl.loc("AddedExtension", vmName));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("AddedExtension", vmName)));
                 resolve(null);
             });
         });
     }
 
     private async RemoveExtensionFromVM(extensionName, vmName): Promise<any> {
-        tl.debug("Removing the extension " + extensionName + "from vm " + vmName);
+        tl.debug(sanitizeForLoggingCommandIfEnabled("Removing the extension " + extensionName + "from vm " + vmName));
         //delete the extension
         return new Promise<any>((resolve, reject) => {
             this.computeClient.virtualMachineExtensions.deleteMethod(this.resourceGroupName, vmName, az.ComputeResourceType.VirtualMachine, extensionName, async (error, result, request, response) => {
                 if (error) {
-                    tl.debug("Failed to delete the extension " + extensionName + " on the vm " + vmName + ", with error Message: " + util.inspect(error, { depth: null }));
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("Failed to delete the extension " + extensionName + " on the vm " + vmName + ", with error Message: " + util.inspect(error, { depth: null })));
                     reject(tl.loc("FailedToDeleteExtension"));
                     return;
                 }
 
-                tl.debug("Successfully removed the extension " + extensionName + " from the VM " + vmName);
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Successfully removed the extension " + extensionName + " from the VM " + vmName));
                 resolve(null);
             });
         });

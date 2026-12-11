@@ -4,6 +4,7 @@ import azure_utils = require("./AzureUtil");
 import deployAzureRG = require("../models/DeployAzureRG");
 import az = require("azure-pipelines-tasks-azure-arm-rest/azureModels");
 import utils = require("./Utils");
+import { sanitizeForLoggingCommandIfEnabled } from "./sanitize";
 
 export class DeploymentGroupExtensionHelper {
     private taskParameters: deployAzureRG.AzureRGTaskParameters;
@@ -64,13 +65,13 @@ export class DeploymentGroupExtensionHelper {
             var vmName = vm["name"];
             var extensionParameters = this.formExtensionParameters(vm, "delete");
             var extensionName = extensionParameters["extensionName"];
-            console.log(tl.loc("DeleteExtension", extensionName, vmName));
+            console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("DeleteExtension", extensionName, vmName)));
             this.computeClient.virtualMachineExtensions.deleteMethod(this.taskParameters.resourceGroupName, vmName, az.ComputeResourceType.VirtualMachine, extensionName, (error, result, request, response) => {
                 if (error) {
-                    tl.warning(tl.loc("DeleteAgentManually", vmName, this.taskParameters.deploymentGroupName));
+                    tl.warning(sanitizeForLoggingCommandIfEnabled(tl.loc("DeleteAgentManually", vmName, this.taskParameters.deploymentGroupName)));
                     return reject(tl.loc("DeletionFailed", vmName, utils.getError(error)));
                 }
-                console.log(tl.loc("DeletionSucceeded", vmName));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("DeletionSucceeded", vmName)));
                 resolve(null);
             });
         });
@@ -112,7 +113,7 @@ export class DeploymentGroupExtensionHelper {
                 if (error) {
                     return reject(tl.loc("VMDetailsFetchFailed", vmName, utils.getError(error)));
                 }
-                console.log(tl.loc("VMDetailsFetchSucceeded", vmName));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("VMDetailsFetchSucceeded", vmName)));
                 resolve(result);
             }
             this.computeClient.virtualMachines.get(resourceGroupName, vmName, object, getVmWithInstanceViewCallback);
@@ -123,7 +124,7 @@ export class DeploymentGroupExtensionHelper {
         return new Promise((resolve, reject) => {
             this.computeClient.virtualMachines.start(this.taskParameters.resourceGroupName, vmName, async (error, result, request, response) => {
                 if (error) {
-                    console.log(utils.getError(error));
+                    console.log(sanitizeForLoggingCommandIfEnabled(utils.getError(error)));
                     var isVMRunning = false;
                     try {
                         var vmWithInstanceView: az.VM = await this.getVmWithInstanceView(this.taskParameters.resourceGroupName, vmName, { expand: 'instanceView' });
@@ -133,13 +134,13 @@ export class DeploymentGroupExtensionHelper {
                         }
                     }
                     catch (exception) {
-                        tl.warning(exception);
+                        tl.warning(sanitizeForLoggingCommandIfEnabled(exception));
                     }
                     if (!isVMRunning) {
                         return reject(tl.loc("VMStartFailed", vmName, utils.getError(error)));
                     }
                 }
-                console.log(tl.loc("VMStarted", vmName));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("VMStarted", vmName)));
                 resolve(null);
             });
         });
@@ -150,7 +151,7 @@ export class DeploymentGroupExtensionHelper {
             await this.deleteExtensionFromSingleVM(vm);
         }
         catch (exception) {
-            tl.warning(exception);
+            tl.warning(sanitizeForLoggingCommandIfEnabled(exception));
         }
     }
 
@@ -164,14 +165,14 @@ export class DeploymentGroupExtensionHelper {
                 if (result && result.properties.provisioningState === "Failed") {
                     await this.tryDeleteFailedExtension(vm);
                 }
-                console.log(tl.loc("AddExtension", extensionName, vmName));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("AddExtension", extensionName, vmName)));
                 this.computeClient.virtualMachineExtensions.createOrUpdate(this.taskParameters.resourceGroupName, vmName, az.ComputeResourceType.VirtualMachine, extensionName, parameters, async (error, result, request, response) => {
                     if (error) {
-                        console.log(tl.loc("AddingExtensionFailed", extensionName, vmName, utils.getError(error)));
+                        console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("AddingExtensionFailed", extensionName, vmName, utils.getError(error))));
                         await this.tryDeleteFailedExtension(vm);
                         return reject(error);
                     }
-                    console.log(tl.loc("AddingExtensionSucceeded", extensionName, vmName));
+                    console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("AddingExtensionSucceeded", extensionName, vmName)));
                     resolve(null);
                 });
             });
@@ -181,9 +182,9 @@ export class DeploymentGroupExtensionHelper {
     private formExtensionParameters(vm: az.VM, operation): { vmName: string, extensionName: string, parameters: Object } {
         var vmId = vm.id;
         var vmName = vm.name;
-        console.log("virtual machine : " + vmName);
+        console.log("virtual machine : " + sanitizeForLoggingCommandIfEnabled(vmName));
         var vmOsType = vm.properties.storageProfile.osDisk.osType;
-        console.log("Operating system on virtual machine : " + vmOsType);
+        console.log("Operating system on virtual machine : " + sanitizeForLoggingCommandIfEnabled(vmOsType));
         var vmLocation = vm.location;
         if (vmOsType === "Windows") {
             var extensionName = this.dgExtensionNameWindows;
@@ -195,7 +196,7 @@ export class DeploymentGroupExtensionHelper {
             virtualMachineExtensionType = this.vmExtensionTypeLinux;
             typeHandlerVersion = this.version;
         }
-        console.log(tl.loc("DGAgentHandlerMajorVersion", typeHandlerVersion.split(".")[0]));
+        console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("DGAgentHandlerMajorVersion", typeHandlerVersion.split(".")[0])));
         if (operation === "add") {
             var autoUpgradeMinorVersion: boolean = true;
             var publisher: string = this.publisher;
@@ -218,7 +219,7 @@ export class DeploymentGroupExtensionHelper {
                 AgentName: "",
                 Tags: tags
             };
-            console.log("Public settings are:\n VSTSAccountName: %s\nTeamProject: %s\nDeploymentGroup: %s\nTags: %s\n", collectionUri, teamProject, this.taskParameters.deploymentGroupName, JSON.stringify(tags));
+            console.log("Public settings are:\n VSTSAccountName: %s\nTeamProject: %s\nDeploymentGroup: %s\nTags: %s\n", sanitizeForLoggingCommandIfEnabled(collectionUri), sanitizeForLoggingCommandIfEnabled(teamProject), sanitizeForLoggingCommandIfEnabled(this.taskParameters.deploymentGroupName), sanitizeForLoggingCommandIfEnabled(JSON.stringify(tags)));
             var protectedSettings = { PATToken: this.taskParameters.tokenCredentials.getPatToken() };
             if (this.taskParameters.runAgentServiceAsUser) {
                 publicSettings["UserName"] = this.taskParameters.agentServiceUserCredentials.getUserName();
