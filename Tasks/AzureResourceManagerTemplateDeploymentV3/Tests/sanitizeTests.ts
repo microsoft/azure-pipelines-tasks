@@ -381,13 +381,9 @@ export function runSanitizeTests() {
                 }
             });
 
-            it(`Should preserve secret masks in CLI display when kill switch is ${disabled}`, () => {
-                if (disabled === undefined) { delete process.env[flag]; }
-                else { process.env[flag] = disabled; }
-                const secret = 'quoted"\\path\r\n##vso[cli]';
-                const stdout = JSON.stringify({ compilerOutput: secret });
-                const stderr = `compiler error: ${secret}`;
-                const status = 7;
+            function runAzureCli(secrets: string | string[], stdout: string, stderr: string) {
+                const secretValues = Array.isArray(secrets) ? secrets : [secrets];
+                const secret = secretValues[0];
                 const originalVariables = tl.getVariables;
                 const originalCommand = tl.command;
                 const originalSpawnSync = childProcess.spawnSync;
@@ -399,14 +395,14 @@ export function runSanitizeTests() {
                 let result: IExecSyncResult;
                 try {
                     Object.assign(tl, {
-                        getVariables: () => [{ name: 'password', value: secret, secret: true }],
+                        getVariables: () => secretValues.map(value => ({ name: 'password', value, secret: true })),
                         command: (name: string, properties: Parameters<typeof tl.command>[1], value: string) => {
                             if (name === 'task.setsecret') { registered.push(value); }
                             else { originalCommand(name, properties, value); }
                         }
                     });
                     Object.assign(childProcess, {
-                        spawnSync: () => ({ status, stdout: Buffer.from(stdout), stderr: Buffer.from(stderr) })
+                        spawnSync: () => ({ status: 7, stdout: Buffer.from(stdout), stderr: Buffer.from(stderr) })
                     });
                     process.stdout.write = chunk => { displayedStdout.push(chunk.toString()); return true; };
                     process.stderr.write = chunk => { displayedStderr.push(chunk.toString()); return true; };
@@ -418,27 +414,48 @@ export function runSanitizeTests() {
                     Object.assign(childProcess, { spawnSync: originalSpawnSync });
                     Object.assign(tl, { getVariables: originalVariables, command: originalCommand });
                 }
-
-                assert.deepStrictEqual(result, { code: status, error: undefined, stdout, stderr },
+                assert.deepStrictEqual(result, { code: 7, error: undefined, stdout, stderr },
                     'Display redaction must not change the result consumed by the task');
+                assert.deepStrictEqual(registered, [], 'CLI display masking must not register extra secrets');
                 const [commandLine, ...displayedOutput] = displayedStdout.filter(line => !line.startsWith('##vso[task.debug]'));
                 assert.ok(commandLine?.startsWith('[command]'), 'ToolRunner must still display the command');
+                return { commandLine, displayedOutput, displayedStderr };
+            }
+
+            it(`Should preserve secret masks in CLI display when kill switch is ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const secret = 'quoted"\\path\r\n##vso[cli]';
+                const stdout = JSON.stringify({ compilerOutput: secret });
+                const stderr = `compiler error: ${secret}`;
+                const { commandLine, displayedOutput, displayedStderr } = runAzureCli(secret, stdout, stderr);
                 if (disabled === 'true') {
-                    assert.deepStrictEqual(registered, []);
                     assert.ok(commandLine.endsWith(`bicep build --file template.bicep${os.EOL}`));
                     assert.deepStrictEqual(displayedOutput, [stdout]);
                     assert.deepStrictEqual(displayedStderr, [stderr]);
                 } else {
-                    for (const representation of [secret, JSON.stringify(secret).slice(1, -1)]) {
-                        assert.ok(registered.includes(representation.replace(/##vso\[/g, '##_vso[')),
-                            'Register the exact alias used by task-lib external output');
-                    }
                     assert.ok(commandLine.endsWith(`bicep build --file ***${os.EOL}`),
                         'The command display must mask the rendered argument');
                     assert.deepStrictEqual(displayedOutput, [JSON.stringify({ compilerOutput: '***' })]);
                     assert.deepStrictEqual(displayedStderr, ['compiler error: ***']);
                 }
             });
+
+            for (const edge of [
+                { name: 'end borders a command marker', secret: 'cred##v', output: 'x cred##vso[task.debug]y', masked: 'x ***so[task.debug]y' },
+                { name: 'start borders a command marker', secret: '#vso[abc', output: 'x ##vso[abc]y', masked: 'x #***]y' },
+                { name: 'value overlaps another secret', secret: ['prefixghp_', 'ghp_0123456789abcdef'], output: 'x prefixghp_0123456789abcdef y', masked: 'x *** y' }
+            ]) {
+                it(`Should mask a secret whose ${edge.name} in CLI display with kill switch ${disabled}`, () => {
+                    if (disabled === undefined) { delete process.env[flag]; }
+                    else { process.env[flag] = disabled; }
+                    const { displayedOutput, displayedStderr } = runAzureCli(edge.secret, edge.output, edge.output);
+                    // The rollback path writes raw output, which the agent masks by the raw secret value.
+                    const expected = disabled === 'true' ? edge.output : edge.masked;
+                    assert.deepStrictEqual(displayedOutput, [expected]);
+                    assert.deepStrictEqual(displayedStderr, [expected]);
+                });
+            }
 
             it(`Should render full override diagnostics with secret-safe masking and kill switch ${disabled}`, () => {
                 if (disabled === undefined) { delete process.env[flag]; }

@@ -11,10 +11,10 @@ import { TemplateObject, ParameterValue } from "../models/Types";
 import httpInterfaces = require("typed-rest-client/Interfaces");
 import { DeploymentParameters } from "./DeploymentParameters";
 import { filterExternalOutput } from "azure-pipelines-task-lib/externaloutput";
-import { IExecSyncOptions, IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
+import { IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
 import { setAzureCloudBasedOnServiceEndpoint, loginAzureRM } from 'azure-pipelines-tasks-azure-arm-rest/azCliUtility';
 import { v4 as uuidv4 } from "uuid";
-import { isLogSanitizationEnabled, registerTransformedSecretAliases, sanitizeForLoggingCommandIfEnabled } from "./sanitize";
+import { getSecretRepresentations, isLogSanitizationEnabled, registerTransformedSecretAliases, sanitizeForLoggingCommandIfEnabled } from "./sanitize";
 
 var hm = require("typed-rest-client/HttpClient");
 
@@ -562,35 +562,51 @@ class Utils {
         const runner = tl.tool(azureCliPath);
         runner.arg(protectedArgs);
         const toolArgs = (runner as any).args as string[];
-        const externalOutput = { source: "childProcess" } as const;
-        const aliases = registerTransformedSecretAliases(
-            value => filterExternalOutput(value, externalOutput).toString("utf8"),
-            undefined,
-            undefined,
-            secret => toolArgs
-                .filter(arg => arg.includes(secret))
-                .map(arg => process.platform === "win32"
-                    ? (runner as any)._windowsQuoteCmdArg(arg)
-                    : arg));
-        const logOptions: IExecSyncOptions = { externalOutput };
-        if (aliases.size) {
-            // Match on bytes so masking does not re-encode unrelated CLI output.
-            const pattern = new RegExp([...aliases]
-                .map(alias => Buffer.from(alias).toString("latin1"))
-                .sort((left, right) => right.length - left.length)
-                .map(alias => alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-                .join("|"), "g");
-            const displayStream = (destination: Writable) => new Writable({
-                write(chunk: Buffer, _encoding, done) {
-                    const redacted = chunk.toString("latin1").replace(pattern, "***");
-                    destination.write(Buffer.from(redacted, "latin1"));
-                    done();
+        const secrets = getSecretRepresentations(undefined, secret => toolArgs
+            .filter(arg => arg.includes(secret))
+            .map(arg => process.platform === "win32"
+                ? (runner as any)._windowsQuoteCmdArg(arg)
+                : arg));
+        // Match on bytes so masking does not re-encode unrelated CLI output.
+        const byteSecrets = secrets.map(secret => Buffer.from(secret).toString("latin1"));
+        // Merge every match, including overlapping secrets, so no secret survives a partial redaction.
+        const redact = (text: string): string => {
+            const ranges: [number, number][] = [];
+            for (const secret of byteSecrets) {
+                for (let index = text.indexOf(secret); index >= 0; index = text.indexOf(secret, index + 1)) {
+                    ranges.push([index, index + secret.length]);
                 }
-            });
-            logOptions.outStream = displayStream(process.stdout);
-            logOptions.errStream = displayStream(process.stderr);
-        }
-        return runner.execSync(logOptions);
+            }
+            ranges.sort((left, right) => left[0] - right[0]);
+            let result = "";
+            let position = 0;
+            for (let i = 0; i < ranges.length;) {
+                const start = ranges[i][0];
+                let end = ranges[i][1];
+                for (i++; i < ranges.length && ranges[i][0] <= end; i++) {
+                    end = Math.max(end, ranges[i][1]);
+                }
+                result += text.substring(position, start) + "***";
+                position = end;
+            }
+            return result + text.substring(position);
+        };
+        const externalOutput = { source: "childProcess" } as const;
+        // Redact before neutralizing markers: "##_vso[" would split a secret that borders a marker.
+        // ToolRunner.execSync writes each stream in one chunk, so a secret never spans writes.
+        const displayStream = (destination: Writable) => new Writable({
+            write(chunk: Buffer, _encoding, done) {
+                const redacted = byteSecrets.length
+                    ? Buffer.from(redact(chunk.toString("latin1")), "latin1")
+                    : chunk;
+                destination.write(filterExternalOutput(redacted, externalOutput));
+                done();
+            }
+        });
+        return runner.execSync({
+            outStream: displayStream(process.stdout),
+            errStream: displayStream(process.stderr)
+        });
     }
 
     private static isBicepAvailable(azcliversion,extension): Boolean{

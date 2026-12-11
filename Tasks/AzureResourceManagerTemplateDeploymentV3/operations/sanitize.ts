@@ -56,7 +56,7 @@ export function isLogSanitizationEnabled(): boolean {
     return !tl.getPipelineFeature("DisableArmTemplateLogSanitization");
 }
 
-function getSecretRepresentations(additionalSecret?: string, additionalRepresentations?: (secret: string) => string[]): string[] {
+export function getSecretRepresentations(additionalSecret?: string, additionalRepresentations?: (secret: string) => string[]): string[] {
     const secrets = tl.getVariables()
         .filter(variable => variable.secret)
         .map(variable => variable.value);
@@ -96,15 +96,14 @@ function redactKnownSecretRepresentations(value: string, additionalSecret?: stri
 export function registerTransformedSecretAliases(
     transform: (value: string) => string,
     additionalSecret?: string,
-    displayedText?: string,
-    additionalRepresentations?: (secret: string) => string[]
-): Set<string> {
-    const registered = new Set<string>();
+    displayedText?: string
+): void {
     if (!isLogSanitizationEnabled()) {
-        return registered;
+        return;
     }
 
-    for (const representation of getSecretRepresentations(additionalSecret, additionalRepresentations)) {
+    const registered = new Set<string>();
+    for (const representation of getSecretRepresentations(additionalSecret)) {
         if (displayedText !== undefined &&
             !displayedText.includes(representation)) {
             continue;
@@ -115,7 +114,6 @@ export function registerTransformedSecretAliases(
             registered.add(transformed);
         }
     }
-    return registered;
 }
 
 export function sanitizeForLoggingCommandIfEnabled<T>(value: T, additionalSecret?: string): T | string {
