@@ -30,7 +30,8 @@ export class goExe {
         go.line(this.argument);
 
         return await go.exec(<tr.IExecOptions>{
-            cwd: this.workingDir
+            cwd: this.workingDir,
+            externalOutput: { source: 'childProcess' }
         });
     }
 }

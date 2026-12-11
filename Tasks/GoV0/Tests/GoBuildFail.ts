@@ -16,7 +16,7 @@ let a: ma.TaskLibAnswers = <ma.TaskLibAnswers>{
         "C:\\somedir\\go build -o outDir": {
             "code": -1,
             "stdout": "go build",
-            "stderr": "go build failure message"
+            "stderr": "go build failure message\nsynthetic external diagnostic ##vso[example.event]payload"
         },
     },
     "which": {

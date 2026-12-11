@@ -60,6 +60,10 @@ describe('GoToolInstaller', function () {
         assert(tr.failed, "Should have failed");
         assert(tr.stdout.indexOf("[command]C:\\somedir\\go build -o outDir") > -1, "should print the command to run");
         assert(tr.stdout.indexOf("go build failure message") > -1, "should print the failure message");
+        assert(tr.stdout.indexOf("##_vso[example.event]payload") > -1,
+            "should neutralize logging commands in compiler output");
+        assert(tr.stdout.indexOf("##vso[example.event]payload") === -1,
+            "should not expose an executable logging-command marker");
     });
     it("go custom command should succeed", async () => {
         let tp = path.join(__dirname, "GoCustomVersionSuccess.js");
