@@ -212,22 +212,16 @@ export async function resolvePackagingLocation(): Promise<pkgLocationUtils.Packa
     return await pkgLocationUtils.getPackagingUris(pkgLocationUtils.ProtocolType.Npm);
 }
 
-// Discovers registries from the .npmrc that match packaging service hosts,
-// and generates auth tokens for them using System.AccessToken.
+// Generates auth tokens using System.AccessToken for registries on packaging service hosts.
 export function resolveInternalFeedCredentials(
-    npmrc: string,
+    registries: string[],
     packagingUris: string[]
 ): NpmrcCredential[] {
-    if (!fs.existsSync(npmrc)) {
-        return [];
-    }
-
     const packagingOrigins = packagingUris
         .map(uri => { try { return new URL(uri).origin; } catch { return undefined; } })
         .filter((origin): origin is string => origin !== undefined && origin !== 'null');
 
-    const allRegistries = getRegistriesFromNpmrc(npmrc);
-    const localRegistries = allRegistries.filter(registryUrl => {
+    const localRegistries = registries.filter(registryUrl => {
         try {
             const origin = new URL(registryUrl).origin;
             return packagingOrigins.includes(origin);
@@ -303,27 +297,40 @@ export function tryResolveFromLocalRegistries(
     return null;
 }
 
-export function getRegistriesFromNpmrc(npmrcPath: string): string[] {
+export interface NpmrcRegistrySetting {
+    key: string;
+    url: string;
+}
+
+export function getRegistriesFromNpmrc(npmrcPath: string): string[];
+export function getRegistriesFromNpmrc(npmrcPath: string, mode: 'readOnlySettings'): NpmrcRegistrySetting[];
+export function getRegistriesFromNpmrc(
+    npmrcPath: string,
+    mode?: 'readOnlySettings'
+): string[] | NpmrcRegistrySetting[] {
     if (!fs.existsSync(npmrcPath)) {
         tl.warning(tl.loc('Warning_NpmrcFileNotFound', npmrcPath));
         return [];
     }
 
     const config = ini.parse(fs.readFileSync(npmrcPath).toString());
-    const registries: string[] = [];
+    const registries: NpmrcRegistrySetting[] = [];
 
     for (const key in config) {
         const colonIndex = key.indexOf(':');
         if (key.substring(colonIndex + 1).toLowerCase() === 'registry') {
             config[key] = normalizeRegistry(config[key]);
-            registries.push(config[key]);
+            registries.push({ key, url: config[key] });
         }
+    }
+
+    if (mode === 'readOnlySettings') {
+        return registries;
     }
 
     // Write normalized URLs back so downstream npm/yarn sees trailing slashes.
     tl.writeFile(npmrcPath, ini.stringify(config));
-
-    return registries;
+    return registries.map(registry => registry.url);
 }
 
 export function appendAuthToNpmrc(npmrcPath: string, authEntry: string): void {
