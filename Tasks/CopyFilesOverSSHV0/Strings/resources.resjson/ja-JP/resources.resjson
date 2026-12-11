@@ -56,5 +56,7 @@
   "loc.messages.CheckingPathExistance": "リモート マシン上に %s が存在するかどうかを確認しています。",
   "loc.messages.PathExists": "リモート マシンに %s が存在します",
   "loc.messages.PathNotExists": "リモート マシンに %s が存在しません",
-  "loc.messages.UploadFolderFailed": "フォルダー %s をリモート コンピューター上の %s にアップロードできませんでした。%s。"
+  "loc.messages.UploadFolderFailed": "フォルダー %s をリモート コンピューター上の %s にアップロードできませんでした。%s。",
+  "loc.messages.TargetPathContainsBackslash": "ファイル名 '%s' にはバックスラッシュが含まれています。このエージェントのオペレーティング システムからコピーする場合、バックスラッシュはサポートされません。",
+  "loc.messages.TargetPathEscapesTargetFolder": "ファイル名 '%s' はターゲット フォルダー '%s' の外部にコピーされます。"
 }

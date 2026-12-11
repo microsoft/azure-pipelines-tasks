@@ -87,6 +87,8 @@
   "loc.messages.PublishProfileRequiredUpgrade": "Die Upgradeeinstellungen müssen überschrieben werden, oder es muss ein Veröffentlichungsprofil in der Azure Pipelines-Aufgabe angegeben werden.",
   "loc.messages.UnsupportedARMAuthScheme": "Nicht unterstütztes Authentifizierungsschema \"{0}\" für ARM-Endpunkt.",
   "loc.messages.UnsupportedContainerRegistryAuthScheme": "Nicht unterstütztes Authentifizierungsschema \"{0}\" für Azure Container Registry.",
+  "loc.messages.RegistryAuthorityMismatch": "Die Image-'{0}' des Codepakets '{1}' wird nicht in der Containerregistrierung der ausgewählten Registrierungsanmeldeinformationen gehostet. Registrierungsanmeldeinformationen werden nur auf Images aus der Registrierung angewendet, zu der sie gehören.",
+  "loc.messages.RegistryAuthorityCheckDisabled": "Die Überprüfung der Registrierungsautorität ist durch das Featureflag \"ServiceFabricDeploy.DisableRegistryAuthorityCheck\" deaktiviert. Registrierungsanmeldeinformationen werden wie in früheren Versionen auf jedes Image im Anwendungspaket angewendet.",
   "loc.messages.SFSDK_InvalidManifestPathSegment": "Im Anwendungspaket '{1}' ein ungültiger {0}-Wert gefunden. Dieser Wert wird beim Erstellen eines Dateipfads aus dem Anwendungspaket als Ordnername verwendet und muss daher ein einfacher Name sein: Er darf nicht leer sein, kein Pfadtrennzeichen oder relatives Pfadsegment enthalten, kein absoluter Pfad sein oder mit einem nachgestellten Zeichen \".\" oder \" \" enden, das Windows normalisieren würde.",
   "loc.messages.SFSDK_InvalidSFPackage": "{0} ist kein gültiges Service Fabric-Anwendungspaket.",
   "loc.messages.SFSDK_PackageValidationFailed": "Fehler bei der Überprüfung für das Paket: {0}",

@@ -15,7 +15,7 @@
   "loc.input.label.addToPath": "PATH に追加",
   "loc.input.help.addToPath": "取得した Python バージョンを PATH 環境変数の先頭に追加して、後続のタスクまたはスクリプトで出力変数を使うことなく利用できるようにするかどうか。",
   "loc.input.label.architecture": "アーキテクチャ",
-  "loc.input.help.architecture": "Python インタープリターのターゲット アーキテクチャ (x86、x64、arm64)。",
+  "loc.input.help.architecture": "The target architecture (x86, x64, arm64, x64-freethreaded, arm64-freethreaded) of the Python interpreter.",
   "loc.messages.ListAvailableVersions": "%s のバージョン:",
   "loc.messages.PlatformNotRecognized": "プラットフォームが認識されません",
   "loc.messages.PrependPath": "ディレクトリ %s を PATH 環境変数の前に追加しています",
@@ -29,5 +29,6 @@
   "loc.messages.MissingGithubToken": "Python リリースをダウンロードする場合は、GitHub トークンを指定する必要があります。それ以外の場合は、GitHub 匿名ダウンロードの制限に達する可能性があります。",
   "loc.messages.DownloadNotFound": "python-versions レジストリに Python の一致する仕様 %s (%s) が見つかりませんでした。GitHub Actions Python バージョン マニフェスト (https://github.com/actions/python-versions/blob/main/versions-manifest.json) に記載されているシステムのみが、Python On-flight のダウンロードに適することに注意してください。また、プロキシはサポートされていません。",
   "loc.messages.ManifestDownloadFailed": "GitHub Actions Python レジストリ (https://github.com/actions/python-versions) から Python バージョン マニフェストをダウンロードできませんでした。無効な GitHub トークンが原因である可能性があります。",
-  "loc.messages.DownloadFailed": "Github Actions Python レジストリ (https://github.com/actions/python-versions) から Python をダウンロードできませんでした。エラー: %s"
+  "loc.messages.DownloadFailed": "Github Actions Python レジストリ (https://github.com/actions/python-versions) から Python をダウンロードできませんでした。エラー: %s",
+  "loc.messages.InvalidArchitecture": "Invalid architecture: %s. Allowed values are x86, x64, arm64, x64-freethreaded, arm64-freethreaded."
 }

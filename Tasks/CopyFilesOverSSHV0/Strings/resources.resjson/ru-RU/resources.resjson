@@ -56,5 +56,7 @@
   "loc.messages.CheckingPathExistance": "Проверка наличия %s на удаленном компьютере.",
   "loc.messages.PathExists": "%s существует на удаленном компьютере.",
   "loc.messages.PathNotExists": "%s не существует на удаленном компьютере.",
-  "loc.messages.UploadFolderFailed": "Не удалось отправить папку %s в %s на удаленном компьютере. %s."
+  "loc.messages.UploadFolderFailed": "Не удалось отправить папку %s в %s на удаленном компьютере. %s.",
+  "loc.messages.TargetPathContainsBackslash": "Имя файла \"%s\" содержит обратную косую черту, которая не поддерживается при копировании из операционной системы этого агента.",
+  "loc.messages.TargetPathEscapesTargetFolder": "Имя файла \"%s\" будет скопировано за пределы целевой папки \"%s\"."
 }
