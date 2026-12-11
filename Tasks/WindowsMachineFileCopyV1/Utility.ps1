@@ -102,9 +102,10 @@ function Copy-OnLocalMachine(
     [bool] $useSanitizerActivate = $false,
     [bool] $enableWindowsMachineFileCopyArgumentsHardening = $false,
     [string] $scriptRoot = "",
-    [bool] $enableLegacyWindowsMachineFileCopyNetUseCommand = $false
+    [bool] $enableLegacyWindowsMachineFileCopyNetUseCommand = $false,
+    [string] $outputEncodingWebName = ""
     )
 {
     $credential = New-Object 'System.Net.NetworkCredential' -ArgumentList $adminUserName, $adminPassword
-    Invoke-Command -ScriptBlock $CopyJob -ArgumentList "", $sourcePath, $targetPath, $credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $scriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand
+    Invoke-Command -ScriptBlock $CopyJob -ArgumentList "", $sourcePath, $targetPath, $credential, $cleanTargetBeforeCopy, $additionalArguments, $useSanitizerActivate, $enableWindowsMachineFileCopyArgumentsHardening, $scriptRoot, $enableLegacyWindowsMachineFileCopyNetUseCommand, $outputEncodingWebName
 }
