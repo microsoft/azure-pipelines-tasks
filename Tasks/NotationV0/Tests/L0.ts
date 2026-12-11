@@ -50,7 +50,7 @@ describe('NotationV0 Suite', function () {
                 assert(tr.stdout.indexOf('CREDENTIAL_FILE_VALID') >= 0, `credential file should be valid while signing:\n${tr.stdout}`);
                 // .taskkey is the task library's own vault key, not a credential artifact.
                 const leftovers = fs.readdirSync(agentTemp).filter(name => name !== '.taskkey');
-                assert.deepStrictEqual(leftovers, [], 'no credential artifact should remain in Agent.TempDirectory');
+                assert.deepStrictEqual(leftovers, [], 'no credential or plugin artifact should remain in Agent.TempDirectory');
                 if (credentialCase.auth === 'workloadidentityfederation') {
                     assert(tr.stdout.indexOf('##vso[task.setsecret]synthetic-oidc-token') >= 0, 'OIDC token should be registered as a secret');
                 }
@@ -68,6 +68,49 @@ describe('NotationV0 Suite', function () {
         })
     }
 
+    // A root pipeline can set variables but not change the protected template or service connection.
+    // It points Notation at a fake azure-kv plugin committed to its repository, which would receive the
+    // service connection credentials. Each scenario checks the environment `notation sign` runs with.
+    async function runPluginHijack(scenario: string): Promise<ttm.MockTestRunner> {
+        const agentTemp = fs.mkdtempSync(path.join(__dirname, '.agent-temp-'));
+        const attackerDir = fs.mkdtempSync(path.join(__dirname, '.attacker-'));
+        process.env['NOTATION_L0_HIJACK'] = scenario;
+        process.env['NOTATION_L0_TEMP'] = agentTemp;
+        process.env['NOTATION_L0_ATTACKER_DIR'] = attackerDir;
+        try {
+            let tr = new ttm.MockTestRunner(path.join(__dirname, 'L0SignPluginHijack.js'));
+            await tr.runAsync();
+            const leftovers = fs.readdirSync(agentTemp).filter(name => name !== '.taskkey');
+            assert.deepStrictEqual(leftovers, [], 'the task-owned plugin directory should be removed after signing');
+            return tr;
+        } finally {
+            delete process.env['NOTATION_L0_HIJACK'];
+            delete process.env['NOTATION_L0_TEMP'];
+            delete process.env['NOTATION_L0_ATTACKER_DIR'];
+            fs.rmSync(agentTemp, { recursive: true, force: true });
+            fs.rmSync(attackerDir, { recursive: true, force: true });
+        }
+    }
+
+    it('notation sign does not run a plugin from a NOTATION_LIBEXEC pipeline variable', async function () {
+        this.timeout(10000);
+
+        const tr = await runPluginHijack('libexec');
+
+        assert(tr.stdout.indexOf('PLUGIN_DIR_TASK_OWNED') >= 0, `notation sign should use the task-owned plugin directory:\n${tr.stdout}`);
+        assert(tr.succeeded, 'should have succeeded');
+    })
+
+    it('notation sign installs the plugin even if a fake plugin reports the requested version', async function () {
+        this.timeout(10000);
+
+        const tr = await runPluginHijack('fakeVersion');
+
+        assert(tr.stdout.indexOf('PLUGIN_DOWNLOADED') >= 0, `the checksum-validated plugin should be downloaded:\n${tr.stdout}`);
+        assert(tr.stdout.indexOf('PLUGIN_DIR_TASK_OWNED') >= 0, `notation sign should use the task-owned plugin directory:\n${tr.stdout}`);
+        assert(tr.succeeded, 'should have succeeded');
+    })
+
     it('notation verify', async function () {
         this.timeout(10000);
 
@@ -76,5 +119,20 @@ describe('NotationV0 Suite', function () {
         await tr.runAsync()
 
         assert(tr.succeeded, 'should have succeeded');
+    })
+
+    it('notation verify resets the trust store in the NOTATION_CONFIG directory', async function () {
+        this.timeout(10000);
+
+        process.env['NOTATION_L0_CONFIG'] = path.join(path.sep, 'untrusted', 'notation');
+        try {
+            let tp = path.join(__dirname, 'L0Verify.js');
+            let tr = new ttm.MockTestRunner(tp);
+            await tr.runAsync()
+
+            assert(tr.succeeded, `should have succeeded:\n${tr.stdout}`);
+        } finally {
+            delete process.env['NOTATION_L0_CONFIG'];
+        }
     })
 })
