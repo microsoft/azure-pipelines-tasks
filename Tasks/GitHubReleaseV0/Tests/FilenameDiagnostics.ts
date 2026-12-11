@@ -1,4 +1,5 @@
 import * as assert from 'assert';
+import * as fs from 'fs';
 import * as path from 'path';
 import * as stream from 'stream';
 import * as tl from 'azure-pipelines-task-lib/task';
@@ -6,6 +7,158 @@ import { Action } from '../operations/Action';
 import { Release } from '../operations/Release';
 import { Utility } from '../operations/Utility';
 import { WebResponse } from '../operations/webClient';
+
+describe('GitHubRelease release notes file diagnostics', () => {
+    const featureVariable = 'DISTRIBUTEDTASK_TASKS_ENABLEVSOCOMMANDBLOCKINGRMTASKS';
+    for (const featureValue of [undefined, 'false', 'true']) {
+        for (const releaseNotesFile of ['release-notes/ordinary-folder', 'release-notes/prefix\n##vso[task.setvariable variable=example]value/##[test]/folder']) {
+            it(`formats the directory diagnostic for ${releaseNotesFile}, flag=${featureValue}`, () => {
+                const originalFeature = process.env[featureVariable];
+                const originalWriter = tl.writeExternalOutput;
+                const originalLoc = tl.loc;
+                const originalLstatSync = fs.lstatSync;
+                let output = '';
+                let telemetry = '';
+                const destination = new stream.Writable({
+                    write(chunk, encoding, callback) {
+                        output += chunk.toString();
+                        callback();
+                    }
+                });
+                try {
+                    if (featureValue === undefined) {
+                        delete process.env[featureVariable];
+                    } else {
+                        process.env[featureVariable] = featureValue;
+                    }
+                    tl.setStdStream(new stream.Writable({
+                        write(chunk, encoding, callback) {
+                            telemetry += chunk.toString();
+                            callback();
+                        }
+                    }));
+                    Object.assign(tl, {
+                        writeExternalOutput: (message: string | Buffer, options: tl.ExternalOutputOptions) => originalWriter(message, { ...options, destination }),
+                        loc: (key: string, ...args: string[]) => `${key}: ${args.join(' ')}`
+                    });
+                    (fs as any).lstatSync = () => ({ isDirectory: () => true });
+
+                    const releaseNote = Utility.getReleaseNote('file', releaseNotesFile, '', '');
+
+                    assert.strictEqual(releaseNote, '');
+                    const blocked = featureValue === 'true';
+                    const display = blocked ? releaseNotesFile.split('##vso[').join('##_vso[') : releaseNotesFile;
+                    assert(output.includes(`ReleaseNotesFileIsDirectoryError: ${display}\n`), 'Missing ReleaseNotesFileIsDirectoryError diagnostic with newline framing');
+                    const events = telemetry.split('\n').filter(line => line.includes('"commandName":"task.setvariable"'));
+                    assert.strictEqual(events.length, releaseNotesFile.includes('##vso[') ? 1 : 0);
+                    for (const event of events) {
+                        assert(event.includes('"source":"repository"'));
+                        assert(event.includes('"blocked":' + blocked));
+                        assert(!event.includes('variable=example'), 'telemetry must not contain payloads');
+                    }
+                } finally {
+                    if (originalFeature === undefined) {
+                        delete process.env[featureVariable];
+                    } else {
+                        process.env[featureVariable] = originalFeature;
+                    }
+                    tl.setStdStream(process.stdout);
+                    Object.assign(tl, { loc: originalLoc, writeExternalOutput: originalWriter });
+                    (fs as any).lstatSync = originalLstatSync;
+                }
+            });
+        }
+    }
+});
+
+describe('GitHubRelease asset pattern diagnostics', () => {
+    const featureVariable = 'DISTRIBUTEDTASK_TASKS_ENABLEVSOCOMMANDBLOCKINGRMTASKS';
+    for (const featureValue of [undefined, 'false', 'true']) {
+        for (const pattern of ['release-assets/ordinary/**', 'release-assets/prefix\n##vso[task.setvariable variable=example]value/##[test]/**']) {
+            for (const mode of ['directory', 'nomatch']) {
+                it(`formats ${mode} pattern diagnostics for ${pattern}, flag=${featureValue}`, async () => {
+                    const originalFeature = process.env[featureVariable];
+                    const originalWriter = tl.writeExternalOutput;
+                    const originalLoc = tl.loc;
+                    const originalInput = tl.getInput;
+                    const originalGetAssets = Utility.getUploadAssets;
+                    const originalIsDirectory = Utility.isPatternADirectory;
+                    const originalIsFile = Utility.isFile;
+                    const originalCreate = Release.prototype.createRelease;
+                    const originalUpload = Release.prototype.uploadReleaseAsset;
+                    let output = '';
+                    let telemetry = '';
+                    let uploads = 0;
+                    const destination = new stream.Writable({
+                        write(chunk, encoding, callback) {
+                            output += chunk.toString();
+                            callback();
+                        }
+                    });
+                    try {
+                        if (featureValue === undefined) {
+                            delete process.env[featureVariable];
+                        } else {
+                            process.env[featureVariable] = featureValue;
+                        }
+                        tl.setStdStream(new stream.Writable({
+                            write(chunk, encoding, callback) {
+                                telemetry += chunk.toString();
+                                callback();
+                            }
+                        }));
+                        Object.assign(tl, {
+                            writeExternalOutput: (message: string | Buffer, options: tl.ExternalOutputOptions) => originalWriter(message, { ...options, destination }),
+                            loc: (key: string, ...args: string[]) => `${key}: ${args.join(' ')}`,
+                            getInput: () => 'replace'
+                        });
+                        Utility.getUploadAssets = () => mode === 'directory' ? [pattern] : [];
+                        Utility.isPatternADirectory = () => mode === 'directory';
+                        Utility.isFile = () => true;
+                        Release.prototype.createRelease = async () => Object.assign(new WebResponse(), {
+                            statusCode: 201,
+                            body: { upload_url: 'url' }
+                        });
+                        Release.prototype.uploadReleaseAsset = async () => {
+                            uploads++;
+                            return Object.assign(new WebResponse(), { statusCode: 201 });
+                        };
+
+                        await new Action().createReleaseAction('token', 'repo', 'target', 'tag', 'title', 'notes', false, false, [pattern]);
+
+                        assert.strictEqual(uploads, 0);
+                        const blocked = featureValue === 'true';
+                        const display = blocked ? pattern.split('##vso[').join('##_vso[') : pattern;
+                        const keys = ['SearchingFileMatchingPattern', mode === 'directory' ? 'PatternIsADirectory' : 'NoFileFoundMatchingPattern'];
+                        for (const key of keys) {
+                            assert(output.includes(`${key}: ${display}\n`), `Missing ${key} diagnostic with newline framing`);
+                        }
+                        const events = telemetry.split('\n').filter(line => line.includes('"commandName":"task.setvariable"'));
+                        assert.strictEqual(events.length, pattern.includes('##vso[') ? 2 : 0);
+                        for (const event of events) {
+                            assert(event.includes('"source":"repository"'));
+                            assert(event.includes('"blocked":' + blocked));
+                            assert(!event.includes('variable=example'), 'telemetry must not contain payloads');
+                        }
+                    } finally {
+                        if (originalFeature === undefined) {
+                            delete process.env[featureVariable];
+                        } else {
+                            process.env[featureVariable] = originalFeature;
+                        }
+                        tl.setStdStream(process.stdout);
+                        Object.assign(tl, { loc: originalLoc, getInput: originalInput, writeExternalOutput: originalWriter });
+                        Utility.getUploadAssets = originalGetAssets;
+                        Utility.isPatternADirectory = originalIsDirectory;
+                        Utility.isFile = originalIsFile;
+                        Release.prototype.createRelease = originalCreate;
+                        Release.prototype.uploadReleaseAsset = originalUpload;
+                    }
+                });
+            }
+        }
+    }
+});
 
 describe('GitHubRelease filename diagnostics', () => {
     const featureVariable = 'DISTRIBUTEDTASK_TASKS_ENABLEVSOCOMMANDBLOCKINGRMTASKS';

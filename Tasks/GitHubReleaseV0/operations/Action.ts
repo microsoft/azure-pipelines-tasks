@@ -168,19 +168,19 @@ export class Action {
     }
 
     private async _uploadAssetsForGivenPattern(githubEndpointToken: string, repositoryName: string, uploadUrl: string, existingAssets: any[], pattern: string, assetUploadMode: string): Promise<void> {
-        console.log(tl.loc("SearchingFileMatchingPattern", pattern));
+        Utility.logRepositoryMessage(tl.loc("SearchingFileMatchingPattern", pattern));
             
         let assets: string[] = Utility.getUploadAssets(pattern) || [];
 
         if (Utility.isPatternADirectory(assets, pattern)) {
-            console.log(tl.loc("PatternIsADirectory", pattern));
+            Utility.logRepositoryMessage(tl.loc("PatternIsADirectory", pattern));
             return;
         }
         
         assets = assets.filter(asset => Utility.isFile(asset));
 
         if (assets.length === 0) {
-            console.log(tl.loc("NoFileFoundMatchingPattern", pattern));
+            Utility.logRepositoryMessage(tl.loc("NoFileFoundMatchingPattern", pattern));
             return;
         }
         

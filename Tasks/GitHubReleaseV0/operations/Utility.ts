@@ -90,7 +90,7 @@ export class Utility {
         if (releaseNotesSource === ReleaseNotesSelectionMode.file) {
 
             if (fs.lstatSync(path.resolve(releaseNotesFile)).isDirectory()) {
-                console.log(tl.loc("ReleaseNotesFileIsDirectoryError", releaseNotesFile));
+                Utility.logRepositoryMessage(tl.loc("ReleaseNotesFileIsDirectoryError", releaseNotesFile));
             }
             else {
                 releaseNote = fs.readFileSync(releaseNotesFile).toString();
