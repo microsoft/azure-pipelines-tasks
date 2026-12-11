@@ -1,8 +1,14 @@
 import * as path from 'path';
 import * as assert from 'assert';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as ttm from 'azure-pipelines-task-lib/mock-test';
 import tl = require('azure-pipelines-task-lib');
 import * as shared from './TestShared';
+import * as tr from 'azure-pipelines-task-lib/toolrunner';
+import * as Q from 'q';
+import { Writable } from 'stream';
+import ClusterConnection from '../src/clusterconnection';
 
 describe('Kubernetes Suite', function() {
     this.timeout(30000);
@@ -532,6 +538,258 @@ describe('Kubernetes Suite', function() {
         assert(tr.stderr.length == 0 || tr.errorIssues.length, 'should not have written to stderr');
         assert(tr.stdout.indexOf(`[command]kubectl --kubeconfig ${shared.formatPath("newUserDir/config")} logs nginx`) != -1, "kubectl logs should run");
         console.log(tr.stderr);
+    });
+
+    describe('kubectl output handling', function () {
+        // Mirrors the agent: only the first logging-command marker on a line is parsed as a command.
+        function variablesSetBy(output: string): string[] {
+            const variables: string[] = [];
+            for (const line of output.split(/\r\n|\r|\n/)) {
+                const start = line.indexOf('##vso[');
+                const end = start < 0 ? -1 : line.indexOf(']', start);
+                if (end < 0) {
+                    continue;
+                }
+                const header = line.substring(start + '##vso['.length, end);
+                const space = header.indexOf(' ');
+                if (space < 0 || header.substring(0, space).toLowerCase() !== 'task.setvariable') {
+                    continue;
+                }
+                header.substring(space + 1).split(';').forEach(property => {
+                    const [key, value] = property.split('=');
+                    if (key && key.toLowerCase() === 'variable' && value) {
+                        variables.push(value);
+                    }
+                });
+            }
+            return variables;
+        }
+
+        function syntheticVariablesSetBy(runner: ttm.MockTestRunner): string[] {
+            return variablesSetBy(runner.stdout + '\n' + runner.stderr).filter(name => name.startsWith(shared.SyntheticMarkerPrefix));
+        }
+
+        function displayedAsText(id: string): string {
+            return shared.syntheticMarker(id).replace(/##vso\[/g, '##_vso[');
+        }
+
+        async function runTask(): Promise<ttm.MockTestRunner> {
+            const runner = new ttm.MockTestRunner(path.join(__dirname, 'TestSetup.js'));
+            await runner.runAsync();
+            return runner;
+        }
+
+        it('displays logging commands in kubectl logs output as text', async () => {
+            process.env[shared.TestEnvVars.command] = shared.Commands.logs;
+            process.env[shared.TestEnvVars.arguments] = 'injected-pod';
+            const runner = await runTask();
+
+            assert(runner.succeeded, 'task should have succeeded');
+            assert(runner.invokedToolCount == 1, 'should have invoked tool one time. actual: ' + runner.invokedToolCount);
+            assert(syntheticVariablesSetBy(runner).length == 0, 'kubectl output must not set pipeline variables');
+            assert(runner.stdout.indexOf(displayedAsText('LOG')) != -1, 'a marker at the start of a line must be displayed as text');
+            assert(runner.stdout.indexOf(displayedAsText('MIDLINE')) != -1, 'a marker inside a line must be displayed as text');
+            assert(runner.stdout.indexOf('ordinary pod log line 1') != -1 && runner.stdout.indexOf('ordinary pod log line 2') != -1, 'ordinary log lines must be preserved');
+        });
+
+        it('displays logging commands in a kubectl get event row as text', async () => {
+            process.env[shared.TestEnvVars.command] = shared.Commands.get;
+            process.env[shared.TestEnvVars.arguments] = 'event injected-event';
+            const runner = await runTask();
+
+            assert(runner.succeeded, 'task should have succeeded');
+            assert(syntheticVariablesSetBy(runner).length == 0, 'kubectl output must not set pipeline variables');
+            assert(runner.stdout.indexOf(`deploy note ${displayedAsText('EVENT')}`) != -1, 'the event row must be displayed with its marker as text');
+        });
+
+        it('displays logging commands from a failing kubectl command as text, including the error replay', async () => {
+            process.env[shared.TestEnvVars.command] = shared.Commands.get;
+            process.env[shared.TestEnvVars.arguments] = 'pod injected-missing';
+            const runner = await runTask();
+
+            assert(runner.failed, 'task should have failed');
+            assert(syntheticVariablesSetBy(runner).length == 0, 'kubectl output must not set pipeline variables');
+            assert(runner.errorIssues.some(issue => issue.indexOf(displayedAsText('ERROR')) != -1), 'the replayed error must display the marker as text');
+        });
+
+        it('keeps the raw kubectl output in the kubectlOutput variable while displaying it as text', async () => {
+            process.env[shared.TestEnvVars.command] = shared.Commands.get;
+            process.env[shared.TestEnvVars.arguments] = 'pod injected-output';
+            process.env[shared.TestEnvVars.kubectlOutput] = shared.KubectlOutputVariable;
+            const runner = await runTask();
+
+            assert(runner.succeeded, 'task should have succeeded');
+            assert(syntheticVariablesSetBy(runner).length == 0, 'kubectl output must not set pipeline variables');
+            assert(runner.stdout.indexOf(displayedAsText('OUTPUT')) != -1, 'displayed output must show the marker as text');
+            const prefix = `##vso[task.setvariable variable=${shared.KubectlOutputVariable};`;
+            const published = runner.stdout.split(/\r?\n/).filter(line => line.startsWith(prefix));
+            assert(published.length == 1, 'the output variable should be published once. actual: ' + published.length);
+            const value = published[0].substring(published[0].indexOf(']') + 1)
+                .replace(/%0D/g, '\r')
+                .replace(/%0A/g, '\n')
+                .replace(/%AZP25/g, '%');
+            assert(value === shared.KubectlOutputWithMarker, 'the output variable must keep the raw kubectl output');
+        });
+
+        it('displays logging commands in secret creation output as text and keeps silent calls silent', async () => {
+            process.env[shared.TestEnvVars.command] = '';
+            process.env[shared.TestEnvVars.secretName] = 'injected-secret';
+            process.env[shared.TestEnvVars.secretType] = 'generic';
+            process.env[shared.TestEnvVars.secretArguments] = '--from-literal=key1=value1';
+            const runner = await runTask();
+
+            assert(runner.succeeded, 'task should have succeeded');
+            assert(runner.invokedToolCount == 1, 'only the secret creation should be displayed. actual: ' + runner.invokedToolCount);
+            assert(syntheticVariablesSetBy(runner).length == 0, 'kubectl output must not set pipeline variables');
+            assert(runner.stdout.indexOf(displayedAsText('SECRET')) != -1, 'secret creation output must display the marker as text');
+            assert(runner.stdout.indexOf(shared.SyntheticMarkerPrefix + 'SILENT') == -1, 'silent kubectl output must not be displayed');
+        });
+
+        it('displays logging commands in configmap output as text, including a failed silent lookup', async () => {
+            process.env[shared.TestEnvVars.command] = '';
+            process.env[shared.TestEnvVars.configMapName] = 'injected-configmap';
+            process.env[shared.TestEnvVars.configMapArguments] = '--from-literal=key1=value1';
+            const runner = await runTask();
+
+            assert(runner.succeeded, 'task should have succeeded');
+            assert(syntheticVariablesSetBy(runner).length == 0, 'kubectl output must not set pipeline variables');
+            assert(runner.errorIssues.some(issue => issue.indexOf(displayedAsText('LOOKUP')) != -1), 'the replayed lookup error must display the marker as text');
+            assert(runner.stdout.indexOf(displayedAsText('CONFIGMAP')) != -1, 'configmap creation output must display the marker as text');
+        });
+    });
+});
+
+describe('kubectl external-output filtering', function () {
+    this.timeout(10000);
+    const marker = '##vso[task.setvariable variable=kubectlTest]value';
+    const filteredMarker = '##_vso[task.setvariable variable=kubectlTest]value';
+    const outputFixture = path.join(__dirname, 'OutputFixture.js');
+    let taskLog: string;
+    let previousTempDirectory: string | undefined;
+    let tempDirectory: string;
+
+    class RecordingToolRunner extends tr.ToolRunner {
+        public execOptions: tr.IExecOptions;
+        public exec(options?: tr.IExecOptions): Q.Promise<number> {
+            this.execOptions = options;
+            return Q.resolve(0);
+        }
+    }
+
+    function capture(write: (text: string) => void): Writable {
+        return new Writable({
+            write(chunk, encoding, callback) {
+                write(chunk.toString());
+                callback();
+            }
+        });
+    }
+
+    // ClusterConnection creates its working folder under the agent temp directory.
+    before(() => {
+        previousTempDirectory = process.env['AGENT_TEMPDIRECTORY'];
+        tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'kubernetesv0-'));
+        process.env['AGENT_TEMPDIRECTORY'] = tempDirectory;
+    });
+
+    after(() => {
+        fs.rmSync(tempDirectory, { recursive: true, force: true });
+        if (previousTempDirectory === undefined) {
+            delete process.env['AGENT_TEMPDIRECTORY'];
+        } else {
+            process.env['AGENT_TEMPDIRECTORY'] = previousTempDirectory;
+        }
+    });
+
+    beforeEach(() => {
+        taskLog = '';
+        tl.setStdStream(capture(text => taskLog += text));
+    });
+
+    afterEach(() => {
+        tl.setStdStream(process.stdout);
+    });
+
+    it('filters external output when no execution options are supplied', async () => {
+        const runner = new RecordingToolRunner(process.execPath);
+        await new ClusterConnection().execCommand(runner);
+        assert.deepStrictEqual(runner.execOptions.externalOutput, { source: 'childProcess' });
+    });
+
+    it('preserves execution options and custom streams without mutating the caller options', async () => {
+        const connection = new ClusterConnection();
+        const runner = new RecordingToolRunner(process.execPath);
+        const options: tr.IExecOptions = {
+            cwd: process.cwd(),
+            env: { KUBECTL_TEST_ENVIRONMENT: 'value' },
+            failOnStdErr: true,
+            ignoreReturnCode: true,
+            outStream: capture(() => {}),
+            errStream: capture(() => {})
+        };
+        await connection.execCommand(runner, options);
+        assert.deepStrictEqual(runner.execOptions, { ...options, externalOutput: { source: 'childProcess' } });
+        assert.strictEqual(options.externalOutput, undefined);
+    });
+
+    it('leaves silent execution options unchanged', async () => {
+        const runner = new RecordingToolRunner(process.execPath);
+        const options: tr.IExecOptions = { silent: true, failOnStdErr: false, ignoreReturnCode: true };
+        await new ClusterConnection().execCommand(runner, options);
+        assert.strictEqual(runner.execOptions, options);
+        assert.strictEqual(options.externalOutput, undefined);
+    });
+
+    it('filters displayed stdout while keeping raw stdout events', async () => {
+        let display = '';
+        let raw = '';
+        const runner = new tr.ToolRunner(process.execPath);
+        runner.arg(outputFixture);
+        runner.arg(['outln:plain text', 'out:' + marker.substring(0, 3), 'pause', 'outln:' + marker.substring(3)]);
+        runner.on('stdout', data => raw += data.toString());
+        await new ClusterConnection().execCommand(runner, { outStream: capture(text => display += text) });
+        const outputLines = display.split(/\r?\n/).filter(line => !line.startsWith('[command]'));
+        assert(raw.includes(marker), 'programmatic stdout must remain unchanged');
+        assert(outputLines.includes('plain text'), 'ordinary output must be preserved');
+        assert(!display.includes(marker), 'displayed stdout must be filtered');
+        assert(outputLines.filter(line => line.includes(filteredMarker)).length == 1, 'the stdout marker must be displayed as text');
+    });
+
+    it('filters displayed stderr and the command line', async () => {
+        let display = '';
+        const runner = new tr.ToolRunner(process.execPath);
+        runner.arg(outputFixture).arg('errln:' + marker);
+        await new ClusterConnection().execCommand(runner, { outStream: capture(text => display += text) });
+        const lines = display.split(/\r?\n/);
+        const commandLine = lines.find(line => line.startsWith('[command]'));
+        assert(commandLine && commandLine.includes(filteredMarker), 'the command line must be displayed with the marker as text');
+        assert(!display.includes(marker), 'the command line and stderr must be filtered');
+        assert(lines.filter(line => !line.startsWith('[command]') && line.includes(filteredMarker)).length == 1, 'the stderr marker must be displayed as text');
+    });
+
+    [false, true].forEach(silent => {
+        it(`filters failure replay (silent=${silent})`, async () => {
+            let display = '';
+            const runner = new tr.ToolRunner(process.execPath);
+            runner.arg(outputFixture).arg('errln:' + marker);
+            await assert.rejects(async () => {
+                await new ClusterConnection().execCommand(runner, {
+                    silent,
+                    failOnStdErr: true,
+                    outStream: capture(text => display += text),
+                    errStream: capture(text => display += text)
+                });
+            }, /STDERR/);
+            assert(taskLog.includes('##vso[task.issue'), 'stderr replay must remain a task-owned error');
+            assert(!taskLog.includes(marker), 'failure replay must be filtered');
+            assert(taskLog.includes(filteredMarker));
+            if (silent) {
+                assert(display.length === 0, 'silent execution must remain silent');
+            } else {
+                assert(!display.includes(marker));
+                assert(display.split(/\r?\n/).some(line => !line.startsWith('[command]') && line.includes(filteredMarker)), 'replayed stderr must be displayed as text');
+            }
+        });
     });
 });
 
