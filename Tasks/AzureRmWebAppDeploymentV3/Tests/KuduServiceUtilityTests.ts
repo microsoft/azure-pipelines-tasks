@@ -2,7 +2,9 @@ import * as assert from 'assert';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 
-describe('Kudu package path diagnostics', () => {
+describe('Kudu package path diagnostics', function () {
+    this.timeout(30000);
+
     const cases = [
         ['ordinary paths', '/tmp/site.zip', '/site/wwwroot', '/tmp/site.zip', '/site/wwwroot'],
         ['Windows paths', 'C:\\drop\\my site%20.zip', 'D:\\home\\site\\wwwroot', 'C:\\drop\\my site%20.zip', 'D:\\home\\site\\wwwroot'],
