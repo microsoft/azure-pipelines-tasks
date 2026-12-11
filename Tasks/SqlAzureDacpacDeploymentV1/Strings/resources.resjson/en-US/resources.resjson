@@ -72,6 +72,7 @@
   "loc.messages.SAD_SetOutputVariable": "Setting output variable '{0}' to '{1}'",
   "loc.messages.SAD_TemporaryInlineSqlFile": "Temporary inline SQL file: {0}",
   "loc.messages.SAD_GeneratedFile": "Generated file {0}. Uploading file to the logs.",
+  "loc.messages.SAD_GeneratedFileNotUploaded": "Generated file {0}. The file contains database data, so it is not uploaded to the logs. To keep it, publish the file from the 'SqlDeploymentOutputFile' output variable, for example with a Publish Pipeline Artifact step.",
   "loc.messages.SAD_InvalidPublishOption": "Invalid option selected for the publish action: {0}",
   "loc.messages.SAD_DacpacFilePath": "DACPAC file path:",
   "loc.messages.SAD_BacpacFilePath": "BACPAC file path:",
