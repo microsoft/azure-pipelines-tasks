@@ -274,6 +274,23 @@ export function runSanitizeTests() {
                 }
             });
 
+            it(`Should fully redact overlapping secrets in diagnostics with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const diagnostic = 'credential##vso[task.debug]detail';
+                const originalVariables = tl.getVariables;
+                try {
+                    (tl as any).getVariables = () => [
+                        { name: 'first', value: 'credential##', secret: true },
+                        { name: 'second', value: '##vso[task.debug]', secret: true }
+                    ];
+                    assert.strictEqual(sanitizeForLoggingCommandIfEnabled(diagnostic),
+                        disabled === 'true' ? diagnostic : '***detail');
+                } finally {
+                    (tl as any).getVariables = originalVariables;
+                }
+            });
+
             it(`Should preserve mixed secret marker spellings with kill switch ${disabled}`, () => {
                 if (disabled === undefined) { delete process.env[flag]; }
                 else { process.env[flag] = disabled; }
@@ -348,6 +365,30 @@ export function runSanitizeTests() {
                     (tl as any).getEndpointAuthorizationParameter = originalEndpoint;
                     (tl as any).getVariables = originalVariables;
                     (tl as any).command = originalCommand;
+                }
+            });
+
+            it(`Should redact a resolved endpoint secret bordering a later marker with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const endpointSecret = 'SYNTHETIC_endpointCredential##';
+                const diagnostic = `${endpointSecret}vso[task.debug]detail`;
+                const originalEndpoint = tl.getEndpointAuthorizationParameter;
+                const originalVariables = tl.getVariables;
+                const group: any = Object.create(ResourceGroup.prototype);
+                group.taskParameters = {
+                    overrideParameters: '-credential $servicePrincipalKey',
+                    addSpnToEnvironment: true
+                };
+                try {
+                    (tl as any).getEndpointAuthorizationParameter = () => endpointSecret;
+                    (tl as any).getVariables = () => [];
+                    group.updateOverrideParameters({ parameters: { credential: { type: 'string' } } }, {});
+                    assert.strictEqual(sanitizeForLoggingCommandIfEnabled(diagnostic),
+                        disabled === 'true' ? diagnostic : '***vso[task.debug]detail');
+                } finally {
+                    (tl as any).getEndpointAuthorizationParameter = originalEndpoint;
+                    (tl as any).getVariables = originalVariables;
                 }
             });
 

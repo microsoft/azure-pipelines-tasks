@@ -14,7 +14,7 @@ import { filterExternalOutput } from "azure-pipelines-task-lib/externaloutput";
 import { IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
 import { setAzureCloudBasedOnServiceEndpoint, loginAzureRM } from 'azure-pipelines-tasks-azure-arm-rest/azCliUtility';
 import { v4 as uuidv4 } from "uuid";
-import { getSecretRepresentations, isLogSanitizationEnabled, registerTransformedSecretAliases, sanitizeForLoggingCommandIfEnabled } from "./sanitize";
+import { getSecretRepresentations, isLogSanitizationEnabled, protectEndpointSecret, redactSecrets, registerTransformedSecretAliases, sanitizeForLoggingCommandIfEnabled } from "./sanitize";
 
 var hm = require("typed-rest-client/HttpClient");
 
@@ -361,18 +361,13 @@ class Utils {
         var overrideParameters: NameValuePair[] = PowerShellParameters.parse(taskParameters.overrideParameters, true, "\\");
         for (var overrideParameter of overrideParameters) {
             tl.debug("Overriding key: " + sanitizeForLoggingCommandIfEnabled(overrideParameter.name));
-            let isSecretParameter = false;
             if (taskParameters.addSpnToEnvironment) {
                 if (overrideParameter.value === "$servicePrincipalId") {
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(taskParameters.connectedService, 'serviceprincipalid', true);
                 }
                 if (overrideParameter.value === "$servicePrincipalKey") {
-                    isSecretParameter = true;
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(taskParameters.connectedService, 'serviceprincipalkey', false);
-                    registerTransformedSecretAliases(
-                        secret => secret.replace(/#+vso\[/gi, '#vso['),
-                        overrideParameter.value,
-                        overrideParameter.value);
+                    protectEndpointSecret(overrideParameter.value);
                 }
             }
 
@@ -384,8 +379,7 @@ class Utils {
                     overrideParameter.value = this.castToType(overrideParameter.value, template.parameters[overrideParameter.name].type);
                 }
             } catch (error) {
-                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("ErrorWhileParsingParameter", overrideParameter.name, error.toString()),
-                    isSecretParameter ? overrideParameter.value : undefined));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("ErrorWhileParsingParameter", overrideParameter.name, error.toString())));
             }
             parameters[overrideParameter.name] = {
                 value: overrideParameter.value
@@ -437,7 +431,7 @@ class Utils {
 
     private static escapeBlockCharacters(str: string): string {
         const transform = (value: string) => value.replace(/[\[]/g, '$&[]');
-        registerTransformedSecretAliases(transform, undefined, str);
+        registerTransformedSecretAliases(transform, str);
         return transform(str);
     }
 
@@ -562,42 +556,20 @@ class Utils {
         const runner = tl.tool(azureCliPath);
         runner.arg(protectedArgs);
         const toolArgs = (runner as any).args as string[];
-        const secrets = getSecretRepresentations(undefined, secret => toolArgs
+        const secrets = getSecretRepresentations(secret => toolArgs
             .filter(arg => arg.includes(secret))
             .map(arg => process.platform === "win32"
                 ? (runner as any)._windowsQuoteCmdArg(arg)
                 : arg));
         // Match on bytes so masking does not re-encode unrelated CLI output.
         const byteSecrets = secrets.map(secret => Buffer.from(secret).toString("latin1"));
-        // Merge every match, including overlapping secrets, so no secret survives a partial redaction.
-        const redact = (text: string): string => {
-            const ranges: [number, number][] = [];
-            for (const secret of byteSecrets) {
-                for (let index = text.indexOf(secret); index >= 0; index = text.indexOf(secret, index + 1)) {
-                    ranges.push([index, index + secret.length]);
-                }
-            }
-            ranges.sort((left, right) => left[0] - right[0]);
-            let result = "";
-            let position = 0;
-            for (let i = 0; i < ranges.length;) {
-                const start = ranges[i][0];
-                let end = ranges[i][1];
-                for (i++; i < ranges.length && ranges[i][0] <= end; i++) {
-                    end = Math.max(end, ranges[i][1]);
-                }
-                result += text.substring(position, start) + "***";
-                position = end;
-            }
-            return result + text.substring(position);
-        };
         const externalOutput = { source: "childProcess" } as const;
         // Redact before neutralizing markers: "##_vso[" would split a secret that borders a marker.
         // ToolRunner.execSync writes each stream in one chunk, so a secret never spans writes.
         const displayStream = (destination: Writable) => new Writable({
             write(chunk: Buffer, _encoding, done) {
                 const redacted = byteSecrets.length
-                    ? Buffer.from(redact(chunk.toString("latin1")), "latin1")
+                    ? Buffer.from(redactSecrets(chunk.toString("latin1"), byteSecrets), "latin1")
                     : chunk;
                 destination.write(filterExternalOutput(redacted, externalOutput));
                 done();

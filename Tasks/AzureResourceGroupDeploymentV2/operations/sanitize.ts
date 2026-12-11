@@ -56,13 +56,22 @@ export function isLogSanitizationEnabled(): boolean {
     return !tl.getPipelineFeature("DisableArmTemplateLogSanitization");
 }
 
-function getSecretRepresentations(additionalSecret?: string, additionalRepresentations?: (secret: string) => string[]): string[] {
+// Endpoint credentials are not job variables, so later diagnostics need the ones the task resolved.
+const endpointSecrets = new Set<string>();
+
+export function protectEndpointSecret(secret: string): void {
+    if (!isLogSanitizationEnabled() || !secret) {
+        return;
+    }
+    endpointSecrets.add(secret);
+    registerTransformedSecretAliases(value => value.replace(vsoCommandPattern, '#vso['), secret);
+}
+
+function getSecretRepresentations(): string[] {
     const secrets = tl.getVariables()
         .filter(variable => variable.secret)
-        .map(variable => variable.value);
-    if (additionalSecret) {
-        secrets.push(additionalSecret);
-    }
+        .map(variable => variable.value)
+        .concat([...endpointSecrets]);
 
     const representations = new Set<string>();
     for (const secret of secrets) {
@@ -74,37 +83,46 @@ function getSecretRepresentations(additionalSecret?: string, additionalRepresent
         if (encoded) {
             representations.add(encoded.substring(1, encoded.length - 1));
         }
-        if (additionalRepresentations) {
-            for (const representation of additionalRepresentations(secret)) {
-                if (representation) {
-                    representations.add(representation);
-                }
-            }
-        }
     }
     return [...representations];
 }
 
-function redactKnownSecretRepresentations(value: string, additionalSecret?: string): string {
-    const representations = getSecretRepresentations(additionalSecret)
-        .sort((left, right) => right.length - left.length);
-    return representations.reduce(
-        (redacted, representation) => redacted.split(representation).join('***'),
-        value);
+/**
+ * Replaces every occurrence of the given secrets with '***'. Overlapping matches are merged
+ * into one span, so redacting one secret can never leave part of another visible.
+ */
+function redactSecrets(text: string, secrets: string[]): string {
+    const ranges: [number, number][] = [];
+    for (const secret of secrets.filter(secret => secret)) {
+        for (let index = text.indexOf(secret); index >= 0; index = text.indexOf(secret, index + 1)) {
+            ranges.push([index, index + secret.length]);
+        }
+    }
+    ranges.sort((left, right) => left[0] - right[0]);
+    let result = '';
+    let position = 0;
+    for (let i = 0; i < ranges.length;) {
+        const start = ranges[i][0];
+        let end = ranges[i][1];
+        for (i++; i < ranges.length && ranges[i][0] <= end; i++) {
+            end = Math.max(end, ranges[i][1]);
+        }
+        result += text.substring(position, start) + '***';
+        position = end;
+    }
+    return result + text.substring(position);
 }
 
 export function registerTransformedSecretAliases(
     transform: (value: string) => string,
-    additionalSecret?: string,
-    displayedText?: string,
-    additionalRepresentations?: (secret: string) => string[]
+    displayedText?: string
 ): void {
     if (!isLogSanitizationEnabled()) {
         return;
     }
 
     const registered = new Set<string>();
-    for (const representation of getSecretRepresentations(additionalSecret, additionalRepresentations)) {
+    for (const representation of getSecretRepresentations()) {
         if (displayedText !== undefined &&
             !displayedText.includes(representation)) {
             continue;
@@ -117,7 +135,7 @@ export function registerTransformedSecretAliases(
     }
 }
 
-export function sanitizeForLoggingCommandIfEnabled<T>(value: T, additionalSecret?: string): T | string {
+export function sanitizeForLoggingCommandIfEnabled<T>(value: T): T | string {
     if (!isLogSanitizationEnabled() || value === null || value === undefined) {
         return value;
     }
@@ -126,10 +144,6 @@ export function sanitizeForLoggingCommandIfEnabled<T>(value: T, additionalSecret
     if (sanitized === text) {
         return sanitized;
     }
-    registerTransformedSecretAliases(
-        secret => secret.replace(vsoCommandPattern, '#vso['),
-        additionalSecret,
-        text);
-    return redactKnownSecretRepresentations(text, additionalSecret)
-        .replace(vsoCommandPattern, '#vso[');
+    registerTransformedSecretAliases(secret => secret.replace(vsoCommandPattern, '#vso['), text);
+    return redactSecrets(text, getSecretRepresentations()).replace(vsoCommandPattern, '#vso[');
 }

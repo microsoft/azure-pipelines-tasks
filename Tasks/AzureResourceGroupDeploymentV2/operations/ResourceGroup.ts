@@ -10,7 +10,7 @@ import winRM = require("./WinRMExtensionHelper");
 import dgExtensionHelper = require("./DeploymentGroupExtensionHelper");
 import { PowerShellParameters, NameValuePair } from "./ParameterParser";
 import utils = require("./Utils");
-import { registerTransformedSecretAliases, sanitizeAzureResourceNameForLog, sanitizeForLoggingCommand, sanitizeForLoggingCommandIfEnabled, wasTruncatedByLegacyCommandFormat } from "./sanitize";
+import { protectEndpointSecret, registerTransformedSecretAliases, sanitizeAzureResourceNameForLog, sanitizeForLoggingCommand, sanitizeForLoggingCommandIfEnabled, wasTruncatedByLegacyCommandFormat } from "./sanitize";
 import { canEmitSafeOutputVariables } from "./agentCompatibility";
 import fileEncoding = require('./FileEncoding');
 import { ParametersFileObject, TemplateObject, ParameterValue } from "../models/Types";
@@ -328,26 +328,20 @@ export class ResourceGroup {
         var overrideParameters: NameValuePair[] = PowerShellParameters.parse(this.taskParameters.overrideParameters, true, "\\");
         for (var overrideParameter of overrideParameters) {
             tl.debug("Overriding key: " + sanitizeForLoggingCommandIfEnabled(overrideParameter.name));
-            let isSecretParameter = false;
             if (this.taskParameters.addSpnToEnvironment) {
                 if (overrideParameter.value === "$servicePrincipalId") {
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(this.taskParameters.connectedService, 'serviceprincipalid', true);
                 }
                 if (overrideParameter.value === "$servicePrincipalKey") {
-                    isSecretParameter = true;
                     overrideParameter.value = tl.getEndpointAuthorizationParameter(this.taskParameters.connectedService, 'serviceprincipalkey', false);
-                    registerTransformedSecretAliases(
-                        secret => secret.replace(/#+vso\[/gi, '#vso['),
-                        overrideParameter.value,
-                        overrideParameter.value);
+                    protectEndpointSecret(overrideParameter.value);
                 }
             }
 
             try {
                 overrideParameter.value = this.castToType(overrideParameter.value, template.parameters[overrideParameter.name].type);
             } catch (error) {
-                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("ErrorWhileParsingParameter", overrideParameter.name, error.toString()),
-                    isSecretParameter ? overrideParameter.value : undefined));
+                console.log(sanitizeForLoggingCommandIfEnabled(tl.loc("ErrorWhileParsingParameter", overrideParameter.name, error.toString())));
             }
             parameters[overrideParameter.name] = {
                 value: overrideParameter.value
@@ -672,7 +666,7 @@ export class ResourceGroup {
 
     private escapeBlockCharacters(str: string): string {
         const transform = (value: string) => value.replace(/[\[]/g, '$&[]');
-        registerTransformedSecretAliases(transform, undefined, str);
+        registerTransformedSecretAliases(transform, str);
         return transform(str);
     }
 
