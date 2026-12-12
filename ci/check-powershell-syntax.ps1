@@ -4,8 +4,8 @@ param([String]$pathToBuiltTasks)
 # Install helper modules from the public Azure DevOps Artifacts feed using
 # PSResourceGet. The feed proxies PowerShell Gallery packages and only exposes versions
 # already saved to the feed, so an unpinned install resolves to the latest saved version.
-$AdoFeedName = "PipelineTools_PublicPackages"
-$AdoFeedSource = "https://pkgs.dev.azure.com/mseng/PipelineTools/_packaging/PipelineTools_PublicPackages/nuget/v3/index.json"
+$AdoFeedName = "tasks"
+$AdoFeedSource = "https://pkgs.dev.azure.com/artifacts-public/AzurePipelines/_packaging/tasks/nuget/v3/index.json"
 $AdoFeedRegistered = $false
 
 function Register-AdoFeed() {
