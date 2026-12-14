@@ -10,6 +10,8 @@ const DockerfilePath: string = shared.formatPath("a/w/Dockerfile");
 const BuildctlDockerfilePath: string = `"F:\\a\\w\\meta\\"`;
 const BuildctlContextPath: string = `"F:\\a\\w\\context"`;
 const DockerfilePath2: string = shared.formatPath("a/w/meta/Dockerfile");
+const BuildctlBuildCommand: string = `buildctl build --frontend=dockerfile.v0 --local=context=F:\\a\\w\\context --local=dockerfile=F:\\a\\w\\meta\\`;
+const BuildctlBuildAndPushCommand: string = `${BuildctlBuildCommand} --exporter=image --exporter-opt=name=testuser/testrepo:11 --exporter-opt=push=true`;
 const BuildContextPath: string = shared.formatPath("a/w");
 const BuildContextPath2: string = shared.formatPath("a/w/context");
 const BuildContextPath3: string = shared.formatPath("a/w/context");
@@ -124,7 +126,7 @@ a.find[`${DefaultWorkingDirectory}`] = [
     `${DockerfilePath}`
 ]
 
-a.exec[`buildctl build --frontend=dockerfile.v0 --local=context=F:\\a\\w\\context --local=dockerfile=F:\\a\\w\\meta\\`] = {
+a.exec[BuildctlBuildCommand] = {
     "code": 0,
     "stdout": "successfully built image using buildctl"
 };
@@ -199,7 +201,7 @@ a.exec[`docker push testuser/testrepo:tag2`] = {
     "stdout": "successfully pushed testuser/testrepo:tag2."
 };
 
-a.exec[`buildctl build --frontend=dockerfile.v0 --local=context=F:\\a\\w\\context --local=dockerfile=F:\\a\\w\\meta\\ --exporter=image --exporter-opt=name=testuser/testrepo:11 --exporter-opt=push=true`] = {
+a.exec[BuildctlBuildAndPushCommand] = {
     "code": 0,
     "stdout": "successfully built and pushed image using buildctl"
 };
@@ -213,6 +215,17 @@ a.exec[`buildctl build --frontend=dockerfile.v0 --local=context=F:\\a\\w\\** --l
     "code": 0,
     "stdout": "successfully built and pushed image using buildctl for acr"
 };
+
+const buildctlOutputMode = process.env[shared.TestEnvVars.buildctlOutput];
+if (buildctlOutputMode) {
+    const buildctlLoggingCommandAnswer = {
+        "code": buildctlOutputMode === shared.BuildctlOutputModes.loggingCommandsAndFailure ? 1 : 0,
+        "stdout": shared.BuildctlLoggingCommandOutput.stdout,
+        "stderr": shared.BuildctlLoggingCommandOutput.stderr
+    };
+    a.exec[BuildctlBuildCommand] = buildctlLoggingCommandAnswer;
+    a.exec[BuildctlBuildAndPushCommand] = buildctlLoggingCommandAnswer;
+}
 
 tr.setAnswers(<any>a);
 

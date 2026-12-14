@@ -1,10 +1,11 @@
 "use strict";
 
+import { filterExternalOutput } from "azure-pipelines-task-lib/externaloutput";
 import * as tl from "azure-pipelines-task-lib/task";
 import ContainerConnection from "azure-pipelines-tasks-docker-common/containerconnection";
 import * as utils from "./utils";
 import * as Q from 'q';
-import { createSanitizedExecOptions, sanitizeDockerOutput } from "azure-pipelines-tasks-docker-common/dockercommandutils";
+import { createSanitizedExecOptions } from "azure-pipelines-tasks-docker-common/dockercommandutils";
 
 const useDockerSkipRedundantTagFeature = "UseDockerSkipRedundantTag";
 const sanitizeDockerTagLogOutputFeature = "DockerTagSanitizeLogOutput";
@@ -26,7 +27,12 @@ function dockerTag(connection: ContainerConnection, sourceImage: string, targetI
             return Q.resolve();
         }
 
-        console.log(`Skipping tag because ${useDockerSkipRedundantTagFeature} is enabled and source/target are identical: ${sanitizeDockerOutput(sourceImage)}`);
+        const safeImageName = filterExternalOutput(sourceImage, {
+            source: "repository",
+            enableVsoCommands: true,
+            vsoCommandMode: "blockOnly"
+        }).toString("utf8");
+        console.log(`Skipping tag because ${useDockerSkipRedundantTagFeature} is enabled and source/target are identical: ${safeImageName}`);
         return Q.resolve();
     }
 

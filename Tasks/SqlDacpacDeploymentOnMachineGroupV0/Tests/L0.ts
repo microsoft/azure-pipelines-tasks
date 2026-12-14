@@ -54,5 +54,11 @@ describe('SqlDacpacDeploymentOnMachineGroupV0 - Security Functions Suite', funct
         it('Displays a single task error for one caught exception', (done) => {
             psr.run(path.join(__dirname, 'L0TaskErrorOutput.ps1'), done);
         });
+
+        it('Writes database output as plain text on every deployment path', function (done) {
+            // Starts one task process per deployment path and variant.
+            this.timeout(300000);
+            psr.run(path.join(__dirname, 'L0DatabaseOutput.ps1'), done);
+        });
     }
 });

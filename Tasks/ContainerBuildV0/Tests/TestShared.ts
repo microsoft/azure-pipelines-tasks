@@ -6,7 +6,23 @@ export let TestEnvVars = {
     repository: "__repository__",
     dockerFile: "__dockerFile__",
     buildContext: "__buildContext__",
-    tags: "__tags__"
+    tags: "__tags__",
+    buildctlOutput: "__buildctlOutput__"
+};
+
+export let BuildctlOutputModes = {
+    loggingCommands: "loggingCommands",
+    loggingCommandsAndFailure: "loggingCommandsAndFailure"
+};
+
+// buildctl progress output that echoes Dockerfile text containing Azure Pipelines logging commands
+export let BuildctlLoggingCommandOutput = {
+    stdout: "#4 [1/1] COPY [file.txt, /##vso[task.setvariable variable=INJECTED_VARIABLE]injected]",
+    stderr: "#5 0.231 ##vso[task.prependpath]/tmp/injected-bin",
+    injectedCommands: [
+        "task.setvariable variable=INJECTED_VARIABLE]",
+        "task.prependpath]/tmp/injected-bin"
+    ]
 };
 
 export let OperatingSystems = {

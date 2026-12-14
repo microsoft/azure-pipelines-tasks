@@ -697,3 +697,242 @@ describe('AzureContainerApps Docker output filtering', function () {
         }
     }
 });
+
+describe('AzureContainerApps registry login executable resolution', function () {
+    const tl = require('azure-pipelines-task-lib/task');
+    const childProcess = require('child_process');
+    const os = require('os');
+    const { ContainerRegistryHelper } = require('../src/ContainerRegistryHelper');
+    const { Utility } = require('../src/Utility');
+    const fs = require('fs');
+    const dockerName = os.platform() === 'win32' ? 'docker.exe' : 'docker';
+    const resolvedDocker = `/resolved/on/path/${dockerName}`;
+
+    // Replaces the functions the helper uses to find and start tools, runs the test body and always restores them.
+    // docker is started with child_process.execFileSync (its password goes on stdin) and az with tl.execSync.
+    // docker is found with Utility.findFileOnPath on Windows and with tl.which elsewhere.
+    async function withStubbedTools(
+        stubs: { which?: (tool: string) => string, execSync?: (tool: string, args: string[], options: any) => any },
+        body: (recorded: { which: string[], docker: any[], az: any[], errors: string[], warnings: string[] }) => Promise<void> | void) {
+        const original = { which: tl.which, execSync: tl.execSync, error: tl.error, warning: tl.warning, loc: tl.loc, execFileSync: childProcess.execFileSync, findFileOnPath: Utility.prototype.findFileOnPath };
+        const recorded = { which: [] as string[], docker: [] as any[], az: [] as any[], errors: [] as string[], warnings: [] as string[] };
+        const lookup = (tool: string) => {
+            recorded.which.push(tool);
+            return stubs.which ? stubs.which(tool) : resolvedDocker;
+        };
+        tl.which = lookup;
+        Utility.prototype.findFileOnPath = (tool: string) => {
+            try {
+                return lookup(tool);
+            } catch (error) {
+                return undefined;
+            }
+        };
+        tl.execSync = (tool: string, args: string[], options: any) => {
+            recorded.az.push({ tool, args, options });
+            return stubs.execSync ? stubs.execSync(tool, args, options) : { code: 0, stdout: JSON.stringify({ accessToken: 'sample-token' }), stderr: '', error: null };
+        };
+        childProcess.execFileSync = (file: string, args: string[], options: any) => {
+            recorded.docker.push({ file, args, options });
+            return Buffer.from('');
+        };
+        tl.error = (message: string) => { recorded.errors.push(message); };
+        tl.warning = (message: string) => { recorded.warnings.push(message); };
+        tl.loc = (key: string, ...args: any[]) => [key].concat(args).join(' ');
+        try {
+            await body(recorded);
+        } finally {
+            tl.which = original.which;
+            Utility.prototype.findFileOnPath = original.findFileOnPath;
+            tl.execSync = original.execSync;
+            tl.error = original.error;
+            tl.warning = original.warning;
+            tl.loc = original.loc;
+            childProcess.execFileSync = original.execFileSync;
+        }
+    }
+
+    it('starts docker by the full path found on PATH for login and logout', async () => {
+        await withStubbedTools({}, (recorded) => {
+            const helper = new ContainerRegistryHelper();
+            helper.loginAcrWithUsernamePassword('sampleacr', 'sampleuser', 'samplepassword');
+            helper.logoutAcr();
+
+            assert.deepStrictEqual(recorded.which, [dockerName, dockerName], 'docker must be looked up on PATH for both the login and the logout.');
+            assert.strictEqual(recorded.docker.length, 2);
+            assert.strictEqual(recorded.docker[0].file, resolvedDocker, 'login must start the docker found on PATH.');
+            assert.deepStrictEqual(recorded.docker[0].args, ['login', '--password-stdin', '--username', 'sampleuser', 'sampleacr.azurecr.io']);
+            assert.strictEqual(recorded.docker[0].options.input, 'samplepassword', 'the password must be passed to docker on stdin.');
+            assert.strictEqual(recorded.docker[1].file, resolvedDocker, 'logout must start the docker found on PATH.');
+            assert.deepStrictEqual(recorded.docker[1].args, ['logout', 'sampleacr.azurecr.io']);
+        });
+    });
+
+    it('gets the ACR access token through task-lib and passes it to docker on stdin', async () => {
+        await withStubbedTools({}, async (recorded) => {
+            const helper = new ContainerRegistryHelper();
+            await helper.loginAcrWithAccessTokenAsync('sampleacr');
+
+            assert.strictEqual(recorded.az.length, 1, 'az must be started through task-lib, like every other az call of the task.');
+            assert.strictEqual(recorded.az[0].tool, 'az');
+            assert.deepStrictEqual(recorded.az[0].args, ['acr', 'login', '--name', 'sampleacr', '--output', 'json', '--expose-token', '--only-show-errors']);
+            assert.strictEqual(recorded.az[0].options.silent, true, 'az must be started with silent output.');
+            assert.strictEqual(recorded.docker.length, 1);
+            assert.strictEqual(recorded.docker[0].file, resolvedDocker);
+            assert.strictEqual(recorded.docker[0].options.input, 'sample-token');
+            assert.strictEqual(recorded.docker[0].args.indexOf('sample-token'), -1, 'the access token must not be on the docker command line.');
+        });
+    });
+
+    it('throws an Error with the exit code when az fails, shows what az reported and does not start docker', async () => {
+        await withStubbedTools({ execSync: () => ({ code: 1, stdout: '', stderr: 'sample az error', error: null }) }, async (recorded) => {
+            let failure: any;
+            try {
+                await new ContainerRegistryHelper().loginAcrWithAccessTokenAsync('sampleacr');
+            } catch (error) {
+                failure = error;
+            }
+
+            assert(failure instanceof Error, 'the login must fail with an Error.');
+            assert.strictEqual(failure.message, 'ErrorCodeFormat 1', 'the message must hold the exit code and not what az reported.');
+            assert.strictEqual(recorded.docker.length, 0, 'docker must not be started when there is no access token.');
+            assert.notStrictEqual(recorded.errors.indexOf('sample az error'), -1, 'what az reported must be shown in the log.');
+        });
+    });
+
+    it('throws the error when az cannot be started', async () => {
+        const startupError = new Error('spawnSync az EACCES');
+        await withStubbedTools({ execSync: () => ({ code: null, stdout: '', stderr: '', error: startupError }) }, async (recorded) => {
+            let failure: any;
+            try {
+                await new ContainerRegistryHelper().loginAcrWithAccessTokenAsync('sampleacr');
+            } catch (error) {
+                failure = error;
+            }
+
+            assert(failure instanceof Error, 'the login must fail with an Error.');
+            assert.strictEqual(failure.message, 'spawnSync az EACCES', 'the reason az could not be started must be kept.');
+            assert.strictEqual(recorded.docker.length, 0, 'docker must not be started when az could not be started.');
+        });
+    });
+
+    it('does not start docker when it is not found on PATH', async () => {
+        let dockerIsOnPath = true;
+        const which = () => {
+            if (!dockerIsOnPath) {
+                throw new Error('Unable to locate executable file: docker');
+            }
+            return resolvedDocker;
+        };
+
+        await withStubbedTools({ which }, async (recorded) => {
+            const helper = new ContainerRegistryHelper();
+            helper.loginAcrWithUsernamePassword('sampleacr', 'sampleuser', 'samplepassword');
+            assert.strictEqual(recorded.docker.length, 1);
+
+            dockerIsOnPath = false;
+            helper.logoutAcr();
+            assert.strictEqual(recorded.docker.length, 1, 'logout must not start docker when it is not on PATH.');
+            assert.strictEqual(recorded.warnings.length, 1, 'a logout that cannot run is only a warning, it must not fail the task.');
+
+            let failure: any;
+            try {
+                helper.loginAcrWithUsernamePassword('otheracr', 'sampleuser', 'samplepassword');
+            } catch (error) {
+                failure = error;
+            }
+            assert(failure !== undefined, 'the login must fail when docker is not on PATH.');
+            assert.strictEqual(recorded.docker.length, 1, 'login must not start docker when it is not on PATH.');
+        });
+    });
+
+    it('finds docker.exe on Windows when .EXE is not listed in PATHEXT', function () {
+        if (os.platform() !== 'win32') {
+            this.skip();
+        }
+
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'aca-docker-'));
+        fs.writeFileSync(path.join(folder, 'docker.exe'), '');
+        const original = { PATH: process.env.PATH, PATHEXT: process.env.PATHEXT, execFileSync: childProcess.execFileSync };
+        let started: string;
+        try {
+            process.env.PATH = folder;
+            process.env.PATHEXT = '.COM;.BAT;.CMD';
+            childProcess.execFileSync = (file: string) => {
+                started = file;
+                return Buffer.from('');
+            };
+
+            new ContainerRegistryHelper().loginAcrWithUsernamePassword('sampleacr', 'sampleuser', 'samplepassword');
+
+            assert.strictEqual(started, path.join(folder, 'docker.exe'));
+        } finally {
+            process.env.PATH = original.PATH;
+            if (original.PATHEXT === undefined) {
+                delete process.env.PATHEXT;
+            } else {
+                process.env.PATHEXT = original.PATHEXT;
+            }
+            childProcess.execFileSync = original.execFileSync;
+            fs.rmSync(folder, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('AzureContainerApps finding a file on PATH', function () {
+    const fs = require('fs');
+    const os = require('os');
+    const { Utility } = require('../src/Utility');
+    let root: string;
+
+    beforeEach(() => {
+        root = fs.mkdtempSync(path.join(os.tmpdir(), 'aca-path-'));
+    });
+
+    afterEach(() => {
+        fs.rmSync(root, { recursive: true, force: true });
+    });
+
+    // Creates a folder under the test root that holds empty files with the given names and returns its path.
+    function folderWith(name: string, ...files: string[]): string {
+        const folder = path.join(root, name);
+        fs.mkdirSync(folder);
+        files.forEach((file) => fs.writeFileSync(path.join(folder, file), ''));
+        return folder;
+    }
+
+    it('finds the exact file name in the first PATH folder that has it', () => {
+        const wrapperOnly = folderWith('wrapper', 'docker.cmd');
+        const first = folderWith('first', 'docker.exe');
+        const second = folderWith('second', 'docker.exe');
+
+        assert.strictEqual(new Utility().findFileOnPath('docker.exe', [wrapperOnly, first, second].join(path.delimiter)), path.join(first, 'docker.exe'));
+        assert.strictEqual(new Utility().findFileOnPath('docker', first), undefined, 'only the exact name must match.');
+    });
+
+    it('does not match a folder with that name', () => {
+        const folder = folderWith('folder');
+        fs.mkdirSync(path.join(folder, 'docker.exe'));
+
+        assert.strictEqual(new Utility().findFileOnPath('docker.exe', folder), undefined);
+    });
+
+    it('ignores quotes around a PATH folder', () => {
+        const folder = folderWith('quoted folder', 'docker.exe');
+
+        assert.strictEqual(new Utility().findFileOnPath('docker.exe', `"${folder}"`), path.join(folder, 'docker.exe'));
+    });
+
+    it('skips empty PATH entries and looks only in the folders listed in PATH', () => {
+        const folderWithFile = folderWith('with-file', 'docker.exe');
+        const other = folderWith('other');
+        const startFolder = process.cwd();
+        process.chdir(folderWithFile);
+        try {
+            assert.strictEqual(new Utility().findFileOnPath('docker.exe', path.delimiter + other), undefined, 'an empty PATH entry must be skipped.');
+            assert.strictEqual(new Utility().findFileOnPath('docker.exe', ''), undefined, 'an empty PATH must not find anything.');
+        } finally {
+            process.chdir(startFolder);
+        }
+    });
+});

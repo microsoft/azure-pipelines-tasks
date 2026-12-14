@@ -15,7 +15,8 @@ export let TestEnvVars = {
     qualifySourceImageName: "__qualifySourceImageName__",
     addBaseImageData: "addBaseImageData",
     useDockerSkipRedundantTagFeatureFlag: "DISTRIBUTEDTASK_TASKS_USEDOCKERSKIPREDUNDANTTAG",
-    sanitizeDockerTagLogOutputFeatureFlag: "DISTRIBUTEDTASK_TASKS_DOCKERTAGSANITIZELOGOUTPUT"
+    sanitizeDockerTagLogOutputFeatureFlag: "DISTRIBUTEDTASK_TASKS_DOCKERTAGSANITIZELOGOUTPUT",
+    sanitizeDockerOutputFeatureFlag: "DISTRIBUTEDTASK_TASKS_ENABLEDOCKERERRLINEVSOCOMMANDSANITIZATION"
 };
 
 export let OperatingSystems = {

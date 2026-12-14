@@ -90,6 +90,7 @@ $additionalArgumentsSql = Get-VstsInput -Name "additionalArgumentsSql"
 
 Import-Module $PSScriptRoot\ps_modules\TaskModuleSqlUtility
 Import-Module $PSScriptRoot\ps_modules\Sanitizer
+Import-Module $PSScriptRoot\ps_modules\ExternalOutputSanitizer
 
 # Dot-source TaskModuleSqlUtility's helper scripts: the module only exports
 # Invoke-DacpacDeployment / Invoke-SqlQueryDeployment, so V2 functions in Utility.ps1 need these in task scope.
@@ -113,6 +114,8 @@ Write-Host "##vso[telemetry.publish area=SqlDacpacDeploymentOnMachineGroup;featu
 
 Try
 {
+    # Output of the deployment is written to the log as plain text; other output is handled in Utility.ps1.
+    . {
 
     if ($taskType -ne "dacpac")
     {
@@ -205,10 +208,15 @@ Try
                 Invoke-SqlQueryDeploymentV2 -taskType $taskType -inlineSql $inlineSql -serverName $serverName -databaseName $databaseName -authscheme $authscheme -sqlServerCredentials $sqlServerCredentials -additionalArguments $additionalArguments -enableVerboseLogging $enableVerboseLogging
             } else {
                 $enableVerboseLogging = Get-VstsPipelineFeature -FeatureName "EnableVerboseLogging"
-                Invoke-SqlQueryDeployment -taskType $taskType -inlineSql $inlineSql -serverName $serverName -databaseName $databaseName -authscheme $authscheme -sqlServerCredentials $sqlServerCredentials -additionalArguments $additionalArguments -enableVerboseLogging $enableVerboseLogging
+                & {
+                    # Plain-text Write-Host for this call only (Write-HostAsPlainText in Utility.ps1).
+                    Set-Alias -Name Write-Host -Value Write-HostAsPlainText
+                    Invoke-SqlQueryDeployment -taskType $taskType -inlineSql $inlineSql -serverName $serverName -databaseName $databaseName -authscheme $authscheme -sqlServerCredentials $sqlServerCredentials -additionalArguments $additionalArguments -enableVerboseLogging $enableVerboseLogging
+                }
             }
         }
     }
+    } | Out-String -Stream | Protect-ExternalOutput -Source 'remote'
 }
 Catch [System.Management.Automation.CommandNotFoundException]
 {
