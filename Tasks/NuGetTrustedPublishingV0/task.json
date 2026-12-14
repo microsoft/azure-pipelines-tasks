@@ -13,10 +13,10 @@
   "version": {
     "Major": 0,
     "Minor": 284,
-    "Patch": 3
+    "Patch": 4
   },
   "preview": true,
-  "minimumAgentVersion": "2.144.0",
+  "minimumAgentVersion": "5.277.0",
   "instanceNameFormat": "NuGet trusted publishing login for $(user)",
   "inputs": [
     {
