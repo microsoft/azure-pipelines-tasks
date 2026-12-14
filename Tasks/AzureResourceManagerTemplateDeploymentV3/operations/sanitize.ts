@@ -5,6 +5,7 @@ import tl = require("azure-pipelines-task-lib/task");
 // command escapes the leading '%' first, so those tokens now remain literal.
 const legacyChangingPattern = /[;\]\r\n]|%(?:3B|5D|0D|0A|AZP25)/;
 const sanitizeLogOutputDisabled = tl.getPipelineFeature("AzureResourceGroupDisableSanitizeLogOutput");
+let logSanitizationEnabled: boolean | undefined;
 
 /**
  * Reports whether a variable name was truncated, corrupted, or decoded by the legacy
@@ -53,11 +54,31 @@ export function sanitizeAzureResourceNameForLog(value: string): string {
 }
 
 export function isLogSanitizationEnabled(): boolean {
-    return !tl.getPipelineFeature("DisableArmTemplateLogSanitization");
+    if (logSanitizationEnabled === undefined) {
+        logSanitizationEnabled = !getPipelineFeatureWithoutLogging("DisableArmTemplateLogSanitization");
+    }
+    return logSanitizationEnabled;
+}
+
+function getPipelineFeatureWithoutLogging(name: string): boolean {
+    const originalDebug = tl.debug;
+    try {
+        (tl as any).debug = () => {};
+        return tl.getPipelineFeature(name);
+    } finally {
+        (tl as any).debug = originalDebug;
+    }
 }
 
 // Endpoint credentials are not job variables, so later diagnostics need the ones the task resolved.
 const endpointSecrets = new Set<string>();
+const registeredSecretAliases = new Set<string>();
+
+export function resetLogSanitizationStateForTests(): void {
+    logSanitizationEnabled = undefined;
+    endpointSecrets.clear();
+    registeredSecretAliases.clear();
+}
 
 export function protectEndpointSecret(secret: string): void {
     if (!isLogSanitizationEnabled() || !secret) {
@@ -122,22 +143,23 @@ export function redactSecrets(text: string, secrets: string[]): string {
 
 export function registerTransformedSecretAliases(
     transform: (value: string) => string,
-    displayedText?: string
+    displayedText?: string,
+    representations?: string[]
 ): void {
     if (!isLogSanitizationEnabled()) {
         return;
     }
 
-    const registered = new Set<string>();
-    for (const representation of getSecretRepresentations()) {
+    const candidates = representations === undefined ? getSecretRepresentations() : representations;
+    for (const representation of candidates) {
         if (displayedText !== undefined &&
             !displayedText.includes(representation)) {
             continue;
         }
         const transformed = transform(representation);
-        if (transformed !== representation && !registered.has(transformed)) {
+        if (transformed !== representation && !registeredSecretAliases.has(transformed)) {
             tl.command('task.setsecret', {}, transformed);
-            registered.add(transformed);
+            registeredSecretAliases.add(transformed);
         }
     }
 }
@@ -148,9 +170,12 @@ export function sanitizeForLoggingCommandIfEnabled<T>(value: T): T | string {
     }
     const text = String(value);
     const sanitized = text.replace(vsoCommandPattern, '#vso[');
-    if (sanitized === text) {
-        return sanitized;
+    const representations = getSecretRepresentations();
+    if (sanitized !== text) {
+        registerTransformedSecretAliases(
+            secret => secret.replace(vsoCommandPattern, '#vso['),
+            text,
+            representations);
     }
-    registerTransformedSecretAliases(secret => secret.replace(vsoCommandPattern, '#vso['), text);
-    return redactSecrets(text, getSecretRepresentations()).replace(vsoCommandPattern, '#vso[');
+    return redactSecrets(text, representations).replace(vsoCommandPattern, '#vso[');
 }

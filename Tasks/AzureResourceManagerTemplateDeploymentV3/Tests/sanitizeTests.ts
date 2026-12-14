@@ -7,7 +7,7 @@ import tl = require("azure-pipelines-task-lib");
 import ttm = require("azure-pipelines-task-lib/mock-test");
 import { IExecSyncResult } from "azure-pipelines-task-lib/toolrunner";
 
-import { sanitizeForLoggingCommand, sanitizeForLoggingCommandIfEnabled, wasTruncatedByLegacyCommandFormat } from "../operations/sanitize";
+import { isLogSanitizationEnabled, resetLogSanitizationStateForTests, sanitizeForLoggingCommand, sanitizeForLoggingCommandIfEnabled, wasTruncatedByLegacyCommandFormat } from "../operations/sanitize";
 import { detectFileEncoding, readFileContentsAsText } from "../operations/FileEncoding";
 import { parseAgentCommands } from "./agentCommandParser";
 import Utils = require("../operations/Utils");
@@ -217,10 +217,68 @@ export function runSanitizeTests() {
         const flag = 'DISTRIBUTEDTASK_TASKS_DISABLEARMTEMPLATELOGSANITIZATION';
         let originalFlag: string | undefined;
 
-        beforeEach(() => { originalFlag = process.env[flag]; });
+        beforeEach(() => {
+            originalFlag = process.env[flag];
+            resetLogSanitizationStateForTests();
+        });
         afterEach(() => {
             if (originalFlag === undefined) { delete process.env[flag]; }
             else { process.env[flag] = originalFlag; }
+            resetLogSanitizationStateForTests();
+        });
+
+        it('Should read the kill switch once per task process', () => {
+            const originalGetPipelineFeature = tl.getPipelineFeature;
+            const originalDebug = tl.debug;
+            const debugMessages: string[] = [];
+            const testDebug = message => debugMessages.push(message);
+            let reads = 0;
+            try {
+                (tl as any).debug = testDebug;
+                (tl as any).getPipelineFeature = () => {
+                    reads++;
+                    tl.debug('Feature read diagnostic');
+                    return true;
+                };
+                assert.strictEqual(isLogSanitizationEnabled(), false);
+                assert.strictEqual(isLogSanitizationEnabled(), false);
+                assert.strictEqual(reads, 1);
+                assert.deepStrictEqual(debugMessages, []);
+                assert.strictEqual(tl.debug, testDebug, 'The previous debug hook must be restored');
+            } finally {
+                (tl as any).getPipelineFeature = originalGetPipelineFeature;
+                (tl as any).debug = originalDebug;
+            }
+        });
+
+        it('Should register each transformed alias once and snapshot secrets once per call', () => {
+            const secret = 'secret##vso[task.debug]value';
+            const diagnostic = `diagnostic: ${secret}`;
+            const originalVariables = tl.getVariables;
+            const originalCommand = tl.command;
+            const registered: string[] = [];
+            let lookups = 0;
+            try {
+                (tl as any).getVariables = () => {
+                    lookups++;
+                    return [{ name: 'password', value: secret, secret: true }];
+                };
+                (tl as any).command = (name, properties, value) => {
+                    if (name === 'task.setsecret') { registered.push(value); }
+                    else { originalCommand(name, properties, value); }
+                };
+                assert.strictEqual(
+                    sanitizeForLoggingCommandIfEnabled(diagnostic),
+                    'diagnostic: ***');
+                assert.strictEqual(
+                    sanitizeForLoggingCommandIfEnabled(diagnostic),
+                    'diagnostic: ***');
+                assert.deepStrictEqual(registered, ['secret#vso[task.debug]value']);
+                assert.strictEqual(lookups, 2, 'Each sanitizer call should use one secret snapshot');
+            } finally {
+                (tl as any).getVariables = originalVariables;
+                (tl as any).command = originalCommand;
+            }
         });
 
         for (const disabled of [undefined, 'false', 'true']) {
@@ -292,6 +350,28 @@ export function runSanitizeTests() {
                 }
             });
 
+            it(`Should redact encoded secrets without command markers with kill switch ${disabled}`, () => {
+                if (disabled === undefined) { delete process.env[flag]; }
+                else { process.env[flag] = disabled; }
+                const secret = 'quoted"\\path\r\nvalue';
+                const encodedSecret = JSON.stringify(secret).slice(1, -1);
+                const diagnostic = `diagnostic: ${encodedSecret}`;
+                const originalVariables = tl.getVariables;
+                let lookups = 0;
+                try {
+                    (tl as any).getVariables = () => {
+                        lookups++;
+                        return [{ name: 'password', value: secret, secret: true }];
+                    };
+                    assert.strictEqual(
+                        sanitizeForLoggingCommandIfEnabled(diagnostic),
+                        disabled === 'true' ? diagnostic : 'diagnostic: ***');
+                    assert.strictEqual(lookups, disabled === 'true' ? 0 : 1);
+                } finally {
+                    (tl as any).getVariables = originalVariables;
+                }
+            });
+
             it(`Should preserve mixed secret marker spellings with kill switch ${disabled}`, () => {
                 if (disabled === undefined) { delete process.env[flag]; }
                 else { process.env[flag] = disabled; }
@@ -318,7 +398,7 @@ export function runSanitizeTests() {
                         const serialized = JSON.stringify({ value: secret });
                         const expected = disabled === 'true'
                             ? serialized
-                            : secret.includes('##vso[') ? JSON.stringify({ value: '***' }) : serialized;
+                            : JSON.stringify({ value: '***' });
                         assert.strictEqual(sanitizeForLoggingCommandIfEnabled(serialized), expected);
                     }
                     if (disabled === 'true') {
@@ -458,9 +538,60 @@ export function runSanitizeTests() {
                 assert.deepStrictEqual(result, { code: 7, error: undefined, stdout, stderr },
                     'Display redaction must not change the result consumed by the task');
                 assert.deepStrictEqual(registered, [], 'CLI display masking must not register extra secrets');
+                const encodedSecret = JSON.stringify(secret).slice(1, -1);
+                assert.ok(!displayedStdout.some(line =>
+                    line.startsWith('##vso[task.debug]') && line.includes(encodedSecret)),
+                    'ToolRunner argument debug must not contain a serialized secret');
                 const [commandLine, ...displayedOutput] = displayedStdout.filter(line => !line.startsWith('##vso[task.debug]'));
                 assert.ok(commandLine?.startsWith('[command]'), 'ToolRunner must still display the command');
                 return { commandLine, displayedOutput, displayedStderr };
+            }
+
+            if (process.platform === 'win32') {
+                it(`Should preserve CMD metacharacters in Bicep filenames with kill switch ${disabled}`, () => {
+                    if (disabled === undefined) { delete process.env[flag]; }
+                    else { process.env[flag] = disabled; }
+                    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'arm-batch-args-'));
+                    const variable = 'ARM_TEST_BATCH_ARGUMENT';
+                    const bangVariable = 'ARM_TEST_BATCH_BANG';
+                    const script = path.join(directory, `az%${variable}%.cmd`);
+                    const expandedScript = path.join(directory, 'azEXPANDED.cmd');
+                    const originalValue = process.env[variable];
+                    const originalBangValue = process.env[bangVariable];
+                    const suffix = disabled === 'true'
+                        ? ''
+                        : `!${bangVariable}!^&`;
+                    const filename = `deployment%${variable}%${suffix}.bicep`;
+                    try {
+                        process.env[variable] = 'EXPANDED';
+                        process.env[bangVariable] = 'EXPANDED_BANG';
+                        const scriptContents =
+                            '@echo off\r\nnode -e "process.stdout.write(JSON.stringify(process.argv.slice(1)))" -- %*\r\n';
+                        fs.writeFileSync(script, scriptContents);
+                        fs.writeFileSync(expandedScript, scriptContents);
+                        const result = Utils['execAzureCliSync'](
+                            script,
+                            ['bicep', 'build', '--file', filename],
+                            `bicep build --file "${filename}"`);
+                        assert.strictEqual(result.code, 0);
+                        assert.deepStrictEqual(
+                            JSON.parse(result.stdout),
+                            [
+                                'bicep',
+                                'build',
+                                '--file',
+                                disabled === 'true' ? 'deploymentEXPANDED.bicep' : filename
+                            ]);
+                    } finally {
+                        if (originalValue === undefined) { delete process.env[variable]; }
+                        else { process.env[variable] = originalValue; }
+                        if (originalBangValue === undefined) { delete process.env[bangVariable]; }
+                        else { process.env[bangVariable] = originalBangValue; }
+                        if (fs.existsSync(script)) { fs.unlinkSync(script); }
+                        if (fs.existsSync(expandedScript)) { fs.unlinkSync(expandedScript); }
+                        fs.rmdirSync(directory);
+                    }
+                });
             }
 
             it(`Should preserve secret masks in CLI display when kill switch is ${disabled}`, () => {
@@ -547,7 +678,7 @@ export function runSanitizeTests() {
                         try { JSON.parse(values[name]); } catch (error) { detail = error.toString(); }
                         let expected = detail;
                         if (disabled !== 'true') {
-                            const secretValues = [directKey];
+                            const secretValues = [directKey, values.ordinary];
                             if (name === 'credential') { secretValues.push(syntheticKey); }
                             for (const secret of secretValues) {
                                 expected = expected.split(secret).join('***');

@@ -11,7 +11,7 @@ import { TemplateObject, ParameterValue } from "../models/Types";
 import httpInterfaces = require("typed-rest-client/Interfaces");
 import { DeploymentParameters } from "./DeploymentParameters";
 import { filterExternalOutput } from "azure-pipelines-task-lib/externaloutput";
-import { IExecSyncResult } from 'azure-pipelines-task-lib/toolrunner';
+import { IExecSyncOptions, IExecSyncResult, ToolRunner } from 'azure-pipelines-task-lib/toolrunner';
 import { setAzureCloudBasedOnServiceEndpoint, loginAzureRM } from 'azure-pipelines-tasks-azure-arm-rest/azCliUtility';
 import { v4 as uuidv4 } from "uuid";
 import { getSecretRepresentations, isLogSanitizationEnabled, protectEndpointSecret, redactSecrets, registerTransformedSecretAliases, sanitizeForLoggingCommandIfEnabled } from "./sanitize";
@@ -553,14 +553,43 @@ class Utils {
             return tl.execSync(azureCliPath, legacyArgs);
         }
 
-        const runner = tl.tool(azureCliPath);
-        runner.arg(protectedArgs);
-        const toolArgs = (runner as any).args as string[];
-        const secrets = getSecretRepresentations(secret => toolArgs
-            .filter(arg => arg.includes(secret))
-            .map(arg => process.platform === "win32"
-                ? (runner as any)._windowsQuoteCmdArg(arg)
-                : arg));
+        const resolvedAzureCliPath = tl.which(azureCliPath, false) || azureCliPath;
+        const useCmdSafeTransport = process.platform === "win32" &&
+            /\.(?:cmd|bat)$/i.test(resolvedAzureCliPath) &&
+            (resolvedAzureCliPath.includes("%") || protectedArgs.some(arg => arg.includes("%")));
+        const runner = new ToolRunner(useCmdSafeTransport
+            ? process.env["ComSpec"] || "cmd.exe"
+            : resolvedAzureCliPath);
+        const execOptions: IExecSyncOptions = {};
+        if (useCmdSafeTransport) {
+            const env: { [key: string]: string | undefined } = { ...process.env };
+            env["AZP_ARM_CLI_TOOL"] = resolvedAzureCliPath;
+            for (let index = 0; index < protectedArgs.length; index++) {
+                env[`AZP_ARM_CLI_ARG_${index}`] = protectedArgs[index];
+            }
+            const commandArgs = protectedArgs
+                .map((_arg, index) => `"%AZP_ARM_CLI_ARG_${index}%"`)
+                .join(" ");
+            runner.arg([
+                "/D",
+                "/V:OFF",
+                "/S",
+                "/C",
+                `""%AZP_ARM_CLI_TOOL%" ${commandArgs}"`
+            ]);
+            execOptions.env = env;
+            execOptions.windowsVerbatimArguments = true;
+        } else {
+            runner.arg(protectedArgs);
+        }
+
+        const secrets = getSecretRepresentations(secret => useCmdSafeTransport
+            ? []
+            : protectedArgs
+                .filter(arg => arg.includes(secret))
+                .map(arg => process.platform === "win32"
+                    ? (runner as any)._windowsQuoteCmdArg(arg)
+                    : arg));
         // Match on bytes so masking does not re-encode unrelated CLI output.
         const byteSecrets = secrets.map(secret => Buffer.from(secret).toString("latin1"));
         const externalOutput = { source: "childProcess" } as const;
@@ -575,10 +604,9 @@ class Utils {
                 done();
             }
         });
-        return runner.execSync({
-            outStream: displayStream(process.stdout),
-            errStream: displayStream(process.stderr)
-        });
+        execOptions.outStream = displayStream(process.stdout);
+        execOptions.errStream = displayStream(process.stderr);
+        return runner.execSync(execOptions);
     }
 
     private static isBicepAvailable(azcliversion,extension): Boolean{
