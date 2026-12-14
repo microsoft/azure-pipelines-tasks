@@ -1,8 +1,32 @@
 import * as assert from 'assert';
 import { AbortedError } from '../../DownloadEngine/errors';
-import { delay, forEachLimit, Semaphore, withRetry } from '../../DownloadEngine/util/concurrency';
+import { delay, forEachLimit, KeyedQueue, Semaphore, withRetry } from '../../DownloadEngine/util/concurrency';
 
 describe('concurrency helpers', () => {
+    it('starts no more workers than there are items, however large the limit', async () => {
+        let calls = 0;
+        await forEachLimit([1, 2, 3], 2147483647, async () => {
+            calls++;
+        });
+        assert.strictEqual(calls, 3);
+    });
+
+    it('runs the work for one key one after the other, also after a failure, and the work for other keys at the same time', async () => {
+        const queue = new KeyedQueue();
+        const events: string[] = [];
+        const job = (key: string, name: string) => queue.run(key, async () => {
+            events.push(`start ${name}`);
+            await delay(10);
+            events.push(`end ${name}`);
+        });
+        await Promise.all([job('a', 'a1'), job('a', 'a2'), job('b', 'b1')]);
+        assert.ok(events.indexOf('end a1') < events.indexOf('start a2'), events.join(', '));
+        assert.ok(events.indexOf('start b1') < events.indexOf('end a1'), events.join(', '));
+
+        await assert.rejects(() => queue.run('c', async () => { throw new Error('first'); }), /first/);
+        assert.strictEqual(await queue.run('c', async () => 'second'), 'second');
+    });
+
     it('limits the number of workers running at the same time', async () => {
         let running = 0;
         let maximum = 0;

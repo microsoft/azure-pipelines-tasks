@@ -1,10 +1,11 @@
 import * as assert from 'assert';
-import { IntegrityError } from '../../DownloadEngine/errors';
+import { HttpError, IntegrityError } from '../../DownloadEngine/errors';
 import { DedupTransport, discoverBlobStore } from '../../DownloadEngine/dedup/blobStore';
 import { BlobReader } from '../../DownloadEngine/dedup/blobReader';
 import { BlobRef, EMPTY_CHUNK_ID, chunkIdOf, nodeIdOf } from '../../DownloadEngine/dedup/hashing';
 import { MAX_MANIFEST_BYTES } from '../../DownloadEngine/dedup/manifest';
 import { HttpClient } from '../../DownloadEngine/http/httpClient';
+import { PIPELINE_BLOB_RETRIES } from '../../DownloadEngine/providers/pipelineArtifactProvider';
 import { telemetry } from '../../DownloadEngine/util/telemetry';
 import { FakeService } from './fakeService';
 
@@ -30,6 +31,24 @@ describe('BlobReader', () => {
         assert.strictEqual((await reader.getBlob(EMPTY_CHUNK_ID, 0)).length, 0);
         assert.strictEqual((await reader.getBlob(EMPTY_CHUNK_ID, undefined)).length, 0);
         await assert.rejects(() => reader.getBlob(EMPTY_CHUNK_ID, 5), IntegrityError);
+    });
+
+    it('reads a blob of a pipeline artifact again through a long outage of the storage, and gives up much sooner by default', async () => {
+        const data = Buffer.from('a blob behind a failing storage');
+        const id = chunkIdOf(data);
+        service.chunks.set(id, data);
+        let calls = 0;
+        service.fault = request => request.method === 'GET' && request.path.startsWith('/storage/') && calls++ < 10 ? 503 : undefined;
+        const location = await discoverBlobStore(http, service.baseUrl + '/');
+        // The waits are shortened; the number of attempts is that of a pipeline artifact.
+        const patient = new BlobReader({ transport: new DedupTransport({ http, location }), http, concurrency: 4, ...PIPELINE_BLOB_RETRIES, retryBaseDelayMs: 1, maxRetryDelayMs: 5 });
+        assert.deepStrictEqual(await patient.getBlob(id, data.length), data);
+        assert.strictEqual(calls, 11);
+
+        calls = 0;
+        const quick = new BlobReader({ transport: new DedupTransport({ http, location }), http, concurrency: 4, retryBaseDelayMs: 1 });
+        await assert.rejects(() => quick.getBlob(id, data.length), (error: HttpError) => error.status === 503);
+        assert.strictEqual(calls, 5);
     });
 
     it('resolves the URLs of many blobs in calls of up to 500 identifiers, and reads the blobs without asking again', async () => {

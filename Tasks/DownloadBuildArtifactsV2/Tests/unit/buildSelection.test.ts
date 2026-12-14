@@ -36,7 +36,7 @@ describe('build selection', function () {
         service.addBuild({ id: 104, buildNumber: '104', status: 'completed', result: 'partiallysucceeded', sourceBranch: 'refs/heads/dev', tags: ['release'], finishTime: '2025-01-04T00:00:00Z', definition: { id: 42, name: 'main-pipeline' }, project: { id: '11111111-1111-1111-1111-111111111111', name: 'project-a' } });
         service.addBuild({ id: 105, buildNumber: '105', status: 'completed', result: 'succeeded', sourceBranch: 'refs/heads/main', tags: ['other'], finishTime: '2025-01-05T00:00:00Z', definition: { id: 42, name: 'main-pipeline' }, project: { id: '11111111-1111-1111-1111-111111111111', name: 'project-a' } });
         await service.start();
-        http = new HttpClient({ authorization: () => '******', allowInsecureLoopback: true, userAgent: 'tests' });
+        http = new HttpClient({ authorization: () => '******', allowInsecureLoopback: true, userAgent: 'tests', serviceRetryDelayMs: () => 10 });
         client = new BuildClient(http, service.baseUrl + '/');
     });
 

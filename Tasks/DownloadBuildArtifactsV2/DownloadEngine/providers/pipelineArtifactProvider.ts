@@ -1,11 +1,10 @@
 import { BuildArtifact } from '../build/buildClient';
-import { ArtifactError, IntegrityError } from '../errors';
+import { ArtifactError } from '../errors';
 import { DEFAULT_DOMAIN_ID, DedupTransport, discoverBlobStore, getClientSettings, BlobStoreClientSettings, BlobStoreLocation } from '../dedup/blobStore';
 import { BlobReader } from '../dedup/blobReader';
 import { getSharedWorkerPool } from '../dedup/blobWorkerPool';
 import { downloadManifestArtifact, DownloadSummary } from '../dedup/download';
 import { normalizeDedupId } from '../dedup/hashing';
-import { isTransientError } from '../http/httpClient';
 import { withRetry } from '../util/concurrency';
 import { DEFAULT_MATCH_OPTIONS } from '../util/patterns';
 import { telemetry } from '../util/telemetry';
@@ -13,10 +12,17 @@ import { ArtifactDownloadParameters, ArtifactProvider, ArtifactResourceTypes, Pr
 
 const DOMAIN_ID_PROPERTY = 'DomainId';
 
-/** Only network trouble, server errors and corrupted transfers repeat a whole download; invalid manifests and unsafe paths fail at once. */
-function shouldRetryDownload(error: unknown): boolean {
-    return error instanceof IntegrityError || isTransientError(error);
-}
+/**
+ * Like the agent plugin (maxRetries: 3, canRetryDelegate: e => true), a whole download is repeated up to 3 times after any error, also one
+ * that the requests do not repeat themselves, such as a proxy that refuses a connection. Only a cancellation ends it at once.
+ */
+const DOWNLOAD_RETRIES = 3;
+
+/**
+ * A pipeline artifact has no other source, so its blobs are read again after transient failures for about two and a half minutes, and the
+ * whole download is repeated after that: like the agent plugin, whose blob client keeps trying for minutes, it rides out an outage.
+ */
+export const PIPELINE_BLOB_RETRIES = { transientRetries: 12, maxRetryDelayMs: 30000 };
 
 function propertyOf(artifact: BuildArtifact, name: string): string | undefined {
     const properties = artifact.resource.properties ?? {};
@@ -52,7 +58,8 @@ export class PipelineArtifactProvider implements ArtifactProvider {
             http: this.context.http,
             logger,
             concurrency: parallelism,
-            signal: this.context.signal
+            signal: this.context.signal,
+            ...PIPELINE_BLOB_RETRIES
         });
     }
 
@@ -76,9 +83,8 @@ export class PipelineArtifactProvider implements ArtifactProvider {
             logger,
             signal: this.context.signal
         }), {
-            retries: 3,
+            retries: DOWNLOAD_RETRIES,
             signal: this.context.signal,
-            shouldRetry: shouldRetryDownload,
             onRetry: (error, attempt) => logger.warning(`Download attempt ${attempt} failed, retrying: ${(error as Error).message}`)
         });
         this.record(summary);
@@ -108,9 +114,8 @@ export class PipelineArtifactProvider implements ArtifactProvider {
                 logger,
                 signal: this.context.signal
             }), {
-                retries: 3,
+                retries: DOWNLOAD_RETRIES,
                 signal: this.context.signal,
-                shouldRetry: shouldRetryDownload,
                 onRetry: (error, attempt) => logger.warning(`Download attempt ${attempt} of ${artifact.name} failed, retrying: ${(error as Error).message}`)
             });
             this.record(summary);

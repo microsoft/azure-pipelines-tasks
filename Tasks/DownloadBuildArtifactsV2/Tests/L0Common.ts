@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as tmrm from 'azure-pipelines-task-lib/mock-run';
-import { isFilesystemCaseInsensitive, isNullOrWhiteSpace, isValidArtifactName, parseDotNetBoolean, parseDotNetGuid, parseDotNetInt32, readClientCertificate, requireProjectGuid, resolveTriggeringPipelineId, trimDotNet } from '../DownloadEngine';
+import { isFilesystemCaseInsensitive, isNullOrWhiteSpace, isValidArtifactName, parseAgentBoolean, parseDotNetBoolean, parseDotNetGuid, parseDotNetInt32, readClientCertificate, removeTree, requireProjectGuid, resolveTriggeringPipelineId, trimDotNet } from '../DownloadEngine';
 
 export interface ScenarioOptions {
     inputs?: { [name: string]: string };
@@ -18,6 +18,9 @@ const baseVariables: { [name: string]: string } = {
 // The service sets these pipeline features on the agents that run the tests. A scenario sees only the features that it sets itself.
 const pipelineFeatures = ['DistributedTask.Tasks.EnableTarSymlinkValidation', 'DistributedTask.Agent.CaseInsensitiveArtifactMatchingFixEnabled'];
 
+// The proxy settings of the agent, and of its environment, that runs the tests. A scenario sees only the proxy settings that it sets itself.
+const proxySettings = ['Agent.ProxyUrl', 'Agent.ProxyUsername', 'Agent.ProxyPassword', 'Agent.ProxyBypassList', 'VSTS_HTTP_PROXY', 'VSTS_HTTP_PROXY_USERNAME', 'VSTS_HTTP_PROXY_PASSWORD'];
+
 function environmentName(variable: string): string {
     return variable.replace(/\./g, '_').replace(/ /g, '_').toUpperCase();
 }
@@ -30,8 +33,8 @@ export function createRunner(options: ScenarioOptions = {}): tmrm.TaskMockRunner
         tmr.setInput(name, inputs[name]);
     }
 
-    for (const feature of pipelineFeatures) {
-        delete process.env[environmentName(feature)];
+    for (const setting of [...pipelineFeatures, ...proxySettings]) {
+        delete process.env[environmentName(setting)];
     }
     const variables = { ...baseVariables, ...options.variables };
     for (const name of Object.keys(variables)) {
@@ -80,10 +83,12 @@ function createCoreMock(projects: { [name: string]: string }): any {
         isFilesystemCaseInsensitive,
         isNullOrWhiteSpace,
         isValidArtifactName,
+        parseAgentBoolean,
         parseDotNetBoolean,
         parseDotNetGuid,
         parseDotNetInt32,
         readClientCertificate,
+        removeTree,
         requireProjectGuid,
         resolveTriggeringPipelineId,
         trimDotNet,
@@ -99,7 +104,14 @@ function createCoreMock(projects: { [name: string]: string }): any {
         HttpError,
         RequestTimeoutError: class RequestTimeoutError extends Error { },
         BuildResult: { Succeeded: 2, PartiallySucceeded: 4, Failed: 8, Canceled: 32 },
-        HttpClient: class { close() { } },
+        HttpClient: class {
+            constructor(options: any) {
+                const proxy = options.proxy;
+                console.log('PROXY ' + JSON.stringify(proxy ? { url: proxy.url, username: proxy.username, password: proxy.password !== undefined, bypass: proxy.bypass } : null));
+            }
+
+            close() { }
+        },
         BuildClient,
         FileContainerProvider: class { },
         PipelineArtifactProvider: class {

@@ -49,6 +49,11 @@ export function parseDotNetBoolean(text: string | undefined | null): boolean {
     return text !== undefined && text !== null && /^true$/i.test(trimWhere(text, code => code === 0 || isDotNetWhiteSpace(code)));
 }
 
+/** Like StringUtil.ConvertToBoolean, which the agent uses for its settings (knobs): "1", "true" or "$true", in any case. */
+export function parseAgentBoolean(text: string | undefined | null): boolean {
+    return text !== undefined && text !== null && /^(1|true|\$true)$/i.test(text);
+}
+
 /** Like int.TryParse(string, out int): optional white space and sign around ASCII digits, within the 32 bit range. */
 export function parseDotNetInt32(text: string | undefined): number | undefined {
     const match = text === undefined ? null : INT32_PATTERN.exec(text);

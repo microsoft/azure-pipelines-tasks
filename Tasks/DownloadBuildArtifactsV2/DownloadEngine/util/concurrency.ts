@@ -119,8 +119,10 @@ export async function forEachLimit<T>(
         }
     };
 
+    // More runners than items would only wait, and a very large limit would run out of memory before any work starts.
+    const wanted = Array.isArray(items) ? Math.min(limit, items.length) : limit;
     const runners: Promise<void>[] = [];
-    for (let i = 0; i < Math.max(1, limit); i++) {
+    for (let i = 0; i < Math.max(1, wanted); i++) {
         runners.push(runner());
     }
     await Promise.all(runners);
@@ -129,10 +131,35 @@ export async function forEachLimit<T>(
     }
 }
 
+/** Runs work one after the other per key: work for a key starts when the work that was started before for the same key has ended. */
+export class KeyedQueue {
+    private readonly tails = new Map<string, Promise<void>>();
+
+    async run<T>(key: string, work: () => Promise<T>): Promise<T> {
+        const previous = this.tails.get(key);
+        let done!: () => void;
+        const tail = new Promise<void>(resolve => {
+            done = resolve;
+        });
+        this.tails.set(key, tail);
+        try {
+            await previous;
+            return await work();
+        } finally {
+            done();
+            if (this.tails.get(key) === tail) {
+                this.tails.delete(key);
+            }
+        }
+    }
+}
+
 export interface RetryOptions {
     retries: number;
     baseDelayMs?: number;
     maxDelayMs?: number;
+    /** The wait before each repeat, by the number of the failed attempt (from 0), instead of the doubling wait with its random part. */
+    delayMs?: (attempt: number) => number;
     shouldRetry?: (error: unknown, attempt: number) => boolean;
     onRetry?: (error: unknown, attempt: number, delayMs: number) => void;
     delayHint?: (error: unknown) => number | undefined;
@@ -152,7 +179,7 @@ export async function withRetry<T>(work: (attempt: number) => Promise<T>, option
             }
             const backoff = Math.min(maxDelay, baseDelay * 2 ** attempt);
             const hint = Math.min(60000, options.delayHint?.(error) ?? 0);
-            const wait = Math.max(hint, Math.round(backoff / 2 + Math.random() * backoff / 2));
+            const wait = Math.max(hint, options.delayMs ? options.delayMs(attempt) : Math.round(backoff / 2 + Math.random() * backoff / 2));
             options.onRetry?.(error, attempt + 1, wait);
             await delay(wait, options.signal);
         }

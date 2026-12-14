@@ -68,7 +68,7 @@ export class BuildClient {
         try {
             return await this.http.json<BuildArtifact>(this.buildUrl(project, 'builds', String(buildId), 'artifacts'), {
                 query: { artifactName: name, 'api-version': BUILD_API_VERSION },
-                retries: 3,
+                service: true,
                 signal
             });
         } catch (error) {
@@ -82,7 +82,7 @@ export class BuildClient {
     async getArtifacts(project: string, buildId: number, signal?: AbortSignal): Promise<BuildArtifact[]> {
         const response = await this.http.json<ListResponse<BuildArtifact>>(this.buildUrl(project, 'builds', String(buildId), 'artifacts'), {
             query: { 'api-version': BUILD_API_VERSION },
-            retries: 3,
+            service: true,
             signal
         });
         return response.value ?? [];
@@ -91,7 +91,7 @@ export class BuildClient {
     async getBuild(project: string, buildId: number, signal?: AbortSignal): Promise<BuildReference> {
         return this.http.json<BuildReference>(this.buildUrl(project, 'builds', String(buildId)), {
             query: { 'api-version': BUILD_API_VERSION },
-            retries: 3,
+            service: true,
             signal
         });
     }
@@ -99,7 +99,7 @@ export class BuildClient {
     async getDefinitionsByName(project: string, name: string, signal?: AbortSignal): Promise<DefinitionReference[]> {
         const response = await this.http.json<ListResponse<DefinitionReference>>(this.buildUrl(project, 'definitions'), {
             query: { name, 'api-version': BUILD_API_VERSION },
-            retries: 3,
+            service: true,
             signal
         });
         return response.value ?? [];
@@ -125,7 +125,7 @@ export class BuildClient {
                 '$top': query.top,
                 'api-version': BUILD_API_VERSION
             },
-            retries: 3,
+            service: true,
             signal
         });
         return response.value ?? [];
@@ -134,7 +134,7 @@ export class BuildClient {
     async getProjectId(projectNameOrId: string, signal?: AbortSignal): Promise<string> {
         const project = await this.http.json<{ id: string }>(`${this.root}/_apis/projects/${encodeURIComponent(projectNameOrId)}`, {
             query: { 'api-version': BUILD_API_VERSION },
-            retries: 3,
+            service: true,
             signal
         });
         return project.id;

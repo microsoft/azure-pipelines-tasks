@@ -5,7 +5,7 @@ import { IntegrityError, WorkerUnavailableError } from '../errors';
 import { HttpClientWorkerOptions } from '../http/httpClient';
 import { Logger, nullLogger } from '../util/logger';
 import { Semaphore, forEachLimit, throwIfAborted } from '../util/concurrency';
-import { renameWithRetry } from '../util/files';
+import { replaceFile } from '../util/files';
 import { MatchOptions, DEFAULT_MATCH_OPTIONS, matchAnyPattern } from '../util/patterns';
 import { artifactPathSegments, resolveInside } from '../util/paths';
 import { telemetry } from '../util/telemetry';
@@ -346,7 +346,7 @@ export async function downloadBlobToFile(
         if ((await fs.promises.stat(temporary)).size !== total) {
             throw new IntegrityError(`The file '${path.basename(destination)}' was not written completely.`);
         }
-        await renameWithRetry(temporary, destination);
+        await replaceFile(temporary, destination);
         return total;
     } catch (error) {
         await handle?.close().catch(() => undefined);

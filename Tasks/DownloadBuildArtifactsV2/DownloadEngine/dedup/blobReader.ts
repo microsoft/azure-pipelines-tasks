@@ -40,6 +40,23 @@ export interface BlobReaderOptions {
     logger?: Logger;
     concurrency?: number;
     signal?: AbortSignal;
+    /**
+     * How often a blob is read again after a transient failure (network trouble, a busy or failing service); 4 when omitted. Other failures
+     * that are worth another attempt (a rejected URL, corrupted data, a failed worker) are always repeated 4 times.
+     */
+    transientRetries?: number;
+    /** The longest wait between two attempts; 15 seconds when omitted. */
+    maxRetryDelayMs?: number;
+    /** The first wait between two attempts, which doubles with every attempt; 400 milliseconds when omitted. */
+    retryBaseDelayMs?: number;
+}
+
+const BLOB_RETRIES = 4;
+
+/** The errors that the reader repeats the read of a blob for: network trouble, a URL that is rejected or dropped, corrupted data, a failed worker. */
+export function isRepeatedByBlobReader(error: unknown): boolean {
+    return error instanceof IntegrityError || error instanceof WorkerFailedError || error instanceof UrlRequestDroppedError || isTransientError(error)
+        || (error instanceof HttpError && (error.status === 403 || error.status === 404 || error.status === 410));
 }
 
 export class BlobReader {
@@ -49,6 +66,9 @@ export class BlobReader {
     private readonly logger: Logger;
     private readonly gate: Semaphore;
     private readonly signal?: AbortSignal;
+    private readonly transientRetries: number;
+    private readonly maxRetryDelayMs?: number;
+    private readonly retryBaseDelayMs: number;
     private readonly urls = new Map<string, CachedUrl>();
     private readonly pendingUrls = new Map<string, Promise<string>>();
     private readonly queue: PendingUrl[] = [];
@@ -64,6 +84,9 @@ export class BlobReader {
         this.concurrency = Math.max(1, options.concurrency ?? 64);
         this.gate = new Semaphore(this.concurrency);
         this.signal = options.signal;
+        this.transientRetries = options.transientRetries ?? BLOB_RETRIES;
+        this.maxRetryDelayMs = options.maxRetryDelayMs;
+        this.retryBaseDelayMs = options.retryBaseDelayMs ?? 400;
     }
 
     /** Records the pending request for the URL of a blob, so that concurrent askers share the answer. */
@@ -271,10 +294,11 @@ export class BlobReader {
 
     private retryOptions(id: string): RetryOptions {
         return {
-            retries: 4,
-            baseDelayMs: 400,
+            retries: Math.max(BLOB_RETRIES, this.transientRetries),
+            baseDelayMs: this.retryBaseDelayMs,
+            maxDelayMs: this.maxRetryDelayMs,
             signal: this.signal,
-            shouldRetry: error => error instanceof IntegrityError || error instanceof WorkerFailedError || error instanceof UrlRequestDroppedError || isTransientError(error) || (error instanceof HttpError && (error.status === 403 || error.status === 404 || error.status === 410)),
+            shouldRetry: (error, attempt) => isTransientError(error) ? attempt < this.transientRetries : isRepeatedByBlobReader(error) && attempt < BLOB_RETRIES,
             delayHint: error => error instanceof HttpError ? error.retryAfterMs : undefined,
             onRetry: (error, attempt, wait) => {
                 telemetry.add('blobRetries');

@@ -146,6 +146,25 @@ describe('artifact downloads against a fake service', function () {
         }
     });
 
+    it('keeps the permissions of a file that it downloads over, like the agent plugin', async function () {
+        if (process.platform === 'win32') {
+            this.skip();
+            return;
+        }
+        addArtifact();
+        const [artifact] = service.artifacts.get('p-1/7')!;
+        const target = temporaryDirectory('dl-mode');
+        try {
+            fs.writeFileSync(path.join(target, 'readme.txt'), 'old');
+            fs.chmodSync(path.join(target, 'readme.txt'), 0o755);
+            await provider().downloadSingleArtifact(downloadParameters(target), artifact);
+            assert.strictEqual(fs.readFileSync(path.join(target, 'readme.txt'), 'utf8'), 'hello\n');
+            assert.strictEqual(fs.statSync(path.join(target, 'readme.txt')).mode & 0o777, 0o755);
+        } finally {
+            fs.rmSync(target, { recursive: true, force: true });
+        }
+    });
+
     it('downloads an artifact without any file', async () => {
         const nothing = temporaryDirectory('nothing');
         try {
@@ -166,15 +185,38 @@ describe('artifact downloads against a fake service', function () {
         }
     });
 
-    it('does not repeat a download that fails because the manifest is invalid', async () => {
+    it('repeats a download that fails 3 times whatever the error, like the agent plugin, also when the manifest is invalid', async () => {
         addArtifact();
         const [artifact] = service.artifacts.get('p-1/7')!;
-        // A manifest that is not valid is not going to be better the next time.
+        // A manifest that is not valid fails every attempt.
         const damaged = { ...artifact, resource: { ...artifact.resource, data: 'A'.repeat(64) + '01' } };
         const target = temporaryDirectory('dl-invalid');
         try {
             await assert.rejects(() => provider().downloadSingleArtifact(downloadParameters(target), damaged as typeof artifact));
-            assert.ok(!logs.some(line => /Download attempt \d+ failed, retrying/.test(line)), 'no retry');
+            assert.strictEqual(logs.filter(line => /Download attempt \d+ failed, retrying/.test(line)).length, 3);
+        } finally {
+            fs.rmSync(target, { recursive: true, force: true });
+        }
+    });
+
+    it('repeats the whole download after an error that the requests do not repeat themselves', async () => {
+        addArtifact();
+        // An error that a single request does not repeat, such as a proxy that turns a request away once.
+        let refused = false;
+        service.fault = request => {
+            if (!refused && request.method === 'GET' && request.path.startsWith('/storage/')) {
+                refused = true;
+                return 400;
+            }
+            return undefined;
+        };
+        const target = temporaryDirectory('retry-any');
+        try {
+            const [artifact] = service.artifacts.get('p-1/7')!;
+            await provider().downloadSingleArtifact(downloadParameters(target), artifact);
+            assert.ok(refused);
+            assert.strictEqual(logs.filter(line => /Download attempt \d+ failed, retrying/.test(line)).length, 1);
+            assert.deepStrictEqual(readTree(target), readTree(source));
         } finally {
             fs.rmSync(target, { recursive: true, force: true });
         }

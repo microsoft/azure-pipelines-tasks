@@ -4,7 +4,7 @@ import { parentPort, workerData } from 'worker_threads';
 import { IntegrityError } from '../errors';
 import { HttpClient } from '../http/httpClient';
 import { nullLogger } from '../util/logger';
-import { renameSyncWithRetry } from '../util/files';
+import { replaceFileSync } from '../util/files';
 import { telemetry } from '../util/telemetry';
 import { decodeBlob } from './blobCodec';
 import { blobRequestOptions } from './blobRequest';
@@ -36,7 +36,7 @@ function writeNewFile(data: Buffer, temporary: string, destination: string): voi
         }
         fs.closeSync(fd);
         fd = undefined;
-        renameSyncWithRetry(temporary, destination);
+        replaceFileSync(temporary, destination);
     } catch (error) {
         if (fd !== undefined) {
             try {

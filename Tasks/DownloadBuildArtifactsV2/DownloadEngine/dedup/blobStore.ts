@@ -20,7 +20,7 @@ export async function discoverBlobStore(http: HttpClient, collectionUri: string)
     const root = trimSlash(collectionUri);
     const area = await http.json<{ locationUrl?: string }>(`${root}/_apis/ResourceAreas/${DEDUP_RESOURCE_AREA}`, {
         query: { 'api-version': API_VERSION },
-        retries: 3
+        service: true
     });
 
     if (!area.locationUrl) {
@@ -62,7 +62,7 @@ export async function getClientSettings(
     try {
         const settings = await http.json<{ properties?: Record<string, string> }>(
             `${trimSlash(readUrl)}/_apis/clienttools/${encodeURIComponent(client)}/settings`,
-            { query: { 'api-version': API_VERSION }, retries: 3 }
+            { query: { 'api-version': API_VERSION }, service: true }
         );
         const properties = settings.properties ?? {};
         logger.debug(`Blob store client settings: ${JSON.stringify(properties)}`);

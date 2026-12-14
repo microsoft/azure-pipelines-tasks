@@ -4,6 +4,12 @@ import path = require('path');
 import * as ttm from 'azure-pipelines-task-lib/mock-test';
 
 describe('DownloadBuildArtifactsV2 Suite', function () {
+    // The first runner on a machine downloads Node for the test library; on a slow agent that takes longer than the 10 seconds of a test.
+    before(async function () {
+        this.timeout(120000);
+        await new ttm.MockTestRunner(path.join(__dirname, 'L0NoBuildTypeProvidedFail.js')).LoadAsync();
+    });
+
     it('No build type provided should fail', async () => {
         const tp: string = path.join(__dirname, 'L0NoBuildTypeProvidedFail.js');
         const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
@@ -129,6 +135,25 @@ describe('DownloadBuildArtifactsV2 Suite', function () {
             assert.strictEqual(contextOf(runner).workerDownloads, expected, scenario);
         }
     }).timeout(60000);
+
+    it('Reads the proxy like the agent plugin: the Agent.Proxy variables, or else VSTS_HTTP_PROXY, and passes the whole bypass list to the HTTP client', async () => {
+        const proxyOf = (runner: ttm.MockTestRunner) => {
+            const line = runner.stdout.split(/\r?\n/).find(text => text.startsWith('PROXY '));
+            assert(line, `the HTTP client should have been created\n${runner.stdout}`);
+            return JSON.parse(line!.substring('PROXY '.length));
+        };
+        const expectations: Array<[string, unknown]> = [
+            ['L0ProxyAgent.js', { url: 'http://proxy.contoso.com:8888', username: 'proxyuser', password: true, bypass: ['*\\.corp\\.local', 'dev\\.azure\\.com'] }],
+            ['L0ProxyEnvironment.js', { url: 'http://legacy.contoso.com:3128', username: 'legacyuser', password: true, bypass: [] }],
+            ['L0DownloadSingle.js', null]
+        ];
+        for (const [scenario, expected] of expectations) {
+            const runner: ttm.MockTestRunner = new ttm.MockTestRunner(path.join(__dirname, scenario));
+            await runner.runAsync();
+            assert(runner.succeeded, `${scenario} should have succeeded\n${runner.stdout}`);
+            assert.deepStrictEqual(proxyOf(runner), expected, scenario);
+        }
+    }).timeout(30000);
 
     it('Neutralizes ##vso[ in the lines that it logs for names that come from an artifact', async () => {
         const runner: ttm.MockTestRunner = new ttm.MockTestRunner(path.join(__dirname, 'L0LogInjection.js'));

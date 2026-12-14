@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { EMPTY_GUID, isDotNetWhiteSpace, isNullOrWhiteSpace, parseDotNetBoolean, parseDotNetGuid, parseDotNetInt32, requireProjectGuid, trimDotNet } from '../../DownloadEngine/util/dotnet';
+import { EMPTY_GUID, isDotNetWhiteSpace, isNullOrWhiteSpace, parseAgentBoolean, parseDotNetBoolean, parseDotNetGuid, parseDotNetInt32, requireProjectGuid, trimDotNet } from '../../DownloadEngine/util/dotnet';
 import { readFixtureJson } from './testUtil';
 
 interface ParseVectors {
@@ -83,6 +83,15 @@ describe('parsing like the agent plugins (.NET)', () => {
         }
         assert.strictEqual(parseDotNetBoolean(undefined), false);
         assert.strictEqual(parseDotNetBoolean(null), false);
+    });
+
+    it('reads the settings of the agent like StringUtil.ConvertToBoolean: 1, true and $true, in any case', () => {
+        for (const value of ['1', 'true', 'TRUE', 'True', '$true', '$TRUE']) {
+            assert.strictEqual(parseAgentBoolean(value), true, value);
+        }
+        for (const value of ['0', 'false', '$false', 'yes', 'on', ' true', 'true ', '01', '+1', '', undefined, null]) {
+            assert.strictEqual(parseAgentBoolean(value), false, String(value));
+        }
     });
 
     it('trims "true" like bool.TryParse for every UTF-16 code unit: white space of .NET and NUL', () => {

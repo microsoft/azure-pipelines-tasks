@@ -18,12 +18,14 @@ import {
     isValidArtifactName,
     Logger,
     MatchOptions,
+    parseAgentBoolean,
     parseDotNetBoolean,
     parseDotNetGuid,
     parseDotNetInt32,
     PipelineArtifactProvider,
     ProxyConfig,
     readClientCertificate,
+    removeTree,
     RequestTimeoutError,
     requireProjectGuid,
     resolveTriggeringPipelineId,
@@ -80,22 +82,36 @@ function createLogger(): Logger {
     };
 }
 
+/**
+ * The proxy, read like the agent plugin reads it: the variables Agent.ProxyUrl, Agent.ProxyUsername, Agent.ProxyPassword and
+ * Agent.ProxyBypassList, or else the environment variables VSTS_HTTP_PROXY, VSTS_HTTP_PROXY_USERNAME and VSTS_HTTP_PROXY_PASSWORD. The whole
+ * bypass list goes to the HTTP client, which decides for every request, so that an entry affects only the hosts that it matches.
+ */
+function getProxyConfiguration(): ProxyConfig | undefined {
+    const url = tl.getVariable('Agent.ProxyUrl')?.trim();
+    if (url) {
+        const bypass: unknown = JSON.parse(tl.getVariable('Agent.ProxyBypassList') || '[]');
+        return {
+            url,
+            username: tl.getVariable('Agent.ProxyUsername'),
+            password: tl.getVariable('Agent.ProxyPassword'),
+            bypass: Array.isArray(bypass) ? bypass.filter((entry): entry is string => typeof entry === 'string') : []
+        };
+    }
+    const environmentUrl = process.env['VSTS_HTTP_PROXY']?.trim();
+    if (environmentUrl) {
+        return { url: environmentUrl, username: process.env['VSTS_HTTP_PROXY_USERNAME'], password: process.env['VSTS_HTTP_PROXY_PASSWORD'], bypass: [] };
+    }
+    return undefined;
+}
+
 function createHttpClient(collectionUri: string, logger: Logger): HttpClient {
     const accessToken = tl.getEndpointAuthorizationParameter('SYSTEMVSSCONNECTION', 'ACCESSTOKEN', false);
     if (!accessToken) {
         throw new Error('The job access token is not available.');
     }
 
-    let proxy: ProxyConfig | undefined;
-    const proxyConfiguration = tl.getHttpProxyConfiguration(collectionUri);
-    if (proxyConfiguration) {
-        proxy = {
-            url: proxyConfiguration.proxyUrl,
-            username: proxyConfiguration.proxyUsername,
-            password: proxyConfiguration.proxyPassword,
-            bypass: proxyConfiguration.proxyBypassHosts
-        };
-    }
+    const proxy = getProxyConfiguration();
 
     const ca: Buffer[] = [];
     const certificateConfiguration = tl.getHttpCertConfiguration();
@@ -113,8 +129,14 @@ function createHttpClient(collectionUri: string, logger: Logger): HttpClient {
         ca,
         clientCertificate,
         rejectUnauthorized: !/^true$/i.test(tl.getVariable('Agent.SkipCertValidation') ?? ''),
+        serviceRetries: getServiceRetries(),
         logger
     });
+}
+
+/** Like the agent: VSTS_HTTP_RETRY says how often a call to Azure DevOps is repeated, from 3 (also the default) to 10. */
+function getServiceRetries(): number {
+    return Math.min(10, Math.max(3, parseDotNetInt32(process.env['VSTS_HTTP_RETRY']) ?? 3));
 }
 
 function getVariable(name: string): string | undefined {
@@ -128,7 +150,7 @@ function getKnobValue(runtimeName: string, environmentName?: string, pipelineFea
 }
 
 function knobEnabled(runtimeName: string, environmentName?: string, pipelineFeatureName?: string): boolean {
-    return /^true$/i.test(getKnobValue(runtimeName, environmentName, pipelineFeatureName) ?? '');
+    return parseAgentBoolean(getKnobValue(runtimeName, environmentName, pipelineFeatureName));
 }
 
 /** undefined selects the default of the machine, 0 turns the threads off. */
@@ -190,7 +212,7 @@ async function cleanDirectory(directoryPath: string, logger: Logger): Promise<vo
     }
 
     if (!stat.isDirectory()) {
-        await fs.promises.rm(directoryPath, { recursive: true, force: true });
+        await removeTree(directoryPath);
         return;
     }
 
@@ -203,7 +225,7 @@ async function cleanDirectory(directoryPath: string, logger: Logger): Promise<vo
     for (const entry of entries) {
         const fullPath = path.join(directoryPath, entry);
         logger.debug(`Deleting ${fullPath}`);
-        await fs.promises.rm(fullPath, { recursive: true, force: true, maxRetries: 2, retryDelay: 1000 });
+        await removeTree(fullPath);
     }
 }
 

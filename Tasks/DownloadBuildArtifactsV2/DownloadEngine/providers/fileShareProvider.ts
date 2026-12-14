@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as util from 'util';
+import { once } from 'events';
+import { pipeline } from 'stream/promises';
 import { BuildArtifact } from '../build/buildClient';
 import { IntegrityError } from '../errors';
 import { forEachLimit } from '../util/concurrency';
@@ -65,18 +67,38 @@ export class FileShareProvider implements ArtifactProvider {
         return selected.map(file => ({ ...file, matchPath: path.join(artifactName, file.relative).replace(/\\/g, '/') }));
     }
 
+    /**
+     * Lists the files of an artifact like the agent plugin (EnumerateFiles with AllDirectories): links to files and to folders, Windows junctions
+     * too, are followed, and the files in a linked folder are listed under the path through the link. A link whose target cannot be read is
+     * listed as a file, so that copying it fails as in the agent plugin. A link to a folder that contains it is not walked again, so that a loop
+     * of links ends; pipes, sockets and devices are left out.
+     */
     private async enumerateFiles(sourceRoot: string): Promise<Array<{ source: string; relative: string }>> {
         const root = trimTrailingSeparators(path.resolve(sourceRoot));
         const result: Array<{ source: string; relative: string }> = [];
-        const stack = [root];
+        // Every folder to walk comes with its real path and the real paths of the folders above it.
+        const stack = [{ directory: root, real: await fs.promises.realpath(root), above: new Set<string>() }];
         while (stack.length > 0) {
-            const current = stack.pop()!;
-            for (const entry of await fs.promises.readdir(current, { withFileTypes: true })) {
-                const absolute = path.join(current, entry.name);
+            const { directory, real, above } = stack.pop()!;
+            const branch = new Set(above).add(real);
+            for (const entry of await fs.promises.readdir(directory, { withFileTypes: true })) {
+                const absolute = path.join(directory, entry.name);
                 if (entry.isDirectory()) {
-                    stack.push(absolute);
+                    stack.push({ directory: absolute, real: path.join(real, entry.name), above: branch });
                 } else if (entry.isFile()) {
                     result.push({ source: absolute, relative: path.relative(root, absolute) });
+                } else if (entry.isSymbolicLink()) {
+                    const target = await fs.promises.stat(absolute).catch(() => undefined);
+                    if (!target || target.isFile()) {
+                        result.push({ source: absolute, relative: path.relative(root, absolute) });
+                    } else if (target.isDirectory()) {
+                        const linked = await fs.promises.realpath(absolute);
+                        if (branch.has(linked)) {
+                            this.context.logger.debug(`Not walking ${absolute}: it links to a folder that contains it.`);
+                        } else {
+                            stack.push({ directory: absolute, real: linked, above: branch });
+                        }
+                    }
                 }
             }
         }
@@ -85,15 +107,17 @@ export class FileShareProvider implements ArtifactProvider {
 
     private async copyFile(source: string, destination: string): Promise<void> {
         this.context.logger.info(this.loc('CopyFileToDestination', "Copy file '%s' to '%s'", source, destination));
-        await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+        // Like the agent plugin, the source is opened before the destination is created, so that a file that cannot be read (a broken link,
+        // say) leaves nothing behind; pipeline() closes both files whatever happens.
         const sourceStream = fs.createReadStream(source, { highWaterMark: DEFAULT_STREAM_BUFFER_SIZE });
-        const targetStream = fs.createWriteStream(destination, { highWaterMark: DEFAULT_STREAM_BUFFER_SIZE });
-        await new Promise<void>((resolve, reject) => {
-            sourceStream.once('error', reject);
-            targetStream.once('error', reject);
-            targetStream.once('finish', resolve);
-            sourceStream.pipe(targetStream);
-        });
+        try {
+            await once(sourceStream, 'ready');
+            await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+        } catch (error) {
+            sourceStream.destroy();
+            throw error;
+        }
+        await pipeline(sourceStream, fs.createWriteStream(destination, { highWaterMark: DEFAULT_STREAM_BUFFER_SIZE }));
         const [sourceStat, targetStat] = await Promise.all([fs.promises.stat(source), fs.promises.stat(destination)]);
         if (sourceStat.size !== targetStat.size) {
             throw new IntegrityError(this.loc('IntegrityCheckNotPassed', 'Artifact items integrity check failed'));

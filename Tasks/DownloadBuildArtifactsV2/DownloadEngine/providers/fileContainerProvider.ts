@@ -6,18 +6,19 @@ import { execFile } from 'child_process';
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
 import { BuildArtifact } from '../build/buildClient';
-import { ArtifactError, IntegrityError, errorMessage } from '../errors';
+import { ArtifactError, HttpError, IntegrityError, errorMessage } from '../errors';
 import { DEFAULT_MAX_BUFFERED_CHUNKS, UrlLookahead, downloadBlobToFile, startFileLookahead, startWorkersFor } from '../dedup/download';
 import { readChunksInOrder } from '../dedup/orderedRead';
 import { DEFAULT_DOMAIN_ID, DedupTransport, discoverBlobStore, getClientSettings } from '../dedup/blobStore';
-import { BlobReader } from '../dedup/blobReader';
+import { BlobReader, isRepeatedByBlobReader } from '../dedup/blobReader';
 import { BlobWorkerPool, getSharedWorkerPool } from '../dedup/blobWorkerPool';
 import { BlobRef, isChunkId, isNodeId, normalizeDedupId } from '../dedup/hashing';
-import { DEFAULT_DEADLINE_MS, contentDecoder } from '../http/httpClient';
-import { Semaphore, forEachLimit, withRetry } from '../util/concurrency';
-import { moveFile } from '../util/files';
+import { DEFAULT_DEADLINE_MS, contentDecoder, isRepeatedByAgentRetryHelper } from '../http/httpClient';
+import { KeyedQueue, Semaphore, forEachLimit, withRetry } from '../util/concurrency';
+import { parseAgentBoolean } from '../util/dotnet';
+import { moveDirectory, moveFile } from '../util/files';
 import { DEFAULT_MATCH_OPTIONS, matchPaths } from '../util/patterns';
-import { artifactPathSegments, assertLinksInside, resolveInside } from '../util/paths';
+import { artifactPathSegments, assertLinksInside, leavesBase, resolveInside } from '../util/paths';
 import { telemetry } from '../util/telemetry';
 import { ArtifactDownloadParameters, ArtifactProvider, ProviderContext } from './types';
 
@@ -25,6 +26,16 @@ const CONTAINER_API_VERSION = '4.1-preview.4';
 const TAR_DIRECTORY = 'extracted_tars';
 const GZIP = 'GZip';
 const GZIP_PREFETCH_CHUNKS = 32;
+/** Like the agent plugin (maxRetries: 3), a file is read from the blob store again after an error, up to 3 times. */
+const BLOB_FILE_RETRIES = 3;
+/**
+ * Like the agent plugin (AsyncHttpRetryHelper, maxRetries: 5), the request for the content of a file is repeated after a failure of the
+ * network or an answer of 408, 429 or 5xx up to 5 times, 1, 2, 4, 8 and 16 seconds apart, whatever retryDownloadCount says;
+ * retryDownloadCount repeats the whole file on top of that.
+ */
+const CONTENT_REQUEST_RETRIES = 5;
+/** The agent reads a list of the items of a container of up to 512 MiB; a string of JavaScript holds a little less. */
+const CONTAINER_LISTING_MAX_BYTES = 0x1fffffe8;
 const MIN_DOWNLOAD_BYTES_PER_SECOND = 64 * 1024;
 const DEFAULT_ALLOWLISTS: Record<string, string> = {
     win32: 'https://aka.ms/windows-agent-allowlist',
@@ -60,10 +71,6 @@ interface BlobClientState {
     settings?: Awaited<ReturnType<typeof getClientSettings>>;
 }
 
-function asBoolean(value: string | undefined): boolean {
-    return /^true$/i.test(value ?? '');
-}
-
 function itemIsFile(item: FileContainerItem): boolean {
     return String(item.itemType).toLowerCase() === 'file';
 }
@@ -97,6 +104,15 @@ async function streamToFile(source: NodeJS.ReadableStream, contentEncoding: stri
 
 function downloadDeadlineMs(fileLength: number): number {
     return DEFAULT_DEADLINE_MS + Math.ceil(fileLength / MIN_DOWNLOAD_BYTES_PER_SECOND) * 1000;
+}
+
+/** Whether `child` is the folder `parent` itself or a path inside it. */
+function isSameOrInside(child: string, parent: string): boolean {
+    return !leavesBase(path.relative(path.resolve(parent), path.resolve(child)));
+}
+
+function overlap(first: string, second: string): boolean {
+    return isSameOrInside(first, second) || isSameOrInside(second, first);
 }
 
 export class FileContainerProvider implements ArtifactProvider {
@@ -156,7 +172,8 @@ export class FileContainerProvider implements ArtifactProvider {
                     includeBlobMetadata: 'true',
                     'api-version': CONTAINER_API_VERSION
                 },
-                retries: Math.max(1, params.retryDownloadCount),
+                service: true,
+                maxResponseBytes: CONTAINER_LISTING_MAX_BYTES,
                 signal: this.context.signal
             }
         );
@@ -225,6 +242,9 @@ export class FileContainerProvider implements ArtifactProvider {
         const workers = await startWorkersFor(pool, blobItems.reduce((sum, item) => sum + fileLengthOf(item), 0), blobItems.length, this.context.logger, { network: pool?.downloads ? this.context.http.workerOptions() : undefined, smallChunks: true });
         const files = items.filter(itemIsFile);
         const lookahead = await this.startUrlLookahead(files);
+        // Paths that differ only in case are one file on Windows and macOS. Like the agent plugin, whose second writer waits until the first
+        // has closed the file, they are written one after the other, so that the file ends up as one of them and not as a mix of both.
+        const writers = new KeyedQueue();
 
         try {
             await forEachLimit(files, Math.max(1, params.parallelizationLimit), async (item, index) => {
@@ -236,7 +256,7 @@ export class FileContainerProvider implements ArtifactProvider {
                 }
                 const targetPath = this.resolveTargetPath(rootPath, item, container.artifactName, params.includeArtifactNameInPath);
                 await fs.promises.mkdir(path.dirname(targetPath), { recursive: true });
-                await withRetry(async () => {
+                await writers.run(targetPath.toLowerCase(), () => withRetry(async () => {
                     this.context.logger.debug(`Downloading: ${targetPath}`);
                     if (item.blobMetadata && !this.disableBlobDownloadRequested()) {
                         const downloaded = await this.tryDownloadFromBlob(item, targetPath, workers, lookahead);
@@ -245,14 +265,14 @@ export class FileContainerProvider implements ArtifactProvider {
                             return;
                         }
                     }
-                    await this.downloadFromContainer(item, targetPath, params.retryDownloadCount);
+                    await this.downloadFromContainer(item, targetPath);
                     telemetry.add('containerFiles');
                 }, {
                     retries: params.retryDownloadCount,
                     signal: this.context.signal,
                     shouldRetry: error => error instanceof Error && (error as NodeJS.ErrnoException | undefined)?.name !== 'AbortedError',
                     onRetry: (error, attempt) => this.context.logger.warning(`Download attempt ${attempt} failed, retrying: ${errorMessage(error)}`)
-                });
+                }));
             }, this.context.signal);
         } finally {
             lookahead?.stop();
@@ -304,7 +324,7 @@ export class FileContainerProvider implements ArtifactProvider {
         }
         const lookup = this.context.getVariable;
         const value = lookup?.('DISABLE_BUILD_ARTIFACTS_TO_BLOB') ?? process.env.DISABLE_BUILD_ARTIFACTS_TO_BLOB;
-        return asBoolean(value);
+        return parseAgentBoolean(value);
     }
 
     private disableBlobDownload(): void {
@@ -326,14 +346,23 @@ export class FileContainerProvider implements ArtifactProvider {
             if (!reader) {
                 return false;
             }
-            await this.downloadFileFromBlob(item, targetPath, reader, workers);
+            // An error that the reader does not repeat itself, for example a proxy that refuses a connection once, is followed by another
+            // attempt. An error that the reader has repeated already, such as a network that stays down, goes to the container service at
+            // once, which has the same file; the agent plugin, which cannot go there, would fail. A file that another file gave the blob
+            // store up for meanwhile goes there at once too.
+            await withRetry(() => this.downloadFileFromBlob(item, targetPath, reader, workers), {
+                retries: BLOB_FILE_RETRIES,
+                signal: this.context.signal,
+                shouldRetry: error => !this.blob.disabled && !isRepeatedByBlobReader(error),
+                onRetry: (error, attempt) => this.context.logger.debug(`Reading ${item.path} from the blob store failed, attempt ${attempt} of ${BLOB_FILE_RETRIES}: ${errorMessage(error)}`)
+            });
             return true;
         } catch (error) {
             if (this.context.signal?.aborted) {
                 throw error;
             }
-            // The first file that finds the blob store failing disables it for all files. The container service has the same file, so no
-            // retries are spent on the blob store.
+            // The first file that still finds the blob store failing after its retries disables it for all files: the container service has
+            // the same files.
             if (!this.blob.disabled) {
                 this.disableBlobDownload();
             }
@@ -402,15 +431,21 @@ export class FileContainerProvider implements ArtifactProvider {
         return { id: dedupId, size: children.reduce((sum, child) => sum + child.size, 0) };
     }
 
-    private async downloadFromContainer(item: FileContainerItem, destinationPath: string, retries: number): Promise<void> {
+    private async downloadFromContainer(item: FileContainerItem, destinationPath: string): Promise<void> {
         const url = item.contentLocation;
         if (!url) {
             throw new ArtifactError(`The container item '${item.path}' has no content location.`);
         }
-        const response = await this.context.http.requestStream(url, {
-            retries: Math.max(0, retries),
+        const response = await withRetry(() => this.context.http.requestStream(url, {
             deadlineMs: downloadDeadlineMs(fileLengthOf(item)),
             signal: this.context.signal
+        }), {
+            retries: CONTENT_REQUEST_RETRIES,
+            signal: this.context.signal,
+            shouldRetry: isRepeatedByAgentRetryHelper,
+            delayMs: attempt => 1000 * 2 ** attempt,
+            delayHint: error => error instanceof HttpError ? error.retryAfterMs : undefined,
+            onRetry: (error, attempt, wait) => this.context.logger.debug(`Requesting ${item.path} failed, attempt ${attempt} of ${CONTENT_REQUEST_RETRIES}, again in ${wait} ms: ${errorMessage(error)}`)
         });
         await streamToFile(response.stream, response.headers['content-encoding'], destinationPath);
     }
@@ -444,23 +479,32 @@ export class FileContainerProvider implements ArtifactProvider {
             return;
         }
 
-        await fs.promises.rm(extractedTarsTempPath, { recursive: true, force: true }).catch(() => undefined);
+        const targetDirectory = path.join(rootPath, TAR_DIRECTORY);
+        // The temporary folder is emptied first and moved into extracted_tars at the end. When it is that folder itself, or holds the
+        // destination (a download into Agent.TempDirectory, say), a folder of its own is used instead, so that nothing that is there already
+        // is deleted; the agent plugin deletes nothing either.
+        const ownFolder = overlap(extractedTarsTempPath, targetDirectory) || isSameOrInside(rootPath, extractedTarsTempPath);
+        const temporary = ownFolder ? `${extractedTarsTempPath}-${process.pid}-${Date.now().toString(36)}` : extractedTarsTempPath;
+
+        await fs.promises.rm(temporary, { recursive: true, force: true }).catch(() => undefined);
         for (const tarFile of tarFiles) {
             const relative = path.relative(path.resolve(rootPath), path.resolve(path.dirname(tarFile)));
             const destination = relative && relative !== '.'
-                ? path.join(extractedTarsTempPath, relative)
-                : extractedTarsTempPath;
+                ? path.join(temporary, relative)
+                : temporary;
             await this.extractTar(tarFile, destination);
             if (validateLinks) {
-                await this.assertExtractedLinksInside(destination, tarFile, extractedTarsTempPath);
+                await this.assertExtractedLinksInside(destination, tarFile, temporary);
             }
             await fs.promises.unlink(tarFile);
         }
 
         this.context.logger.info(this.loc('TarsFound', 'Found %s tar archives to extract', tarFiles.length));
-        const targetDirectory = path.join(rootPath, TAR_DIRECTORY);
         await fs.promises.mkdir(targetDirectory, { recursive: true });
-        await this.moveDirectoryContents(extractedTarsTempPath, targetDirectory);
+        await this.moveDirectoryContents(temporary, targetDirectory);
+        if (ownFolder) {
+            await fs.promises.rm(temporary, { recursive: true, force: true });
+        }
     }
 
     private async assertExtractedLinksInside(destination: string, tarFile: string, extractedTarsTempPath: string): Promise<void> {
@@ -498,9 +542,16 @@ export class FileContainerProvider implements ArtifactProvider {
             const from = path.join(source, entry.name);
             const to = path.join(destination, entry.name);
             if (entry.isDirectory()) {
-                await fs.promises.mkdir(to, { recursive: true });
-                await this.moveDirectoryContents(from, to);
-                await fs.promises.rmdir(from).catch(() => undefined);
+                // Like the agent plugin: a folder that is not at the destination yet is moved as a whole, so that it keeps its permissions, and
+                // a folder that is there already gets the entries of the one that is moved.
+                const existing = await fs.promises.stat(to).catch(() => undefined);
+                if (existing?.isDirectory()) {
+                    await this.moveDirectoryContents(from, to);
+                    await fs.promises.rmdir(from).catch(() => undefined);
+                } else {
+                    await fs.promises.mkdir(path.dirname(to), { recursive: true });
+                    await moveDirectory(from, to);
+                }
             } else {
                 await fs.promises.mkdir(path.dirname(to), { recursive: true });
                 await moveFile(from, to);
