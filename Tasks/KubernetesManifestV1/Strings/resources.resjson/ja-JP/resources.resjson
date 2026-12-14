@@ -106,6 +106,6 @@
   "loc.messages.RolloutStatusTimedout": "ロールアウトの状態を確認できませんでした。",
   "loc.messages.EnvironmentLink": "詳細については、%s にアクセスしてください",
   "loc.messages.KubeloginFailed": "Kubelogin 認証に失敗しました。例外: %s",
-  "loc.messages.InvalidReleaseName": "The release name '%s' starts with '-', which Helm's own command-line parser could misinterpret as an option instead of the release name. Set a valid 'releaseName' input.",
-  "loc.messages.InvalidManifestObjectToken": "The manifest field '%s' is empty or contains whitespace, quotes, control characters, or starts with '-', which could be misinterpreted as a kubectl option. Use a valid Kubernetes object name."
+  "loc.messages.InvalidReleaseName": "リリース名 '%s' は '-' で始まっているため、Helm 独自のコマンド ライン パーサーによってリリース名ではなくオプションとして誤って解釈される可能性があります。有効な 'releaseName' 入力を設定してください。",
+  "loc.messages.InvalidManifestObjectToken": "マニフェスト フィールド '%s' が空であるか、空白、引用符、制御文字が含まれているか、または '-' で始まっており、kubectl のオプションと誤って解釈される可能性があります。有効な Kubernetes オブジェクト名を指定してください。"
 }

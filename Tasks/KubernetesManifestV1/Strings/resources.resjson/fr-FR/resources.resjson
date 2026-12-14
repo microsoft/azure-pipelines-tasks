@@ -106,6 +106,6 @@
   "loc.messages.RolloutStatusTimedout": "Échec de la vérification de l'état de lancement.",
   "loc.messages.EnvironmentLink": "Pour plus d'informations, accédez à %s",
   "loc.messages.KubeloginFailed": "Échec de l’authentification Kubelogin. Exception : %s",
-  "loc.messages.InvalidReleaseName": "The release name '%s' starts with '-', which Helm's own command-line parser could misinterpret as an option instead of the release name. Set a valid 'releaseName' input.",
-  "loc.messages.InvalidManifestObjectToken": "The manifest field '%s' is empty or contains whitespace, quotes, control characters, or starts with '-', which could be misinterpreted as a kubectl option. Use a valid Kubernetes object name."
+  "loc.messages.InvalidReleaseName": "Le nom de la version '%s' commence par '-', ce que l’analyseur de ligne de commande de Helm pourrait interpréter à tort comme une option à la place du nom de la version. Définissez une entrée 'releaseName' valide.",
+  "loc.messages.InvalidManifestObjectToken": "Le champ de manifeste '%s' est vide ou contient des espaces, des guillemets, des caractères de contrôle ou commence par « - », ce qui peut être mal interprété comme une option kubectl. Utilisez un nom d’objet Kubernetes valide."
 }

@@ -47,8 +47,8 @@
   "loc.messages.Warning_NpmrcFileNotFound": "Файл NPMRC не найден: %s",
   "loc.messages.Warning_HomeDirectoryNotWritable": "Не удалось использовать Agent.HomeDirectory для резервного копирования npmAuthenticate (%s). Возврат к Agent.TempDirectory, который может быть доступен для записи контейнерам заданий.",
   "loc.messages.Error_NoWritableBackupDirectory": "Не удалось определить доступный для записи каталог резервной копии npmAuthenticate.",
-  "loc.messages.Info_SkippingUnverifiedWifRegistry": "Skipping WIF authentication for registry %s because it is not an Azure Artifacts feed.",
-  "loc.messages.Error_WifFeedUrlNotVerified": "The feedUrl input cannot be used with the workload identity service connection: %s",
+  "loc.messages.Info_SkippingUnverifiedWifRegistry": "Пропускается аутентификация WIF для реестра %s, поскольку это не канал Azure Artifacts.",
+  "loc.messages.Error_WifFeedUrlNotVerified": "Входной параметр feedUrl нельзя использовать с подключением службы удостоверения рабочей нагрузки: %s",
   "loc.messages.Error_MixedRegistrySchemes": "Не удается выполнить проверку подлинности реестров на \"%s\", в которых смешаны URL-адреса HTTPS и не HTTPS. Учетные данные npm не привязаны к схеме. Используйте HTTPS для всех реестров на этом узле и порту.",
   "loc.messages.Debug_EndpointProbeTimedOut": "Время ожидания isEndpointInternal истекло через %d мс.",
   "loc.messages.Debug_EndpointProbeFailed": "Сбой проверки isEndpointInternal: %s"

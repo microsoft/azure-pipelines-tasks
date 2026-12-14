@@ -81,5 +81,6 @@
   "loc.messages.ScriptArgsSanitizedBash": "Sono stati rilevati caratteri negli argomenti che potrebbero non essere eseguiti correttamente dalla shell. Eseguire l'escape dei caratteri speciali usando la barra rovesciata (\\). Ulteriori informazioni sono disponibili qui: https://aka.ms/ado/75787",
   "loc.messages.InvalidWindowsCustomScript": "Per la chiamata protetta di Windows è necessario uno script .ps1 relativo nella directory degli script personalizzati.",
   "loc.messages.WindowsScriptPayloadTooLarge": "Il payload dello script personalizzato UTF-8 di Windows supera il limite di 1 MiB.",
-  "loc.messages.WindowsScriptCleanupFailed": "Impossibile rimuovere i file temporanei di script personalizzati di Windows. Rimuovere i file di gestione temporanea dell'attività prima di riutilizzare l'agente."
+  "loc.messages.WindowsScriptCleanupFailed": "Impossibile rimuovere i file temporanei di script personalizzati di Windows. Rimuovere i file di gestione temporanea dell'attività prima di riutilizzare l'agente.",
+  "loc.messages.InputContainsUnsupportedText": "The value of input '%s' contains a line break or a logging command sequence, which is not supported."
 }
