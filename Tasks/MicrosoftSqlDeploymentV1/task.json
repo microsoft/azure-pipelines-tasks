@@ -16,8 +16,8 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 1,
-    "Minor": 283,
-    "Patch": 7
+    "Minor": 284,
+    "Patch": 0
   },
   "demands": [],
   "minimumAgentVersion": "3.230.2",
@@ -111,6 +111,10 @@
   "execution": {
     "Node20_1": {
         "target": "microsoftsqldeployment.js",
+      "argumentFormat": ""
+    },
+    "Node24": {
+      "target": "microsoftsqldeployment.js",
       "argumentFormat": ""
     }
   },
