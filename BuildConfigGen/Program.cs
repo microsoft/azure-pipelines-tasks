@@ -1537,6 +1537,7 @@ namespace BuildConfigGen
                 ensureUpdateModeVerifier!.WriteAllText(targetPath, @"scripts-prepend-node-path=true
 
 registry=https://pkgs.dev.azure.com/artifacts-public/AzurePipelines/_packaging/tasks/npm/registry/
+
 always-auth=true
 ", false);
             }
