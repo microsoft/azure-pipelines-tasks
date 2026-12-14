@@ -11,7 +11,7 @@
   "loc.input.label.tokenServiceUrl": "Token service URL",
   "loc.input.help.tokenServiceUrl": "The approved endpoint that exchanges the attributed token for a short-lived NuGet API key.",
   "loc.messages.Error_MissingAccessToken": "System.AccessToken is not available. Ensure the job has access to the OAuth token.",
-  "loc.messages.Error_MissingOidcUri": "The Azure Pipelines system endpoint or job context is unavailable or invalid.",
+  "loc.messages.Error_MissingOidcUri": "The Azure Pipelines collection URL or job context is unavailable or invalid.",
   "loc.messages.Error_InvalidTokenService": "The token service URL and audience do not match an approved environment.",
   "loc.messages.Error_OidcRequestFailed": "Failed to obtain attributed token from Azure DevOps (HTTP %s).",
   "loc.messages.Error_OidcTokenMissing": "Azure DevOps response did not contain an attributed token.",

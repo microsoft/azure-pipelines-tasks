@@ -52,14 +52,16 @@ function readCredential(responseBody: string, property: string, errorKey: string
 // the selected audience. The NuGet service evaluates the token's identity.
 async function getAttributedToken(audience: string): Promise<string> {
 
-    const accessToken = tl.getEndpointAuthorizationParameter("SystemVssConnection", "AccessToken", false);
+    const accessToken = tl.getEndpointAuthorizationParameter("SYSTEMVSSCONNECTION", "AccessToken", false);
     if (!accessToken) {
         throw new TaskFailure(tl.loc("Error_MissingAccessToken"));
     }
     tl.setSecret(accessToken);
 
-    // Use the system endpoint and job context to address the Azure DevOps API
-    const collectionUri = tl.getEndpointUrl("SystemVssConnection", false);
+    // Address the Azure DevOps API with read-only predefined job variables, so an
+    // earlier step can't redirect the job token. This also avoids the endpoint URL
+    // environment variable, whose lookup is case-sensitive on Linux and macOS.
+    const collectionUri = tl.getVariable("System.CollectionUri");
     const projectId = tl.getVariable("System.TeamProjectId");
     const hostType = tl.getVariable("System.HostType");
     const planId = tl.getVariable("System.PlanId");

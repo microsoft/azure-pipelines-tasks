@@ -13,7 +13,7 @@
   "version": {
     "Major": 0,
     "Minor": 284,
-    "Patch": 0
+    "Patch": 2
   },
   "preview": true,
   "minimumAgentVersion": "2.144.0",
@@ -80,7 +80,7 @@
   },
   "messages": {
     "Error_MissingAccessToken": "System.AccessToken is not available. Ensure the job has access to the OAuth token.",
-    "Error_MissingOidcUri": "The Azure Pipelines system endpoint or job context is unavailable or invalid.",
+    "Error_MissingOidcUri": "The Azure Pipelines collection URL or job context is unavailable or invalid.",
     "Error_InvalidTokenService": "The token service URL and audience do not match an approved environment.",
     "Error_OidcRequestFailed": "Failed to obtain attributed token from Azure DevOps (HTTP %s).",
     "Error_OidcTokenMissing": "Azure DevOps response did not contain an attributed token.",
