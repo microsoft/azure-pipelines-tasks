@@ -131,5 +131,6 @@
   "loc.messages.OperationFailed": "Failed in %s with error: %s",
   "loc.messages.RetryingOperation": "Error: in %s, retrying the operation => retries pending: %s",
   "loc.messages.ExpiredServicePrincipal": "Could not fetch access token for Azure. Verify if the Service Principal used is valid and not expired.",
-  "loc.messages.ZipEntryOutsideTargetDirectory": "Archive entry '%s' resolves outside of the target directory."
+  "loc.messages.ZipEntryOutsideTargetDirectory": "Archive entry '%s' resolves outside of the target directory.",
+  "loc.messages.InvalidAzureStorageContainerName": "The Azure Storage container name is invalid. Container names must be 3-63 characters long and contain only lowercase letters, numbers, and single hyphens, starting and ending with a letter or number."
 }

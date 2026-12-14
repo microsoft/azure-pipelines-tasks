@@ -4,6 +4,7 @@ Trace-VstsEnteringInvocation $MyInvocation
 Import-VstsLocStrings "$PSScriptRoot\Task.json"
 
 Import-Module $PSScriptRoot\ps_modules\Sanitizer
+. $PSScriptRoot\ScriptArgumentList.ps1
 
 # Get inputs.
 $serviceConnectionName = Get-VstsInput -Name serviceConnectionName -Require
@@ -36,7 +37,10 @@ if ($scriptArguments -match '[\r\n]')
 # See https://aka.ms/ado/75787 and Tasks/Common/Sanitizer/Invoke-ScriptArgumentSanitization.ps1.
 $sanitizeInlineScriptArguments = [bool](Get-VstsPipelineFeature -FeatureName 'EnableServiceFabricPowerShellInlineScriptArgumentsSanitization')
 
-if ($scriptType -ne "InlineScript" -or $sanitizeInlineScriptArguments) {
+$useScriptArgumentList = [bool](Get-SanitizerActivateStatus) -and
+    [bool](Get-VstsPipelineFeature -FeatureName 'EnableServiceFabricPowerShellArgumentListInvocation')
+
+if (!$useScriptArgumentList -and ($scriptType -ne "InlineScript" -or $sanitizeInlineScriptArguments)) {
     Invoke-ScriptArgumentSanitization `
         -InputArgs $scriptArguments `
         -TaskName 'ServiceFabricPowerShellV1' `
@@ -72,6 +76,36 @@ try
     }
 
     $scriptCommand = "& '$($scriptPath.Replace("'", "''"))' $scriptArguments"
+    if ($useScriptArgumentList)
+    {
+        $scriptArgumentList = $null
+        $scriptArgumentListError = $null
+        try
+        {
+            $scriptArgumentList = ConvertTo-ScriptArgumentList -ScriptArguments $scriptArguments
+        }
+        catch
+        {
+            $scriptArgumentListError = $_
+            throw
+        }
+        finally
+        {
+            Publish-ScriptArgumentListTelemetry `
+                -ScriptType $(if ($scriptType -eq "InlineScript") { "InlineScript" } else { "FilePath" }) `
+                -ArgumentList $scriptArgumentList `
+                -ErrorRecord $scriptArgumentListError
+        }
+
+        $scriptArgumentValues = $scriptArgumentList.Values
+        $scriptBlock = [scriptblock]::Create($scriptArgumentList.Command)
+        Remove-Variable -Name scriptArgumentList, scriptArgumentListError
+    }
+    else
+    {
+        $scriptBlock = [scriptblock]::Create($scriptCommand)
+    }
+
     Remove-Variable -Name scriptArguments
 
     # Remove all commands imported from VstsTaskSdk, other than Out-Default.
@@ -80,6 +114,8 @@ try
         Where-Object {
         ($_.ModuleName -eq 'VstsTaskSdk' -and $_.Name -ne 'Out-Default') -or
         ($_.Name -eq 'Invoke-VstsTaskScript') -or
+        ($_.Name -eq 'ConvertTo-ScriptArgumentList') -or
+        ($_.Name -eq 'Publish-ScriptArgumentListTelemetry') -or
         ($_.ModuleName -eq 'ServiceFabricHelpers' )
     } |
         Remove-Item
@@ -97,10 +133,10 @@ try
     # 2) The task result needs to be set to failed if an error record is encountered.
     #    As mentioned above, the requirement to handle this is an implication of changing
     #    the error action preference.
-    ([scriptblock]::Create($scriptCommand)) |
+    $scriptBlock |
         ForEach-Object {
-        Remove-Variable -Name scriptCommand
-        Write-Host "##[command]$_"
+        Write-Host "##[command]$scriptCommand"
+        Remove-Variable -Name scriptCommand, scriptBlock
         . $_ 2>&1
     } |
         ForEach-Object {

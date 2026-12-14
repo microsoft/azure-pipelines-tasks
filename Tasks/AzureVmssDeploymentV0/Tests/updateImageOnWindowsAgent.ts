@@ -89,6 +89,19 @@ for (const flag of [
 ]) {
     process.env[flag] = 'false';
 }
+process.env['DISTRIBUTEDTASK_TASKS_AZUREVMSSDEPLOYMENT_LEGACYLOGOUTPUTENABLED'] = process.env['_legacyLogOutput_'] || 'false';
+if (process.env['_logOutputScriptsDir_']) {
+    tr.setInput('customScriptsDirectory', process.env['_logOutputScriptsDir_']);
+}
+if (process.env['_logOutputImageUrl_']) {
+    tr.setInput('imageUrl', process.env['_logOutputImageUrl_']);
+}
+if (process.env['_logOutputVmssName_']) {
+    tr.setInput('vmssName', process.env['_logOutputVmssName_']);
+}
+if (process.env['_logOutputSubscriptionId_']) {
+    process.env['ENDPOINT_DATA_AzureRM_SUBSCRIPTIONID'] = process.env['_logOutputSubscriptionId_'];
+}
 if (process.env['_dataProtocolScripts_']) {
     tr.setInput('customScriptsDirectory', process.env['_dataProtocolScripts_']);
     tr.setInput('customScript', 'deploy.ps1');

@@ -11,6 +11,7 @@ import compress = require('azure-pipelines-tasks-utility-common/compressutility'
 import AzureVmssTaskParameters from "../models/AzureVmssTaskParameters";
 import { tryValidateScriptArgs } from './argsSanitizer';
 import { prepareWindowsInvoker, removeWindowsInvoker } from './windowsInvoker';
+import { formatForLog, InputToCheck, validateInputsForLogOutput } from './logOutput';
 import { AzureRMEndpoint } from "azure-pipelines-tasks-azure-arm-rest/azure-arm-endpoint";
 import utils = require("./Utils")
 
@@ -23,6 +24,7 @@ export default class VirtualMachineScaleSet {
     }
 
     public async execute(): Promise<void> {
+        this._validateInputsForLogOutput();
         var client = new armCompute.ComputeManagementClient(this.taskParameters.credentials, this.taskParameters.subscriptionId);
         var result = await this._getResourceGroupForVmss(client);
         var resourceGroupName: string = result.resourceGroupName;
@@ -45,8 +47,21 @@ export default class VirtualMachineScaleSet {
         }
     }
 
+    private _validateInputsForLogOutput(): void {
+        const inputs: InputToCheck[] = [];
+        if (!!this.taskParameters.customScriptsDirectory && !!this.taskParameters.customScript) {
+            inputs.push({ name: "customScriptsDirectory", value: this.taskParameters.customScriptsDirectory });
+        }
+
+        if (this.taskParameters.action === "UpdateImage" || this.taskParameters.action === "Update image") {
+            inputs.push({ name: "imageUrl", value: this.taskParameters.imageUrl });
+        }
+
+        validateInputsForLogOutput(inputs);
+    }
+
     private async _uploadCustomScriptsToBlobService(customScriptInfo: CustomScriptsInfo): Promise<string[]> {
-        console.log(tl.loc("UploadingCustomScriptsBlobs", customScriptInfo.localDirPath))
+        console.log(formatForLog(tl.loc("UploadingCustomScriptsBlobs", customScriptInfo.localDirPath)))
         let storageDetails = customScriptInfo.storageAccount;
         const endpoint = await new AzureRMEndpoint(tl.getInput("ConnectedServiceName", true)).getEndpoint();
         let useCredential= true;
@@ -212,7 +227,7 @@ export default class VirtualMachineScaleSet {
 
         // copy invoker script to same dir as archive
         tl.cp(invokerScriptPath, packageDirectory, "-f", false);
-        console.log(tl.loc("CopiedInvokerScript", packageDirectory));
+        console.log(formatForLog(tl.loc("CopiedInvokerScript", packageDirectory)));
 
         tl.debug("Invoker command: " + invokerCommand);
         return <CustomScriptsInfo>{
@@ -225,7 +240,7 @@ export default class VirtualMachineScaleSet {
     private _archiveCustomScripts(osType: string): ArchiveInfo {
         if (!this.taskParameters.skipArchivingCustomScripts) {
             try {
-                console.log(tl.loc("ArchivingCustomScripts", this.taskParameters.customScriptsDirectory));
+                console.log(formatForLog(tl.loc("ArchivingCustomScripts", this.taskParameters.customScriptsDirectory)));
                 let archive: ArchiveInfo = this._computeArchiveDetails(osType);
 
                 if (!tl.exist(archive.directory)) {
@@ -255,7 +270,7 @@ export default class VirtualMachineScaleSet {
 
                 var vmssList: azureModel.VMSS[] = result;
                 if (vmssList.length == 0) {
-                    console.log(tl.loc("NoVMSSFound", this.taskParameters.vmssName));
+                    console.log(formatForLog(tl.loc("NoVMSSFound", this.taskParameters.vmssName)));
                     return resolve(null);
                 }
 
@@ -302,17 +317,17 @@ export default class VirtualMachineScaleSet {
             client.virtualMachineExtensions.createOrUpdate(resourceGroupName, this.taskParameters.vmssName, azureModel.ComputeResourceType.VirtualMachineScaleSet, customScriptExtension.name, customScriptExtension, (error, result, request, response) => {
                 if (error) {
                     console.error("Custom Script Extension Installation Failed!");
-                    console.error(`Error Message: ${error.message || "No message provided"}`);
+                    console.error(formatForLog(`Error Message: ${error.message || "No message provided"}`, true));
                     console.error(`Status Code: ${error.statusCode || "Unknown"}`);
 
                     if (error.response) {
-                        console.error(`Response Body: ${JSON.stringify(error.response.body, null, 2)}`);
-                        console.error(`Response Headers: ${JSON.stringify(error.response.headers, null, 2)}`);
-                        console.error(`Request ID: ${error.response.headers["x-ms-request-id"] || "N/A"}`);
+                        console.error(formatForLog(`Response Body: ${JSON.stringify(error.response.body, null, 2)}`, true));
+                        console.error(formatForLog(`Response Headers: ${JSON.stringify(error.response.headers, null, 2)}`, true));
+                        console.error(formatForLog(`Request ID: ${error.response.headers["x-ms-request-id"] || "N/A"}`, true));
                     }
  
                     if (error.stack) {
-                        console.error(`Stack Trace: ${error.stack}`);
+                        console.error(formatForLog(`Stack Trace: ${error.stack}`, true));
                     }
                      
                     if (error.statusCode && error.statusCode == 403) {

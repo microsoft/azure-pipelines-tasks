@@ -18,8 +18,8 @@
   "dependencies": {
     "@types/mocha": "^9.1.1",
     "@types/node": "^24.10.0",
-    "azure-pipelines-task-lib": "^5.280.3",
-    "azure-pipelines-tasks-msbuildhelpers": "^3.281.0"
+    "azure-pipelines-task-lib": "^5.283.3",
+    "azure-pipelines-tasks-msbuildhelpers": "^3.284.0"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

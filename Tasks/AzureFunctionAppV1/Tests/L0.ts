@@ -3,6 +3,7 @@ import * as ttm from "azure-pipelines-task-lib/mock-test";
 
 import './DeploymentFactoryTests';
 import './ArchiveFolderSymlinkTests';
+import './sanitizeTests';
 
 describe('AzureFunctionAppV1 Suite', function () {
     this.timeout(180000);

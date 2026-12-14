@@ -15,7 +15,7 @@ tr.setInput("propagatedArtifacts", "true");
 tr.setInput("artifactProvider", "azureStorage");
 tr.setInput("ConnectedServiceNameARM", "ARM1");
 tr.setInput("storageAccountName", "storage1");
-tr.setInput("containerName", "container1");
+tr.setInput("containerName", process.env["JENKINS_TEST_CONTAINER_NAME"] || "container1");
 tr.setInput("commonVirtualPath", "");
 tr.setInput("jenkinsBuildNumber", "20");
 tr.setInput("itemPattern", "**");

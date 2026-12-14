@@ -9,6 +9,10 @@ import RegistryAuthenticationToken from "azure-pipelines-tasks-docker-common/reg
 import ContainerConnection from "azure-pipelines-tasks-docker-common/containerconnection";
 import { getDockerRegistryEndpointAuthenticationToken } from "azure-pipelines-tasks-docker-common/registryauthenticationprovider/registryauthenticationtoken";
 
+const buildctlBuildExecOptions: tr.IExecOptions = {
+    externalOutput: { source: 'childProcess' }
+};
+
 async function configureBuildctl() {
 
     tl.debug("configuring buildctl");
@@ -110,13 +114,13 @@ export async function buildctlBuildAndPush() {
             buildctlTool.arg('--exporter=image');
             buildctlTool.arg(`--exporter-opt=name=${imageNameandTag}`);
             buildctlTool.arg('--exporter-opt=push=true');
-            await buildctlTool.exec().then(() => {}).catch((error) => {
+            await buildctlTool.exec(buildctlBuildExecOptions).then(() => {}).catch((error) => {
                 throw new Error(error.message);
             });
         }
         else {
             // only build the image
-            await buildctlTool.exec().then(() => {}).catch((error) => {
+            await buildctlTool.exec(buildctlBuildExecOptions).then(() => {}).catch((error) => {
                 throw new Error(error.message);
             });
         }

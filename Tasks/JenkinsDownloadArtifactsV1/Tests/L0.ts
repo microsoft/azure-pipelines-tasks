@@ -9,6 +9,7 @@ import fs = require('fs');
 
 import * as ttm from 'azure-pipelines-task-lib/mock-test';
 import './L0CommandBlocking';
+import './L0ContainerNameValidation';
 import './L0ArtifactEngineCompatibility';
 
 describe('JenkinsDownloadArtifacts L0 Suite', function () {

@@ -4,6 +4,8 @@ import { AzureRMEndpoint } from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-
 import armStorage = require('azure-pipelines-tasks-azure-arm-rest/azure-arm-storage');
 import { AzureEndpoint, StorageAccount } from 'azure-pipelines-tasks-azure-arm-rest/azureModels';
 import BlobService = require('./blobservice');
+import { JenkinsOutput } from '../JenkinsOutput';
+import { isValidContainerName } from './ContainerNameValidator';
 
 export class AzureStorageArtifactDownloader {
   public connectedService: string;
@@ -20,7 +22,17 @@ export class AzureStorageArtifactDownloader {
   }
 
   public async downloadArtifacts(downloadToPath: string, fileType: string): Promise<void> {
-    console.log(tl.loc('DownloadFromAzureBlobStorage', this.containerName));
+    const containerNameHardeningEnabled = !!tl.getPipelineFeature('JenkinsDownloadArtifactsContainerNameValidationEnabled');
+    if (containerNameHardeningEnabled && !isValidContainerName(this.containerName)) {
+      throw new Error(tl.loc('InvalidAzureStorageContainerName'));
+    }
+
+    const downloadMessage = tl.loc('DownloadFromAzureBlobStorage', this.containerName);
+    if (containerNameHardeningEnabled) {
+      JenkinsOutput.log(downloadMessage);
+    } else {
+      console.log(downloadMessage);
+    }
 
     const storageAccount: StorageAccountInfo = await this._getStorageAccountDetails();
 
