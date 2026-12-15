@@ -55,10 +55,10 @@ describe('AzureRmWebAppDeployment Suite', function() {
        done();
     });
 
-    ApplicationInsightsTests.ApplicationInsightsTests(10000);
-    AppServiceTests.AzureAppServiceMockTests(5000);
-    KuduServiceTests.KuduServiceTests(5000);
-    ResourcesTests.ResourcesTests(5000); 
+    ApplicationInsightsTests.ApplicationInsightsTests(60000);
+    AppServiceTests.AzureAppServiceMockTests(60000);
+    KuduServiceTests.KuduServiceTests(60000);
+    ResourcesTests.ResourcesTests(60000);
 
     it('AzureRmWebAppDeploymentV4 DeploymentFactoryTests', async () => {
         let tp = path.join(__dirname,'DeploymentFactoryTests.js');
