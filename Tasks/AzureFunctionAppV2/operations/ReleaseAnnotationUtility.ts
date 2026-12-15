@@ -2,6 +2,7 @@ import tl = require('azure-pipelines-task-lib/task');
 import { AzureAppService } from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-app-service';
 import { AzureApplicationInsights, ApplicationInsightsResources} from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-appinsights';
 import { AzureEndpoint } from 'azure-pipelines-tasks-azure-arm-rest/azureModels';
+import { sanitizeAzureResourceNameForLog } from './sanitize';
 
 var uuidV4 = require("uuid/v4");
 
@@ -16,7 +17,10 @@ export async function addReleaseAnnotation(endpoint: AzureEndpoint, azureAppServ
                 var appInsights: AzureApplicationInsights = new AzureApplicationInsights(endpoint, appInsightsResources[0].id.split('/')[4], appInsightsResources[0].name);
                 var releaseAnnotationData = getReleaseAnnotation(isDeploymentSuccess);
                 await appInsights.addReleaseAnnotation(releaseAnnotationData);
-                console.log(tl.loc("SuccessfullyAddedReleaseAnnotation", appInsightsResources[0].name));
+                // appInsightsResources[0].name is an ARM resource name returned by Azure - untrusted, since
+                // anyone with Microsoft.Insights/components/write RBAC on a resource group can set it to an
+                // arbitrary string, including a "##vso[...]" logging-command marker.
+                console.log(tl.loc("SuccessfullyAddedReleaseAnnotation", sanitizeAzureResourceNameForLog(appInsightsResources[0].name)));
             }
             else {
                 tl.debug(`Unable to find Application Insights resource with Instrumentation key ${instrumentationKey}. Skipping adding release annotation.`);
@@ -27,7 +31,8 @@ export async function addReleaseAnnotation(endpoint: AzureEndpoint, azureAppServ
         }
     }
     catch(error) {
-        console.log(tl.loc("FailedAddingReleaseAnnotation", error));
+        // The error message from azure-arm-appinsights embeds the same untrusted App Insights resource name.
+        console.log(sanitizeAzureResourceNameForLog(tl.loc("FailedAddingReleaseAnnotation", error)));
     }
 }
 
