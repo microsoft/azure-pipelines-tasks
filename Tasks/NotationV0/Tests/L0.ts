@@ -3,9 +3,25 @@ import * as fs from 'fs';
 import * as path from 'path';
 import assert = require('assert');
 import { runCredentialFileTests } from './L0CredentialFile';
+import { getPinnedNotationEnv } from '../src/lib/env';
+import * as os from 'os';
 
 describe('NotationV0 Suite', function () {
     runCredentialFileTests();
+
+    for (const platform of ['linux', 'win32', 'darwin'] as const) {
+        it(`uses the same plugin directory for Notation 1.0.x and newer on ${platform}`, () => {
+            const root = path.resolve(__dirname, 'signing-root');
+            const env = getPinnedNotationEnv(root, platform);
+            const legacyHome = platform === 'darwin' ? path.join(env.HOME, 'Library', 'Application Support')
+                : platform === 'win32' ? env.APPDATA : env.XDG_CONFIG_HOME;
+            assert.strictEqual(env.NOTATION_LIBEXEC, path.join(legacyHome, 'notation'));
+            assert.strictEqual(env.NOTATION_CONFIG, env.NOTATION_LIBEXEC);
+            assert(env.NOTATION_LIBEXEC.startsWith(root + path.sep));
+            assert.strictEqual(env.DOCKER_CONFIG, process.env.DOCKER_CONFIG ||
+                (platform === 'darwin' ? path.join(os.homedir(), '.docker') : undefined));
+        });
+    }
 
     it('install notation', async function () {
         this.timeout(10000);

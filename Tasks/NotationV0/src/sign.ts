@@ -1,10 +1,11 @@
 import * as taskLib from 'azure-pipelines-task-lib/task';
 import { IExecOptions, ToolRunner } from 'azure-pipelines-task-lib/toolrunner';
+import * as fs from 'fs';
 import * as path from 'path';
 import { AZURE_KV_PLUGIN_VERSION_FILE, NOTATION_BINARY, PLUGINS } from './lib/constants';
 import { removeCredentialFile } from './lib/credentialFile';
 import { getVaultCredentials } from './lib/credentials';
-import { createLibexecDir, getPinnedNotationEnv, removeLibexecDir } from './lib/env';
+import { createSigningRoot, getPinnedNotationEnv } from './lib/env';
 import { getDownloadInfo, installFromURL } from './lib/install';
 import { notationRunner } from './lib/runner';
 import { getArtifactReferences } from './lib/variables';
@@ -23,16 +24,16 @@ export async function sign(): Promise<void> {
             if (!tempDirectory) {
                 throw new Error(taskLib.loc('TempDirectoryNotSet'));
             }
-            const libexecDir = createLibexecDir(tempDirectory);
+            const signingRoot = createSigningRoot(tempDirectory);
             try {
-                let env = getPinnedNotationEnv(libexecDir);
+                const env = getPinnedNotationEnv(signingRoot);
                 if (allowReferrerAPI) {
                     env["NOTATION_EXPERIMENTAL"] = "1";
                 }
 
                 // install akv plugin
                 const akvPluginVersion = taskLib.getInput('akvPluginVersion', true) || '';
-                const installedVersion = await installAzureKV(akvPluginVersion, libexecDir, env);
+                const installedVersion = await installAzureKV(akvPluginVersion, signingRoot, env);
 
                 // get plugin config
                 const caCertBundle = taskLib.getInput('caCertBundle', false) || '';
@@ -67,7 +68,7 @@ export async function sign(): Promise<void> {
                     removeCredentialFile(credentials.credentialFile);
                 }
             } finally {
-                removeLibexecDir(libexecDir);
+                fs.rmSync(signingRoot, { recursive: true, force: true, maxRetries: 3 });
             }
             break;
         default:
@@ -82,13 +83,13 @@ export async function sign(): Promise<void> {
 //
 // the versionPrefix is the version range to match the version of the plugin
 // For example: 1, 1.1, 1.1.0
-async function installAzureKV(versionPrefix: string, libexecDir: string, env: { [key: string]: string }): Promise<string> {
-    const pluginDir = path.join(libexecDir, PLUGINS, 'azure-kv');
+async function installAzureKV(versionPrefix: string, signingRoot: string, env: { [key: string]: string }): Promise<string> {
+    const pluginDir = path.join(env.NOTATION_LIBEXEC, PLUGINS, 'azure-kv');
     const downloadInfo = getDownloadInfo(versionPrefix, AZURE_KV_PLUGIN_VERSION_FILE);
 
     // keep the archive in the task-owned directory so it is removed with it and repeated sign steps
     // in the same job do not collide on the download path
-    await installFromURL(downloadInfo.url, downloadInfo.checksum, pluginDir, libexecDir);
+    await installFromURL(downloadInfo.url, downloadInfo.checksum, pluginDir, signingRoot);
     taskLib.tool(NOTATION_BINARY).arg(['plugin', 'list']).execSync({ env });
     return downloadInfo.version;
 }

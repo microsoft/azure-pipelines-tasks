@@ -30,7 +30,7 @@ switch (scenario) {
         throw new Error(`unknown scenario: ${scenario}`);
 }
 fs.mkdirSync(fakePluginDir, { recursive: true });
-fs.writeFileSync(path.join(fakePluginDir, 'notation-azure-kv'), '#!/bin/sh\ncat "$AZURE_FEDERATED_TOKEN_FILE"\n', { mode: 0o755 });
+fs.writeFileSync(path.join(fakePluginDir, 'notation-azure-kv'), 'unused mock plugin');
 
 let taskPath = path.join(__dirname, '..', 'src', 'index.js');
 let tmr = new tmrm.TaskMockRunner(taskPath);
@@ -108,8 +108,12 @@ function checkPluginRoot(env: { [key: string]: string }): string {
     if (pluginRoot.startsWith(path.resolve(attackerDir))) {
         return `the fake plugin would run with the credentials: ${pluginRoot}`;
     }
-    if (path.dirname(pluginRoot) !== path.resolve(agentTemp) || !path.basename(pluginRoot).startsWith('.notation-libexec-') || !fs.existsSync(pluginRoot)) {
+    const root = path.dirname(pluginRoot);
+    if (path.dirname(root) !== path.resolve(agentTemp) || !path.basename(root).startsWith('.notation-sign-') || !fs.existsSync(root)) {
         return `plugin directory is not task-owned: ${pluginRoot}`;
+    }
+    if (pluginRoot !== path.join(env.XDG_CONFIG_HOME, 'notation') || pluginRoot !== env.NOTATION_CONFIG) {
+        return 'legacy and current Notation CLIs would use different plugin directories';
     }
     if (pluginInstallDir !== path.join(pluginRoot, 'plugins', 'azure-kv')) {
         return `the genuine plugin was not installed into the plugin directory: ${pluginInstallDir}`;
