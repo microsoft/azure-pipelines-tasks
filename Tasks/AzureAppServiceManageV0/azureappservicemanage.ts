@@ -11,6 +11,7 @@ import { AzureAppServiceUtils } from './operations/AzureAppServiceUtils';
 import { KuduServiceUtils } from './operations/KuduServiceUtils';
 import { AzureResourceFilterUtils } from './operations/AzureResourceFilterUtils';
 import { enableContinuousMonitoring } from './operations/ContinuousMonitoringUtils';
+import { SwapDiagnostics } from './operations/SwapDiagnostics';
 import publishProfileUtility = require("azure-pipelines-tasks-utility-common/publishProfileUtility");
 
 const webAppKindMap = new Map([
@@ -51,10 +52,12 @@ async function run() {
     let errorMessage: string = "";
     let updateDeploymentStatus: boolean = true;
     let action: string;
+    let diagnostics = new SwapDiagnostics(false);
 
     try {
         tl.setResourcePath(path.join( __dirname, 'task.json'));
         action = tl.getInput('Action', true);
+        diagnostics = new SwapDiagnostics(action === 'Swap Slots' && process.env.AZURE_APPSERVICE_MANAGE_DIAGNOSTICS === 'true');
         let connectedServiceName = tl.getInput('ConnectedServiceName', true);
         let webAppName: string = tl.getInput('WebAppName', true);
         let resourceGroupName: string = tl.getInput('ResourceGroupName', false);
@@ -69,7 +72,7 @@ async function run() {
         let extensionList = tl.getInput('ExtensionsList', false);
         let extensionOutputVariables = tl.getInput('OutputVariable');
         let appInsightsWebTestName = tl.getInput('ApplicationInsightsWebTestName', false);
-        let azureEndpoint: AzureEndpoint = await new AzureRMEndpoint(connectedServiceName).getEndpoint();
+        let azureEndpoint: AzureEndpoint = await diagnostics.measure('endpoint', () => new AzureRMEndpoint(connectedServiceName).getEndpoint());
 
         let endpointTelemetry = '{"endpointId":"' + connectedServiceName + '"}';
         console.log("##vso[telemetry.publish area=TaskEndpointId;feature=AzureAppServiceManage]" + endpointTelemetry);
@@ -97,10 +100,10 @@ async function run() {
 
             appService = new AzureAppService(azureEndpoint, resourceGroupName, webAppName, slotName);
             azureAppServiceUtils = new AzureAppServiceUtility(appService);
-            let appServiceKuduService = await azureAppServiceUtils.getKuduService();
+            let appServiceKuduService = await diagnostics.measure('initial-kudu', () => azureAppServiceUtils.getKuduService());
             kuduServiceUtils = new KuduServiceUtils(appServiceKuduService);
 
-            let configSettings = await appService.get(true);
+            let configSettings = await diagnostics.measure('app-config', () => appService.get(true));
             let WebAppKind = webAppKindMap.get(configSettings.kind) ? webAppKindMap.get(configSettings.kind) : configSettings.kind;
             let isLinuxApp = WebAppKind && WebAppKind.indexOf("linux") !=-1;
             let isContainerApp = WebAppKind && WebAppKind.indexOf("container") !=-1;
@@ -142,8 +145,8 @@ async function run() {
             }
             case "Complete Swap":
             case "Swap Slots": {
-                updateDeploymentStatus = await advancedSlotSwap(updateDeploymentStatus, appServiceSourceSlot, appServiceTargetSlot, appServiceSourceSlotUtils, appServiceTargetSlotUtils);
-                await appServiceSourceSlot.swap(targetSlot, preserveVnet);
+                updateDeploymentStatus = await diagnostics.measure('slot-warmup', () => advancedSlotSwap(updateDeploymentStatus, appServiceSourceSlot, appServiceTargetSlot, appServiceSourceSlotUtils, appServiceTargetSlotUtils));
+                await diagnostics.measure('swap', () => appServiceSourceSlot.swap(targetSlot, preserveVnet));
                 break;
             }
             case "Start Swap With Preview": {
@@ -195,8 +198,8 @@ async function run() {
             case "Complete Swap":
             case "Swap Slots": {
                 if(appServiceSourceSlotUtils && appServiceTargetSlotUtils && updateDeploymentStatus) {
-                    let sourceSlotKuduService = await appServiceSourceSlotUtils.getKuduService();
-                    let targetSlotKuduService = await appServiceTargetSlotUtils.getKuduService();
+                    let sourceSlotKuduService = await diagnostics.measure('post-swap-source-kudu', () => appServiceSourceSlotUtils.getKuduService());
+                    let targetSlotKuduService = await diagnostics.measure('post-swap-target-kudu', () => appServiceTargetSlotUtils.getKuduService());
                     let sourceSlotKuduServiceUtils = new KuduServiceUtils(sourceSlotKuduService);
                     let targetSlotKuduServiceUtils = new KuduServiceUtils(targetSlotKuduService);
                     let customMessage = {
@@ -204,8 +207,8 @@ async function run() {
                         'sourceSlot': appServiceSourceSlot.getSlot(),
                         'targetSlot': appServiceTargetSlot.getSlot()
                     }
-                    let DeploymentID = await sourceSlotKuduServiceUtils.updateDeploymentStatus(taskResult, null, customMessage);
-                    await targetSlotKuduServiceUtils.updateDeploymentStatus(taskResult, DeploymentID, customMessage);
+                    let DeploymentID = await diagnostics.measure('source-history', () => sourceSlotKuduServiceUtils.updateDeploymentStatus(taskResult, null, customMessage));
+                    await diagnostics.measure('target-history', () => targetSlotKuduServiceUtils.updateDeploymentStatus(taskResult, DeploymentID, customMessage));
                 }
                 break;
             }
@@ -224,12 +227,15 @@ async function run() {
         tl.debug(error);
     }
     finally {
+        diagnostics.mark('dispose', 'start');
         dispose();
+        diagnostics.mark('dispose', 'returned');
     }
 
     if (!taskResult) {
         tl.setResult(tl.TaskResult.Failed, errorMessage);
     }
+    diagnostics.mark('task-body', 'reached-end');
 }
 
 run();

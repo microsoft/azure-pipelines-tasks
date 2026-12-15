@@ -9,6 +9,7 @@ var AppInsightsWebTests = require("../node_modules/azure-pipelines-tasks-azure-a
 var ResourcesTests = require("../node_modules/azure-pipelines-tasks-azure-arm-rest/Tests/L0-azure-arm-resource-tests.js");
 
 import './L0VsoCommandBlocking';
+import './L0SwapDiagnostics';
 
 describe('Azure App Service Manage Suite', function () {
 
