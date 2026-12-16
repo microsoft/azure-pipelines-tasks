@@ -6,6 +6,7 @@ const { existsSync } = require('fs');
 const cwd = process.cwd();
 const packageLocks = run(`git --no-pager diff --name-only origin/master`).split('\n').filter(x => x.endsWith('package-lock.json')).map(x => resolve(cwd, x));
 const expectedRegistry = 'https://pkgs.dev.azure.com/artifacts-public/AzurePipelines/_packaging/tasks/npm/registry/';
+const expectedRegistryUrl = new URL(expectedRegistry);
 const incorrectPackageLocks = [];
 
 function isNonTasksUrl(value) {
@@ -16,7 +17,15 @@ function isNonTasksUrl(value) {
         return false;
     }
 
-    return url.protocol !== 'file:' && !value.startsWith(expectedRegistry);
+    if (url.protocol === 'file:') {
+        return false;
+    }
+
+    return url.protocol !== expectedRegistryUrl.protocol
+        || url.host !== expectedRegistryUrl.host
+        || url.username !== ''
+        || url.password !== ''
+        || !url.pathname.startsWith(expectedRegistryUrl.pathname);
 }
 
 for (const packageLock of packageLocks) {
