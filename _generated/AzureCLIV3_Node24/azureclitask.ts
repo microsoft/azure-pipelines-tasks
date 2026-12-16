@@ -413,6 +413,17 @@ export class azureclitask {
         }
     }
 
+    private static execAzureCliLogin(tool: string, args: string): IExecSyncResult {
+        return tl.execSync(tool, args, {
+            externalOutput: {
+                source: 'childProcess',
+                vsoCommandMode: tl.getPipelineFeature('EnableVsoCommandBlockingRMTasks')
+                    ? 'blockAndTelemetry'
+                    : 'telemetryOnly'
+            }
+        });
+    }
+
     private static async loginWithWorkloadIdentityFederation(connectedService: string, visibleAzLogin: boolean): Promise<void> {
         var servicePrincipalId: string = tl.getEndpointAuthorizationParameter(connectedService, "serviceprincipalid", false);
         var tenantId: string = tl.getEndpointAuthorizationParameter(connectedService, "tenantid", false);
@@ -426,7 +437,7 @@ export class azureclitask {
         }
 
         //login using OpenID Connect federation
-        Utility.throwIfError(tl.execSync("az", args), tl.loc("LoginFailed"));
+        Utility.throwIfError(this.execAzureCliLogin("az", args), tl.loc("LoginFailed"));
 
         this.servicePrincipalId = servicePrincipalId;
         this.federatedToken = federatedToken;
@@ -493,7 +504,7 @@ export class azureclitask {
                     } catch (telErr) {
                         tl.debug(`Unable to emit telemetry: ${telErr}`);
                     }
-                    Utility.throwIfError(tl.execSync(pythonPath, `-IBm azure.cli ${loginArgs}`), tl.loc("LoginFailed"));
+                    Utility.throwIfError(this.execAzureCliLogin(pythonPath, `-IBm azure.cli ${loginArgs}`), tl.loc("LoginFailed"));
                 } else {
                     tl.debug('python.exe not found; falling back to az.cmd for login.');
                     try {
@@ -502,25 +513,25 @@ export class azureclitask {
                         tl.debug(`Unable to emit telemetry: ${telErr}`);
                     }
                     if (visibleAzLogin) {
-                        Utility.throwIfError(tl.execSync("az", `login --service-principal -u "${servicePrincipalId}" ${authParam}="${escapedCliPassword}" --tenant "${tenantId}" --allow-no-subscriptions`), tl.loc("LoginFailed"));
+                        Utility.throwIfError(this.execAzureCliLogin("az", `login --service-principal -u "${servicePrincipalId}" ${authParam}="${escapedCliPassword}" --tenant "${tenantId}" --allow-no-subscriptions`), tl.loc("LoginFailed"));
                     } else {
-                        Utility.throwIfError(tl.execSync("az", `login --service-principal -u "${servicePrincipalId}" ${authParam}="${escapedCliPassword}" --tenant "${tenantId}" --allow-no-subscriptions --output none`), tl.loc("LoginFailed"));
+                        Utility.throwIfError(this.execAzureCliLogin("az", `login --service-principal -u "${servicePrincipalId}" ${authParam}="${escapedCliPassword}" --tenant "${tenantId}" --allow-no-subscriptions --output none`), tl.loc("LoginFailed"));
                     }
                 }
             } else if (visibleAzLogin) {
-                Utility.throwIfError(tl.execSync("az", `login --service-principal -u "${servicePrincipalId}" ${authParam}="${escapedCliPassword}" --tenant "${tenantId}" --allow-no-subscriptions`), tl.loc("LoginFailed"));
+                Utility.throwIfError(this.execAzureCliLogin("az", `login --service-principal -u "${servicePrincipalId}" ${authParam}="${escapedCliPassword}" --tenant "${tenantId}" --allow-no-subscriptions`), tl.loc("LoginFailed"));
             }
             else {
-                Utility.throwIfError(tl.execSync("az", `login --service-principal -u "${servicePrincipalId}" ${authParam}="${escapedCliPassword}" --tenant "${tenantId}" --allow-no-subscriptions --output none`), tl.loc("LoginFailed"));
+                Utility.throwIfError(this.execAzureCliLogin("az", `login --service-principal -u "${servicePrincipalId}" ${authParam}="${escapedCliPassword}" --tenant "${tenantId}" --allow-no-subscriptions --output none`), tl.loc("LoginFailed"));
             }
         }
         else if(authScheme.toLowerCase() == "managedserviceidentity") {
             //login using msi
             if (visibleAzLogin) {
-                Utility.throwIfError(tl.execSync("az", "login --identity"), tl.loc("MSILoginFailed"));
+                Utility.throwIfError(this.execAzureCliLogin("az", "login --identity"), tl.loc("MSILoginFailed"));
             }
             else {
-                Utility.throwIfError(tl.execSync("az", "login --identity --output none"), tl.loc("MSILoginFailed"));
+                Utility.throwIfError(this.execAzureCliLogin("az", "login --identity --output none"), tl.loc("MSILoginFailed"));
             }
         }
         else {
