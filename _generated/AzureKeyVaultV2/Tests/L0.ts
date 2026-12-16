@@ -1,3 +1,7 @@
+import { ApplicationTokenCredentials } from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-common';
+import { promisify } from 'util';
+import { KeyVaultClient } from '../operations/azure-arm-keyvault';
+
 const assert = require('assert');
 const path = require('path');
 
@@ -5,6 +9,54 @@ const ttm = require('azure-pipelines-task-lib/mock-test');
 
 describe('Azure Key Vault', function () {
     this.timeout(30000);
+
+    for (const [flagState, apiVersion] of [
+        [undefined, '2016-10-01'],
+        ['false', '2016-10-01'],
+        ['true', '2026-04-01'],
+    ]) {
+        it(`Uses the expected API version for secret requests when the feature flag is ${flagState ?? 'unset'}`, async () => {
+            const flagVariable = 'DISTRIBUTEDTASK_TASKS_AZUREKEYVAULTUSESTABLESECRETSAPIENABLED';
+            const originalFlagState = process.env[flagVariable];
+            const vaultUrl = 'https://test-vault.example';
+            const credentials = new ApplicationTokenCredentials(
+                'test-connection', 'test-client', 'test-tenant', 'test-secret',
+                'https://management.example/', 'https://login.example/', vaultUrl, false);
+            let client: KeyVaultClient;
+            try {
+                if (flagState === undefined) {
+                    delete process.env[flagVariable];
+                } else {
+                    process.env[flagVariable] = flagState;
+                }
+                client = new KeyVaultClient(credentials, 'test-subscription', 'test-vault', vaultUrl);
+            } finally {
+                if (originalFlagState === undefined) {
+                    delete process.env[flagVariable];
+                } else {
+                    process.env[flagVariable] = originalFlagState;
+                }
+            }
+
+            const requestedUrls: string[] = [];
+            client.invokeRequest = async request => {
+                requestedUrls.push(request.uri);
+                return { statusCode: 200, statusMessage: 'OK', headers: {}, body: { value: [] } };
+            };
+
+            const getSecrets = promisify(client.getSecrets.bind(client));
+            const nextLink = `${vaultUrl}/secrets?api-version=${apiVersion}&$skiptoken=opaque%2Btoken`;
+            await getSecrets(null);
+            await getSecrets(nextLink);
+            await promisify(client.getSecretValue.bind(client))('named-secret');
+
+            assert.deepStrictEqual(requestedUrls, [
+                `${vaultUrl}/secrets?maxresults=25&api-version=${apiVersion}`,
+                nextLink,
+                `${vaultUrl}/secrets/named-secret?api-version=${apiVersion}`,
+            ]);
+        });
+    }
 
     it("Successfully download all secrets", async () => {
         let tp = path.join(__dirname, "downloadAllSecrets.js");
