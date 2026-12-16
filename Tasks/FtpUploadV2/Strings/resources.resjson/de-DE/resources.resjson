@@ -41,6 +41,8 @@
   "loc.messages.FTPNoHostSpecified": "Die URL des FTP-Servers muss einen Hostnamen enthalten.",
   "loc.messages.FTPNoProtocolSpecified": "Die URL des FTP-Servers muss mit ftp:// oder ftps:// beginnen.",
   "loc.messages.NoFilesFound": "Es wurden keine Dateien zum Upload gefunden.",
+  "loc.messages.RemoteFileContainsBackslash": "Der Dateiname '%s' einen umgekehrten Schrägstrich enthält, der beim Hochladen vom Betriebssystem dieses Agents nicht unterstützt wird.",
+  "loc.messages.RemoteFileEscapesRemotePath": "Der Dateiname '%s' wird außerhalb des Remoteverzeichnisses '%s' hochgeladen.",
   "loc.messages.UploadRemoteDir": "Die Dateien werden in das Remoteverzeichnis hochgeladen: %s",
   "loc.messages.UploadSucceedMsg": "FTP-Upload erfolgreich: %s",
   "loc.messages.UploadSucceedRes": "FTP-Upload erfolgreich",

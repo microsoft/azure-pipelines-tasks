@@ -130,5 +130,6 @@
   "loc.messages.NoAssociatedArtifacts": "관련 아티팩트를 찾을 수 없습니다.",
   "loc.messages.OperationFailed": "%s에서 실패했습니다(오류: %s).",
   "loc.messages.RetryingOperation": "%s에서 오류가 발생하여 작업을 다시 시도하는 중 => 다시 시도 보류 중: %s",
-  "loc.messages.ExpiredServicePrincipal": "Azure의 액세스 토큰을 페치할 수 없습니다. 사용한 서비스 주체가 유효하고 만료되지 않았는지 확인하세요."
+  "loc.messages.ExpiredServicePrincipal": "Azure의 액세스 토큰을 페치할 수 없습니다. 사용한 서비스 주체가 유효하고 만료되지 않았는지 확인하세요.",
+  "loc.messages.InvalidAzureStorageContainerName": "The Azure Storage container name is invalid. Container names must be 3-63 characters long and contain only lowercase letters, numbers, and single hyphens, starting and ending with a letter or number."
 }

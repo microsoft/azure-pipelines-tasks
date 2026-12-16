@@ -23,5 +23,15 @@
   "loc.messages.Error_FailedCleanupM2": "無法刪除使用者 settings.xml 檔案中的認證: %s",
   "loc.messages.Error_FailedToGetServiceConnectionAuth": "無法取得服務連線的同盟認證: %s。",
   "loc.messages.Warning_ChmodFailed": "無法在 %s 上設定限制性權限 (模式 %s): %s。繼續執行，但不會收緊權限。",
-  "loc.messages.Warning_StatFailed": "無法讀取 %s 上的權限: %s。可能無法還原原始權限。"
+  "loc.messages.Warning_StatFailed": "無法讀取 %s 上的權限: %s。可能無法還原原始權限。",
+  "loc.messages.Warning_HomeEnvVarIgnored": "%s 環境變數與帳戶主目錄不同，因此已忽略。使用 %s。",
+  "loc.messages.Warning_AccountHomeLookupFailed": "無法判斷帳戶主目錄: %s。改用環境變數中的主目錄。",
+  "loc.messages.Warning_AccountHomeUnusable": "帳戶主目錄 '%s' 無法使用。改用環境變數中的主目錄。",
+  "loc.messages.Error_FallbackHomeNotAbsolute": "環境變數中的主目錄 ('%s') 不是絕對路徑，因此不會在其中寫入認證。請以擁有主目錄的帳戶執行代理程式，或改用 Maven 工作的摘要驗證。",
+  "loc.messages.Error_FallbackHomeUnreadable": "無法檢查環境變數中的主目錄 ('%s'): %s。不會在其中寫入認證。請以擁有主目錄的帳戶執行代理程式，或改用 Maven 工作的摘要驗證。",
+  "loc.messages.Error_FallbackHomeInAgentFolder": "環境變數中的主目錄 ('%s') 位於代理程式資料夾 '%s' 內，因此不會在其中寫入認證。請以擁有主目錄的帳戶執行代理程式，或改用 Maven 工作的摘要驗證。",
+  "loc.messages.Error_FallbackHomeNotOwned": "環境變數中的主目錄 ('%s') 不屬於目前使用者，因此不會在其中寫入認證。請以擁有主目錄的帳戶執行代理程式，或改用 Maven 工作的摘要驗證。",
+  "loc.messages.Error_FallbackHomeWritableByOthers": "環境變數中的主目錄 ('%s') 可供其他使用者寫入，因此不會在其中寫入認證。請以擁有主目錄的帳戶執行代理程式，或改用 Maven 工作的摘要驗證。",
+  "loc.messages.Error_FallbackHomeSymlink": "環境變數中的主目錄下的 Maven 設定路徑 '%s' 是符號連結，因此不會在其中寫入認證。請以擁有主目錄的帳戶執行代理程式，或改用 Maven 工作的摘要驗證。",
+  "loc.messages.Warning_FallbackHomeJavaCompat": "正在將認證寫入 %s。帳戶沒有可用的主目錄時，Java 18 和更早版本不會從此位置讀取 Maven 設定。如果驗證失敗，請將 '-s %s' 傳遞給 Maven。"
 }

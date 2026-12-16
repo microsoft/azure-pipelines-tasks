@@ -56,5 +56,7 @@
   "loc.messages.CheckingPathExistance": "Es wird überprüft, ob \"%s\" auf dem Remotecomputer vorhanden ist.",
   "loc.messages.PathExists": "\"%s\" ist auf dem Remotecomputer vorhanden.",
   "loc.messages.PathNotExists": "\"%s\" ist auf dem Remotecomputer nicht vorhanden.",
-  "loc.messages.UploadFolderFailed": "Fehler beim Hochladen des Ordners „%s“ in „%s“ auf dem Remotecomputer. %s."
+  "loc.messages.UploadFolderFailed": "Fehler beim Hochladen des Ordners „%s“ in „%s“ auf dem Remotecomputer. %s.",
+  "loc.messages.TargetPathContainsBackslash": "Der Dateiname '%s' enthält einen umgekehrten Schrägstrich, der beim Kopieren aus dem Betriebssystem dieses Agents nicht unterstützt wird.",
+  "loc.messages.TargetPathEscapesTargetFolder": "Der Dateiname '%s' würde außerhalb des Zielordners '%s' kopiert."
 }

@@ -105,5 +105,7 @@
   "loc.messages.InvalidTimeoutValue": "Il valore del timeout non è valido. Immettere un numero valido.",
   "loc.messages.RolloutStatusTimedout": "Il controllo dello stato di implementazione non è stato completato.",
   "loc.messages.EnvironmentLink": "Per altre informazioni, vedere %s",
-  "loc.messages.KubeloginFailed": "Autenticazione Kubelogin non riuscita. Eccezione: %s"
+  "loc.messages.KubeloginFailed": "Autenticazione Kubelogin non riuscita. Eccezione: %s",
+  "loc.messages.InvalidReleaseName": "Il nome della versione '%s' inizia con '-', che il parser della riga di comando di Helm potrebbe interpretare erroneamente come opzione anziché come nome della versione. Impostare un input 'releaseName' valido.",
+  "loc.messages.InvalidManifestObjectToken": "Il campo del manifesto '%s' è vuoto o contiene spazi vuoti, virgolette, caratteri di controllo o inizia con '-', che potrebbe essere interpretato erroneamente come un'opzione kubectl. Usare un nome di oggetto Kubernetes valido."
 }

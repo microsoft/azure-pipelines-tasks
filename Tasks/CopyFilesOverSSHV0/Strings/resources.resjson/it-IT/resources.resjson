@@ -56,5 +56,7 @@
   "loc.messages.CheckingPathExistance": "Verifica dell'esistenza di %s nel computer remoto.",
   "loc.messages.PathExists": "%s è presente nel computer remoto",
   "loc.messages.PathNotExists": "%s non è presente nel computer remoto",
-  "loc.messages.UploadFolderFailed": "Non è possibile caricare la cartella %s in %s nel computer remoto. %s."
+  "loc.messages.UploadFolderFailed": "Non è possibile caricare la cartella %s in %s nel computer remoto. %s.",
+  "loc.messages.TargetPathContainsBackslash": "Il nome file '%s' contiene una barra rovesciata, che non è supportata durante la copia dal sistema operativo di questo agente.",
+  "loc.messages.TargetPathEscapesTargetFolder": "Il nome file '%s' verrebbe copiato all'esterno della cartella di destinazione '%s'."
 }

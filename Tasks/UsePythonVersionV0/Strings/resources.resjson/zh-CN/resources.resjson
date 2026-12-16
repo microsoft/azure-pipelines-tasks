@@ -15,7 +15,7 @@
   "loc.input.label.addToPath": "添加到 PATH(路径)",
   "loc.input.help.addToPath": "是否在 PATH 环境变量前面追加检索到的 Python 版本，使其在后续任务或脚本中可用，而无需使用输出变量。",
   "loc.input.label.architecture": "体系结构",
-  "loc.input.help.architecture": "Python 解释器的目标体系结构(x86、x64、arm64)。",
+  "loc.input.help.architecture": "The target architecture (x86, x64, arm64, x64-freethreaded, arm64-freethreaded) of the Python interpreter.",
   "loc.messages.ListAvailableVersions": "%s 中的版本:",
   "loc.messages.PlatformNotRecognized": "无法识别的平台",
   "loc.messages.PrependPath": "在 PATH 环境变量前面添加目录: %s",
@@ -29,5 +29,6 @@
   "loc.messages.MissingGithubToken": "如果要下载 python 版本，应提供 GitHub 令牌。否则，可能会达到 GitHub 匿名下载限制。",
   "loc.messages.DownloadNotFound": "在 python-versions 注册表中找不到与规范 %s (%s)匹配的 Python。请注意，只有 Github Actions python 版本清单(https://github.com/actions/python-versions/blob/main/versions-manifest.json)中列出的系统适合下载 python 外部测试版。此外，不支持代理。",
   "loc.messages.ManifestDownloadFailed": "无法从 Github Actions python 注册表(https://github.com/actions/python-versions)下载 Python 版本清单。无效的 GitHub 令牌可能会导致此问题。",
-  "loc.messages.DownloadFailed": "无法从 Github Actions python 注册表(https://github.com/actions/python-versions)下载 Python。错误: %s"
+  "loc.messages.DownloadFailed": "无法从 Github Actions python 注册表(https://github.com/actions/python-versions)下载 Python。错误: %s",
+  "loc.messages.InvalidArchitecture": "Invalid architecture: %s. Allowed values are x86, x64, arm64, x64-freethreaded, arm64-freethreaded."
 }

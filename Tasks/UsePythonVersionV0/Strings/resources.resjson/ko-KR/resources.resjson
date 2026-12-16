@@ -15,7 +15,7 @@
   "loc.input.label.addToPath": "PATH에 추가",
   "loc.input.help.addToPath": "검색된 Python 버전을 PATH 환경 변수 앞에 추가하여 출력 변수를 사용하지 않고 후속 작업 또는 스크립트에서 사용할 수 있도록 할지 여부입니다.",
   "loc.input.label.architecture": "아키텍처",
-  "loc.input.help.architecture": "Python 인터프리터의 대상 아키텍처(x86, x64, arm64)입니다.",
+  "loc.input.help.architecture": "The target architecture (x86, x64, arm64, x64-freethreaded, arm64-freethreaded) of the Python interpreter.",
   "loc.messages.ListAvailableVersions": "%s의 버전:",
   "loc.messages.PlatformNotRecognized": "플랫폼을 인식할 수 없습니다.",
   "loc.messages.PrependPath": "PATH 환경 변수 앞에 %s 디렉터리 추가 중",
@@ -29,5 +29,6 @@
   "loc.messages.MissingGithubToken": "Python 릴리스를 다운로드하려면 GitHub 토큰을 제공해야 합니다. 그렇지 않으면 GitHub 익명 다운로드 제한에 도달할 수 있습니다.",
   "loc.messages.DownloadNotFound": "Python 버전 레지스트리에서 Python 일치 사양 %s(%s)를 찾을 수 없습니다. Github Actions python 버전 매니페스트(https://github.com/actions/python-versions/blob/main/versions-manifest.json)에 나열된 시스템만 python on-flight 다운로드에 적합합니다. 또한 프록시는 지원되지 않습니다.",
   "loc.messages.ManifestDownloadFailed": "Github Actions python 레지스트리(https://github.com/actions/python-versions)에서 Python 버전 매니페스트를 다운로드하지 못했습니다. 잘못된 GitHub 토큰으로 인해 이 문제가 발생할 수 있습니다.",
-  "loc.messages.DownloadFailed": "Github Actions python 레지스트리(https://github.com/actions/python-versions)에서 Python을 다운로드하지 못했습니다. 오류: %s"
+  "loc.messages.DownloadFailed": "Github Actions python 레지스트리(https://github.com/actions/python-versions)에서 Python을 다운로드하지 못했습니다. 오류: %s",
+  "loc.messages.InvalidArchitecture": "Invalid architecture: %s. Allowed values are x86, x64, arm64, x64-freethreaded, arm64-freethreaded."
 }

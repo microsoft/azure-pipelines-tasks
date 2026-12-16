@@ -105,5 +105,7 @@
   "loc.messages.InvalidTimeoutValue": "タイムアウトの値が無効です。有効な数値を入力してください。",
   "loc.messages.RolloutStatusTimedout": "ロールアウトの状態を確認できませんでした。",
   "loc.messages.EnvironmentLink": "詳細については、%s にアクセスしてください",
-  "loc.messages.KubeloginFailed": "Kubelogin 認証に失敗しました。例外: %s"
+  "loc.messages.KubeloginFailed": "Kubelogin 認証に失敗しました。例外: %s",
+  "loc.messages.InvalidReleaseName": "リリース名 '%s' は '-' で始まっているため、Helm 独自のコマンド ライン パーサーによってリリース名ではなくオプションとして誤って解釈される可能性があります。有効な 'releaseName' 入力を設定してください。",
+  "loc.messages.InvalidManifestObjectToken": "マニフェスト フィールド '%s' が空であるか、空白、引用符、制御文字が含まれているか、または '-' で始まっており、kubectl のオプションと誤って解釈される可能性があります。有効な Kubernetes オブジェクト名を指定してください。"
 }

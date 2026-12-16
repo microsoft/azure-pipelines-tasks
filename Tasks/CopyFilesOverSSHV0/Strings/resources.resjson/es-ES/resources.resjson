@@ -56,5 +56,7 @@
   "loc.messages.CheckingPathExistance": "Comprobando si existe %s en la máquina remota.",
   "loc.messages.PathExists": "El elemento %s existe en la máquina remota",
   "loc.messages.PathNotExists": "El elemento %s no existe en la máquina remota",
-  "loc.messages.UploadFolderFailed": "Error al cargar la carpeta %s en %s en la máquina remota. %s."
+  "loc.messages.UploadFolderFailed": "Error al cargar la carpeta %s en %s en la máquina remota. %s.",
+  "loc.messages.TargetPathContainsBackslash": "El nombre de archivo \"%s\" contiene una barra diagonal inversa, que no se admite al copiar desde el sistema operativo de este agente.",
+  "loc.messages.TargetPathEscapesTargetFolder": "El nombre de archivo \"%s\" se copiaría fuera de la carpeta de destino \"%s\"."
 }

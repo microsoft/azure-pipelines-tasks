@@ -87,6 +87,8 @@
   "loc.messages.PublishProfileRequiredUpgrade": "업그레이드 설정을 재정의하거나 게시 프로필을 Azure Pipelines 작업에 지정해야 합니다.",
   "loc.messages.UnsupportedARMAuthScheme": "ARM 엔드포인트에 대해 인증 체계 '{0}'은(는) 지원되지 않습니다.",
   "loc.messages.UnsupportedContainerRegistryAuthScheme": "인증 체계 '{0}'은(는) Azure Container Registry에서 지원되지 않습니다.",
+  "loc.messages.RegistryAuthorityMismatch": "'{1}' 코드 패키지의 이미지 '{0}'가 선택한 레지스트리 자격 증명의 컨테이너 레지스트리에서 호스트되지 않습니다. 레지스트리 자격 증명은 자신이 속한 레지스트리의 이미지에만 적용됩니다.",
+  "loc.messages.RegistryAuthorityCheckDisabled": "ServiceFabricDeploy.DisableRegistryAuthorityCheck 기능 플래그에 의해 레지스트리 기관 검사가 사용하지 않도록 설정되었습니다. 레지스트리 자격 증명은 이전 버전에서와 같이 응용 프로그램 패키지의 모든 이미지에 적용됩니다.",
   "loc.messages.SFSDK_InvalidManifestPathSegment": "응용 프로그램 패키지에서 잘못된 {0} 값을 찾을 '{1}'. 이 값은 응용 프로그램 패키지에서 파일 경로를 작성하는 동안 폴더 이름으로 사용되므로 간단한 이름이어야 합니다. 비어 있거나, 경로 구분 기호 또는 상대 경로 세그먼트를 포함하거나, 절대 경로이거나, Windows에서 정규화할 후행 '.' 또는 ' ' 문자로 끝날 수 없습니다.",
   "loc.messages.SFSDK_InvalidSFPackage": "{0}은(는) 유효한 Service Fabric 응용 프로그램 패키지가 아닙니다.",
   "loc.messages.SFSDK_PackageValidationFailed": "{0} 패키지의 유효성을 검사하지 못했습니다.",

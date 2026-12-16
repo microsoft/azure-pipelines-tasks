@@ -87,6 +87,8 @@
   "loc.messages.PublishProfileRequiredUpgrade": "必須覆寫升級設定，或 Azure Pipelines 工作中必須指定發佈設定檔。",
   "loc.messages.UnsupportedARMAuthScheme": "ARM 端點不支援驗證配置 '{0}'。",
   "loc.messages.UnsupportedContainerRegistryAuthScheme": "Azure Container Registry 不支援的驗證配置 '{0}'。",
+  "loc.messages.RegistryAuthorityMismatch": "程式碼套件 '{1}' 的映像 '{0}' 未裝載於所選登錄認證的容器登錄中。登錄認證只會套用至其所屬登錄中的映像。",
+  "loc.messages.RegistryAuthorityCheckDisabled": "ServiceFabricDeploy.DisableRegistryAuthorityCheck 功能旗標已停用登錄授權單位檢查。系統會像舊版一樣，將登錄認證套用至應用程式套件中的任何映像。",
   "loc.messages.SFSDK_InvalidManifestPathSegment": "在應用程式套件中找到無效的 {0} 值 '{1}'。從應用程式套件建立檔案路徑時，此值會用作資料夾名稱，因此必須是簡單名稱：不可為空白、包含路徑分隔符號或相對路徑區段、為絕對路徑，或以 Windows 會自動正規化移除的 '.' 或 ' ' 字元結尾。",
   "loc.messages.SFSDK_InvalidSFPackage": "{0} 不是有效的 Service Fabric 應用程式套件。",
   "loc.messages.SFSDK_PackageValidationFailed": "套件的驗證失敗: {0}",

@@ -105,5 +105,7 @@
   "loc.messages.InvalidTimeoutValue": "超时值无效。请输入有效数字。",
   "loc.messages.RolloutStatusTimedout": "推出状态检查失败。",
   "loc.messages.EnvironmentLink": "有关详细信息，请转到 %s",
-  "loc.messages.KubeloginFailed": "Kubelogin 身份验证失败。异常: %s"
+  "loc.messages.KubeloginFailed": "Kubelogin 身份验证失败。异常: %s",
+  "loc.messages.InvalidReleaseName": "发布名称“%s”以 \"-\" 开头，Helm 自身的命令行分析器可能会将其误解为选项而不是发布名称。设置有效的 \"releaseName\" 输入。",
+  "loc.messages.InvalidManifestObjectToken": "清单字段“%s”为空或包含空格、引号、控制字符，或以 \"-\" 开头，这可能会被误解为 kubectl 选项。请使用有效的 Kubernetes 对象名称。"
 }

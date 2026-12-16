@@ -130,5 +130,6 @@
   "loc.messages.NoAssociatedArtifacts": "Keine zugeordneten Artefakte gefunden.",
   "loc.messages.OperationFailed": "Fehler in \"%s\": %s",
   "loc.messages.RetryingOperation": "Fehler in \"%s\", der Vorgang wird wiederholt. Ausstehende Versuche: %s",
-  "loc.messages.ExpiredServicePrincipal": "Das Zugriffstoken für Azure konnte nicht abgerufen werden. Stellen Sie sicher, dass der verwendete Dienstprinzipal gültig und nicht abgelaufen ist."
+  "loc.messages.ExpiredServicePrincipal": "Das Zugriffstoken für Azure konnte nicht abgerufen werden. Stellen Sie sicher, dass der verwendete Dienstprinzipal gültig und nicht abgelaufen ist.",
+  "loc.messages.InvalidAzureStorageContainerName": "The Azure Storage container name is invalid. Container names must be 3-63 characters long and contain only lowercase letters, numbers, and single hyphens, starting and ending with a letter or number."
 }
