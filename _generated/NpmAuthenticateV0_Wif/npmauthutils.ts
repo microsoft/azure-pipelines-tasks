@@ -297,40 +297,28 @@ export function tryResolveFromLocalRegistries(
     return null;
 }
 
-export interface NpmrcRegistrySetting {
-    key: string;
-    url: string;
-}
-
-export function getRegistriesFromNpmrc(npmrcPath: string): string[];
-export function getRegistriesFromNpmrc(npmrcPath: string, mode: 'readOnlySettings'): NpmrcRegistrySetting[];
-export function getRegistriesFromNpmrc(
-    npmrcPath: string,
-    mode?: 'readOnlySettings'
-): string[] | NpmrcRegistrySetting[] {
+export function getRegistriesFromNpmrc(npmrcPath: string, mode?: 'readOnly'): string[] {
     if (!fs.existsSync(npmrcPath)) {
         tl.warning(tl.loc('Warning_NpmrcFileNotFound', npmrcPath));
         return [];
     }
 
     const config = ini.parse(fs.readFileSync(npmrcPath).toString());
-    const registries: NpmrcRegistrySetting[] = [];
+    const registries: string[] = [];
 
     for (const key in config) {
         const colonIndex = key.indexOf(':');
         if (key.substring(colonIndex + 1).toLowerCase() === 'registry') {
             config[key] = normalizeRegistry(config[key]);
-            registries.push({ key, url: config[key] });
+            registries.push(config[key]);
         }
     }
 
-    if (mode === 'readOnlySettings') {
-        return registries;
+    if (mode !== 'readOnly') {
+        // Write normalized URLs back so downstream npm/yarn sees trailing slashes.
+        tl.writeFile(npmrcPath, ini.stringify(config));
     }
-
-    // Write normalized URLs back so downstream npm/yarn sees trailing slashes.
-    tl.writeFile(npmrcPath, ini.stringify(config));
-    return registries.map(registry => registry.url);
+    return registries;
 }
 
 export function appendAuthToNpmrc(npmrcPath: string, authEntry: string): void {

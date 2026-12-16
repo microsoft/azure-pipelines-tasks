@@ -291,25 +291,25 @@ describe('NpmAuthenticate L0 - Cleanup', function () {
         TestHelpers.assertOutputContains(tr, `rmRF ${tempDir}`);
     });
 
-    it('skips post-job cleanup in user configuration mode', async () => {
+    it('skips post-job cleanup in temporary user configuration mode', async () => {
         // The agent deletes Agent.TempDirectory, so the task must not restore or remove anything.
         const npmrcPath = TestHelpers.createTempNpmrc('modified-by-task');
         const saveDir   = createSaveDir(npmrcPath);
         const backupPath = path.join(saveDir, '0');
         const backup = fs.readFileSync(backupPath, 'utf8');
-        const userRoot = TestHelpers.createTempDir('npm-auth-user-');
-        const userConfig = path.join(userRoot, 'npmAuthenticate-user', '.npmrc');
+        const tempRoot = TestHelpers.createTempDir('npm-auth-user-');
+        const tempUserConfig = path.join(tempRoot, 'npmAuthenticate-v0', '.npmrc');
         const userContents = 'registry=https://registry.example.com/\n';
-        fs.mkdirSync(path.dirname(userConfig));
-        fs.writeFileSync(userConfig, userContents);
+        fs.mkdirSync(path.dirname(tempUserConfig));
+        fs.writeFileSync(tempUserConfig, userContents);
 
         const tr = await TestHelpers.runTestWithEnv({
             [TestEnvVars.cleanupNpmrcPath]: npmrcPath,
             [TestEnvVars.cleanupSaveNpmrcPath]: saveDir,
             [TestEnvVars.cleanupTempDirectory]: saveDir,
             [TestEnvVars.cleanupTempDirExists]: 'true',
-            [TestEnvVars.userTestRoot]: userRoot,
-            [TestEnvVars.useUserConfig]: 'true'
+            [TestEnvVars.tempUserConfigTestRoot]: tempRoot,
+            [TestEnvVars.useTempUserConfig]: 'true'
         }, 'TestSetupCleanup.js');
 
         TestHelpers.assertSuccess(tr);
@@ -318,6 +318,6 @@ describe('NpmAuthenticate L0 - Cleanup', function () {
         TestHelpers.assertOutputNotContains(tr, 'rmRF ');
         assert.strictEqual(fs.readFileSync(npmrcPath, 'utf8'), 'modified-by-task');
         assert.strictEqual(fs.readFileSync(backupPath, 'utf8'), backup);
-        assert.strictEqual(fs.readFileSync(userConfig, 'utf8'), userContents);
+        assert.strictEqual(fs.readFileSync(tempUserConfig, 'utf8'), userContents);
     });
 });

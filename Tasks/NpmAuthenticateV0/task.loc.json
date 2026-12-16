@@ -10,7 +10,7 @@
   "version": {
     "Major": 0,
     "Minor": 285,
-    "Patch": 2
+    "Patch": 4
   },
   "runsOn": [
     "Agent",
@@ -27,9 +27,9 @@
       "required": true
     },
     {
-      "name": "useUserConfig",
-      "label": "ms-resource:loc.input.label.useUserConfig",
-      "helpMarkDown": "ms-resource:loc.input.help.useUserConfig",
+      "name": "useTempUserConfig",
+      "label": "ms-resource:loc.input.label.useTempUserConfig",
+      "helpMarkDown": "ms-resource:loc.input.help.useTempUserConfig",
       "type": "boolean",
       "defaultValue": "false",
       "required": false
@@ -92,12 +92,16 @@
     }
   },
   "messages": {
-    "Error_UserConfigTempDirectory": "ms-resource:loc.messages.Error_UserConfigTempDirectory",
-    "Error_UserConfigNotFile": "ms-resource:loc.messages.Error_UserConfigNotFile",
-    "Error_UserConfigSections": "ms-resource:loc.messages.Error_UserConfigSections",
-    "Error_UserConfigInvalidEntry": "ms-resource:loc.messages.Error_UserConfigInvalidEntry",
-    "Debug_UserConfigRegistrySettingSkipped": "ms-resource:loc.messages.Debug_UserConfigRegistrySettingSkipped",
-    "Warning_UserConfigPrecedence": "ms-resource:loc.messages.Warning_UserConfigPrecedence",
+    "Error_TempUserConfigNoAgentTempDirectory": "ms-resource:loc.messages.Error_TempUserConfigNoAgentTempDirectory",
+    "Error_TempUserConfigInvalidJob": "ms-resource:loc.messages.Error_TempUserConfigInvalidJob",
+    "Error_TempUserConfigUnsafeDirectory": "ms-resource:loc.messages.Error_TempUserConfigUnsafeDirectory",
+    "Error_TempUserConfigUnrecognizedDirectory": "ms-resource:loc.messages.Error_TempUserConfigUnrecognizedDirectory",
+    "Error_TempUserConfigNotFile": "ms-resource:loc.messages.Error_TempUserConfigNotFile",
+    "Error_TempUserConfigReplacedFile": "ms-resource:loc.messages.Error_TempUserConfigReplacedFile",
+    "Error_TempUserConfigResetBlocked": "ms-resource:loc.messages.Error_TempUserConfigResetBlocked",
+    "Error_TempUserConfigSections": "ms-resource:loc.messages.Error_TempUserConfigSections",
+    "Error_TempUserConfigInvalidEntry": "ms-resource:loc.messages.Error_TempUserConfigInvalidEntry",
+    "Warning_TempUserConfigPrecedence": "ms-resource:loc.messages.Warning_TempUserConfigPrecedence",
     "FoundBuildCredentials": "ms-resource:loc.messages.FoundBuildCredentials",
     "ServiceEndpointNotDefined": "ms-resource:loc.messages.ServiceEndpointNotDefined",
     "NpmrcNotNpmrc": "ms-resource:loc.messages.NpmrcNotNpmrc",

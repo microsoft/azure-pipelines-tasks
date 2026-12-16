@@ -10,7 +10,7 @@
   "version": {
     "Major": 0,
     "Minor": 285,
-    "Patch": 3
+    "Patch": 5
   },
   "runsOn": [
     "Agent",
@@ -20,9 +20,9 @@
   "instanceNameFormat": "npm Authenticate $(workingFile)",
   "inputs": [
     {
-      "name": "useUserConfig",
+      "name": "useTempUserConfig",
       "label": "Store credentials in temporary user configuration",
-      "helpMarkDown": "Opt in to writing credentials to a task-generated user npm config at $(Agent.TempDirectory)/npmAuthenticate-user/.npmrc instead of modifying workingFile. workingFile remains required for registry discovery and is not modified. Existing user settings are not copied; only authenticated registry settings from workingFile and their credentials are written. Later runs in the same job update this file. Sets NPM_CONFIG_USERCONFIG for subsequent steps; use `npm config set` to add other user settings. Project settings, including expired credentials, take precedence. The agent deletes the file when it cleans Agent.TempDirectory after the job.",
+      "helpMarkDown": "Opt in to writing credentials to a temporary user npm config at $(Agent.TempDirectory)\\npmAuthenticate-v0\\.npmrc instead of modifying workingFile. workingFile remains required for registry discovery and is not modified. Only registry-scoped credentials are written; registry mappings and existing user settings are not copied. Later runs in the same job attempt edit the task-created file in place, refreshing credentials without overwriting user-added settings. They fail if the file was replaced and recreate it if it was deleted. Sets NPM_CONFIG_USERCONFIG for subsequent steps; use `npm config set --location=user` to add user settings. On Linux and macOS, use the same OS account as the task. On Windows, secure Agent.TempDirectory because the task relies on its inherited permissions. Project settings, including expired credentials, take precedence. The agent deletes the file when it cleans Agent.TempDirectory after the job.",
       "type": "boolean",
       "defaultValue": "false",
       "required": false
@@ -52,7 +52,7 @@
     {
       "name": "workingFile",
       "label": ".npmrc file to authenticate",
-      "helpMarkDown": "Path to the .npmrc file that specifies the registries you want to work with. Select the file, not the folder e.g. \"/packages/mypackage.npmrc\". With useUserConfig enabled, this file is read only for registry discovery and is not modified. When Azure Artifacts URL and its service connection are set, authentication is restricted to matching registries in this file. Otherwise, post-job cleanup restores the original contents only after validating the backup and confirming this is still the same regular file. If validation fails, cleanup warns and skips restoration without writing file contents. Index-loading, filesystem, and write errors still fail cleanup.",
+      "helpMarkDown": "Path to the .npmrc file that specifies the registries you want to work with. Select the file, not the folder e.g. \"/packages/mypackage.npmrc\". With useTempUserConfig enabled, this file is read only for registry discovery and is not modified. When Azure Artifacts URL and its service connection are set, authentication is restricted to matching registries in this file. Otherwise, post-job cleanup restores the original contents only after validating the backup and confirming this is still the same regular file. If validation fails, cleanup warns and skips restoration without writing file contents. Index-loading, filesystem, and write errors still fail cleanup.",
       "type": "filePath",
       "required": true
     },
@@ -114,12 +114,16 @@
     }
   },
   "messages": {
-    "Error_UserConfigTempDirectory": "Agent.TempDirectory is required for user npm authentication.",
-    "Error_UserConfigNotFile": "The user npm config path %s exists but is not a regular file.",
-    "Error_UserConfigSections": "The task-generated user npm config contains INI sections, which are not supported. Use `npm config set` to change user settings.",
-    "Error_UserConfigInvalidEntry": "Refusing to write a registry or authentication entry that is not a single, valid npm setting for an authenticated registry.",
-    "Debug_UserConfigRegistrySettingSkipped": "Skipped a registry setting with an unsupported key or URL. Its authentication can still be written.",
-    "Warning_UserConfigPrecedence": "User npm authentication is enabled. Project credentials take precedence, including expired credentials. Do not override NPM_CONFIG_USERCONFIG in later steps.",
+    "Error_TempUserConfigNoAgentTempDirectory": "Agent.TempDirectory is required for the temporary user npm configuration.",
+    "Error_TempUserConfigInvalidJob": "A valid System.JobId and System.JobAttempt are required for the temporary user npm configuration.",
+    "Error_TempUserConfigUnsafeDirectory": "The temporary user npm config path %s is an unsafe directory. It must not be redirected and must be owned by the task account with mode 0700 on Linux and macOS.",
+    "Error_TempUserConfigUnrecognizedDirectory": "The temporary user npm config directory %s is not recognized for this job attempt. Start a new job after the agent temp directory is cleaned.",
+    "Error_TempUserConfigNotFile": "The temporary user npm config resource %s must be a single-link regular file owned by the task account on Linux and macOS.",
+    "Error_TempUserConfigReplacedFile": "The temporary user npm config file %s is not the file this task created in the current job attempt. Edit the file in place, or delete it so the task can recreate it.",
+    "Error_TempUserConfigResetBlocked": "The temporary user npm config file %s is missing, but directory %s contains other entries. Remove them, or start a new job.",
+    "Error_TempUserConfigSections": "The temporary user npm config contains INI sections, which are not supported. Use `npm config set` to change user settings.",
+    "Error_TempUserConfigInvalidEntry": "Refusing to write an authentication entry that is not a single, valid npm setting for the authenticated registry.",
+    "Warning_TempUserConfigPrecedence": "Temporary user npm configuration is enabled. Project credentials take precedence, including expired credentials. Do not override NPM_CONFIG_USERCONFIG in later steps.",
     "FoundBuildCredentials": "Found build credentials",
     "ServiceEndpointNotDefined": "Couldn't find the service connection. Make sure the selected service connection still exists.",
     "NpmrcNotNpmrc": "The file you selected to authenticate (%s) is not a valid .npmrc file.",
@@ -163,7 +167,7 @@
     "Debug_EndpointProbeFailed": "isEndpointInternal check failed: %s"
   },
   "_buildConfigMapping": {
-    "Default": "0.285.2",
-    "wif_242": "0.285.3"
+    "Default": "0.285.4",
+    "wif_242": "0.285.5"
   }
 }

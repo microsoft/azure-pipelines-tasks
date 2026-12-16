@@ -8,7 +8,7 @@ import './L0.Cleanup';
 import './L0.EndpointCredential';
 import './L0.ErrorPaths';
 #if WIF
-import './L0.UserConfig';
+import './L0.TempUserConfig';
 import './L0.WIF';
 #endif
 

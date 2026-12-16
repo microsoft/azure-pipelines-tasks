@@ -1,9 +1,9 @@
 {
   "inputs": [
     {
-      "name": "useUserConfig",
-      "label": "ms-resource:loc.input.label.useUserConfig",
-      "helpMarkDown": "ms-resource:loc.input.help.useUserConfig",
+      "name": "useTempUserConfig",
+      "label": "ms-resource:loc.input.label.useTempUserConfig",
+      "helpMarkDown": "ms-resource:loc.input.help.useTempUserConfig",
       "type": "boolean",
       "defaultValue": "false",
       "required": false

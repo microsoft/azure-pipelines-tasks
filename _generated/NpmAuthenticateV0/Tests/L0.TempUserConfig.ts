@@ -13,20 +13,25 @@ function publishedUserConfig(stdout: string): string[] {
         .map(command => command.message);
 }
 
-describe('NpmAuthenticate L0 - User configuration lifecycle', function () {
+describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function () {
     this.timeout(20000);
     beforeEach(() => TestHelpers.beforeEach());
     afterEach(() => TestHelpers.afterEach());
 
-    for (const scenario of ['lifecycle', 'sections']) {
+    const scenarios = ['lifecycle', 'sections', 'stale job attempt', 'redirected directory', 'hard-linked file',
+        'replaced file', 'unrecorded file', 'deleted file with other entries'];
+    if (process.platform !== 'win32') {
+        scenarios.push('symlinked file', 'permissive directory');
+    }
+    for (const scenario of scenarios) {
         it(`handles ${scenario} without modifying the source or hiding failures`, async function () {
             const root = TestHelpers.createTempDir('npm-user-l0-');
             const tr = await TestHelpers.runTestWithEnv({
-                [TestEnvVars.userTestRoot]: root,
-                [TestEnvVars.userScenario]: scenario
-            }, 'TestSetupUserConfig.js');
+                [TestEnvVars.tempUserConfigTestRoot]: root,
+                [TestEnvVars.tempUserConfigScenario]: scenario
+            }, 'TestSetupTempUserConfig.js');
             TestHelpers.assertSuccess(tr);
-            TestHelpers.assertOutputContains(tr, 'User configuration scenario passed');
+            TestHelpers.assertOutputContains(tr, 'Temporary user configuration scenario passed');
         });
     }
 
@@ -39,61 +44,62 @@ describe('NpmAuthenticate L0 - User configuration lifecycle', function () {
             const registry = TestData.collectionUri + '_packaging/Feed/npm/registry/';
             const original = '# project\nregistry=' + registry + '\nscript-shell=evil\n';
             const workingFile = TestHelpers.createTempNpmrc(original);
-            const generatedPath = path.join(root, 'npmAuthenticate-user', '.npmrc');
+            const generatedPath = path.join(root, 'npmAuthenticate-v0', '.npmrc');
+            const plantedContents = 'registry=https://packages.example.com/\n';
             if (failure) {
-                fs.mkdirSync(generatedPath, { recursive: true });
+                fs.mkdirSync(path.dirname(generatedPath), { mode: 0o700 });
+                fs.writeFileSync(generatedPath, plantedContents, { mode: 0o600 });
             }
             const tr = await TestHelpers.runTestWithEnv({
                 [TestEnvVars.npmrcPath]: workingFile,
-                [TestEnvVars.useUserConfig]: 'true',
-                [TestEnvVars.userTestRoot]: root,
+                [TestEnvVars.useTempUserConfig]: 'true',
+                [TestEnvVars.tempUserConfigTestRoot]: root,
                 [TestEnvVars.userSourcePath]: source
             });
             if (failure) {
                 TestHelpers.assertFailure(tr);
-                assert(tr.errorIssues.some(issue => issue.includes(`loc_mock_Error_UserConfigNotFile ${generatedPath}`)),
-                    `Expected the generated path error; got ${JSON.stringify(tr.errorIssues)}`);
+                assert(tr.errorIssues.some(issue => issue.includes('loc_mock_Error_TempUserConfigUnrecognizedDirectory')),
+                    `Expected the unrecognized directory error; got ${JSON.stringify(tr.errorIssues)}`);
                 assert.deepStrictEqual(publishedUserConfig(tr.stdout), []);
-                assert(fs.statSync(generatedPath).isDirectory());
+                assert.strictEqual(fs.readFileSync(generatedPath, 'utf8'), plantedContents);
             } else {
                 TestHelpers.assertSuccess(tr);
                 assert.deepStrictEqual(publishedUserConfig(tr.stdout), [generatedPath]);
-                const generated = fs.readFileSync(generatedPath, 'utf8');
-                assert(generated.includes('registry=' + registry));
-                assert(generated.includes('_authToken=' + TestData.systemAccessToken));
-                assert(!generated.includes('proxy='));
-                assert(!generated.includes('script-shell'));
+                const scope = registry.replace(/^https?:/, '');
+                assert.deepStrictEqual(fs.readFileSync(generatedPath, 'utf8').trimEnd().split(/\r?\n/), [
+                    `${scope}:_authToken=${TestData.systemAccessToken}`
+                ]);
             }
             assert.strictEqual(fs.readFileSync(workingFile, 'utf8'), original);
             assert.strictEqual(fs.readFileSync(source, 'utf8'), userContents);
         });
     }
 
-    it('publishes only the selected WIF feed and preserves user edits on reauthentication', async function () {
+    it('writes only auth for the selected WIF feed and preserves user mappings on reauthentication', async function () {
         const root = TestHelpers.createTempDir('npm-user-wif-');
-        const generatedPath = path.join(root, 'npmAuthenticate-user', '.npmrc');
+        const generatedPath = path.join(root, 'npmAuthenticate-v0', '.npmrc');
         const otherFeed = 'https://pkgs.dev.azure.com/testorg/_packaging/OtherFeed/npm/registry/';
         const original = `registry=${otherFeed}\n@team:registry=${TestData.wifRegistryUrl}\n`;
         const workingFile = TestHelpers.createTempNpmrc(original);
         const env = {
             [TestEnvVars.npmrcPath]: workingFile,
-            [TestEnvVars.useUserConfig]: 'true',
-            [TestEnvVars.userTestRoot]: root,
+            [TestEnvVars.useTempUserConfig]: 'true',
+            [TestEnvVars.tempUserConfigTestRoot]: root,
             [TestEnvVars.workloadIdentityServiceConnection]: TestData.wifServiceConnection,
             [TestEnvVars.wifRegistryUrl]: TestData.wifRegistryUrl
         };
-        const registrySetting = `@team:registry=${TestData.wifRegistryUrl}`;
+        const userMapping = '@team:registry=https://packages.example.com/team/';
         const authKey = '//pkgs.dev.azure.com/testorg/_packaging/WifFeed/npm/registry/:_authToken';
 
         const first = await TestHelpers.runTestWithEnv({ ...env, [TestEnvVars.wifToken]: TestData.wifToken });
         TestHelpers.assertSuccess(first);
         assert.deepStrictEqual(publishedUserConfig(first.stdout), [generatedPath]);
         assert.deepStrictEqual(fs.readFileSync(generatedPath, 'utf8').trimEnd().split(/\r?\n/), [
-            registrySetting, `${authKey}=${TestData.wifToken}`
+            `${authKey}=${TestData.wifToken}`
         ]);
         assert.strictEqual(fs.readFileSync(workingFile, 'utf8'), original);
 
-        fs.appendFileSync(generatedPath, 'fetch-retries=4\n');
+        fs.appendFileSync(generatedPath, `${userMapping}\nfetch-retries=4\n`);
         const nextToken = 'refreshed-wif-token';
         const second = await TestHelpers.runTestWithEnv({
             ...env,
@@ -103,21 +109,21 @@ describe('NpmAuthenticate L0 - User configuration lifecycle', function () {
         TestHelpers.assertSuccess(second);
         assert.deepStrictEqual(publishedUserConfig(second.stdout), [generatedPath]);
         assert.deepStrictEqual(fs.readFileSync(generatedPath, 'utf8').trimEnd().split(/\r?\n/), [
-            'fetch-retries=4', registrySetting, `${authKey}=${nextToken}`
+            userMapping, 'fetch-retries=4', `${authKey}=${nextToken}`
         ]);
         assert.strictEqual(fs.readFileSync(workingFile, 'utf8'), original);
     });
 
-    it('writes multiline credentials from an external service connection only to the user config', async function () {
+    it('writes multiline credentials from an external service connection only to the temporary user config', async function () {
         const root = TestHelpers.createTempDir('npm-user-endpoint-');
-        const generatedPath = path.join(root, 'npmAuthenticate-user', '.npmrc');
+        const generatedPath = path.join(root, 'npmAuthenticate-v0', '.npmrc');
         const original = `@vendor:registry=${TestData.externalRegistryUrl}\n`;
         const workingFile = TestHelpers.createTempNpmrc(original);
 
         const tr = await TestHelpers.runTestWithEnv({
             [TestEnvVars.npmrcPath]: workingFile,
-            [TestEnvVars.useUserConfig]: 'true',
-            [TestEnvVars.userTestRoot]: root,
+            [TestEnvVars.useTempUserConfig]: 'true',
+            [TestEnvVars.tempUserConfigTestRoot]: root,
             [TestEnvVars.customEndpoint]: TestData.externalEndpointId,
             [TestEnvVars.externalRegistryUrl]: TestData.externalRegistryUrl,
             [TestEnvVars.endpointAuthScheme]: 'UsernamePassword',
@@ -130,7 +136,6 @@ describe('NpmAuthenticate L0 - User configuration lifecycle', function () {
         assert.strictEqual(fs.readFileSync(workingFile, 'utf8'), original);
         const scope = '//registry.example.com/npm/';
         assert.deepStrictEqual(fs.readFileSync(generatedPath, 'utf8').trimEnd().split(/\r?\n/), [
-            original.trimEnd(),
             `${scope}:username=testuser`,
             `${scope}:_password=${Buffer.from('testpass').toString('base64')}`,
             `${scope}:email=testuser`,

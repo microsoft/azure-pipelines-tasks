@@ -6,8 +6,8 @@ import { emitTelemetry } from "azure-pipelines-tasks-artifacts-common/telemetry"
 import * as npmauthutils from './npmauthutils';
 import { NpmrcCredential } from './npmrcCredential';
 import { NpmrcBackupManager, NpmrcFileIdentityTaskVariable } from './npmrcBackupManager';
-import { NpmConfigTelemetryPhase } from './constants';
-import { saveAndActivateUserConfig } from './npmUserConfig';
+import { NpmAuthenticateTaskInput, NpmConfigTelemetryPhase } from './constants';
+import { saveAndActivateTempUserConfig } from './npmTempUserConfig';
 
 let internalFeedSuccessCount: number = 0;
 let externalFeedSuccessCount: number = 0;
@@ -18,25 +18,17 @@ async function main(): Promise<void> {
     tl.setResourcePath(path.join(__dirname, 'task.json'));
     // Path to user provided npmrc
     const npmrc = npmauthutils.validateNpmrcPath();
-    const useUserConfig = tl.getBoolInput('useUserConfig');
+    const useTempUserConfig = tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig);
     const previouslyAuthenticatedUrls = npmauthutils.getPreviouslyAuthenticatedUrls();
 
-    let userCredentials: NpmrcCredential[];
-    let registrySettings: npmauthutils.NpmrcRegistrySetting[];
-    let npmrcRegistries: string[];
-    if (useUserConfig) {
-        // Leave the project .npmrc untouched; its registry keys are copied into the user config.
-        userCredentials = [];
-        registrySettings = npmauthutils.getRegistriesFromNpmrc(npmrc, 'readOnlySettings');
-        npmrcRegistries = registrySettings.map(setting => setting.url);
-    } else {
+    if (!useTempUserConfig) {
         // Preserve the original user provided .npmrc on first task execution, so the post-job cleanup can restore it.
         const backupDirectory = npmauthutils.initializeBackupDirectory();
         const backupManager = new NpmrcBackupManager(backupDirectory);
         const fileIdentity = backupManager.ensureBackedUp(npmrc);
         tl.setTaskVariable(NpmrcFileIdentityTaskVariable, JSON.stringify(fileIdentity));
-        npmrcRegistries = npmauthutils.getRegistriesFromNpmrc(npmrc);
     }
+    let npmrcRegistries = npmauthutils.getRegistriesFromNpmrc(npmrc, useTempUserConfig ? 'readOnly' : undefined);
     
     let packagingLocation;
     try {
@@ -50,9 +42,10 @@ async function main(): Promise<void> {
     const internalFeedCredentials = npmauthutils.resolveInternalFeedCredentials(npmrcRegistries, packagingLocation.PackagingUris);
     const endpointRegistries = await npmauthutils.resolveEndpointRegistries(previouslyAuthenticatedUrls);
 
+    const tempUserConfigCredentials: NpmrcCredential[] = [];
     let recordCredential: (entry: NpmrcCredential, registryURL: URL) => void;
-    if (useUserConfig) {
-        recordCredential = entry => userCredentials.push(entry);
+    if (useTempUserConfig) {
+        recordCredential = entry => tempUserConfigCredentials.push(entry);
     } else {
         // Read the target .npmrc into memory for credential line replacement
         const npmrcFile = fs.readFileSync(npmrc, 'utf8').split(os.EOL);
@@ -98,8 +91,8 @@ async function main(): Promise<void> {
 
         npmauthutils.writeRepositoryOutput(tl.loc("IgnoringRegistry", registryURL.host));
     }
-    if (useUserConfig) {
-        saveAndActivateUserConfig(registrySettings, userCredentials);
+    if (useTempUserConfig) {
+        saveAndActivateTempUserConfig(tempUserConfigCredentials);
     }
 }
 
@@ -120,8 +113,8 @@ function writeCredentialEntry(
 
 
 main().catch(error => {
-    // User mode writes only to Agent.TempDirectory, which the agent removes after the job.
-    if (!tl.getBoolInput('useUserConfig') && tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY")) {
+    // Temporary user config mode writes only to Agent.TempDirectory, which the agent removes after the job.
+    if (!tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig) &&  tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY")) {
         tl.rmRF(tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY"));
         // Clear the variables after we rm-rf the main root directory
         tl.setVariable("SAVE_NPMRC_PATH", "", false);

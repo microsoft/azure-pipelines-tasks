@@ -12,11 +12,11 @@ const npmrcPath = process.env[TestEnvVars.cleanupNpmrcPath] || '';
 if (npmrcPath) {
     tr.setInput('workingFile', npmrcPath);
 }
-if (process.env[TestEnvVars.useUserConfig] !== undefined) {
-    tr.setInput('useUserConfig', process.env[TestEnvVars.useUserConfig]);
+if (process.env[TestEnvVars.useTempUserConfig] !== undefined) {
+    tr.setInput('useTempUserConfig', process.env[TestEnvVars.useTempUserConfig]);
 }
-if (process.env[TestEnvVars.userTestRoot]) {
-    process.env['AGENT_TEMPDIRECTORY'] = process.env[TestEnvVars.userTestRoot];
+if (process.env[TestEnvVars.tempUserConfigTestRoot]) {
+    process.env['AGENT_TEMPDIRECTORY'] = process.env[TestEnvVars.tempUserConfigTestRoot];
 }
 
 const saveNpmrcPath = process.env[TestEnvVars.cleanupSaveNpmrcPath] || '';

@@ -1,5 +1,6 @@
 export class NpmAuthenticateTaskInput  {
     public static WorkingFile: string = 'workingFile';
+    public static UseTempUserConfig: string = 'useTempUserConfig';
     public static CustomEndpoint: string = 'customEndpoint';
 }
 

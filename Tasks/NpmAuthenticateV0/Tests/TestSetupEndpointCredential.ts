@@ -18,9 +18,11 @@ if (npmrcPath) {
     tr.setInput('workingFile', npmrcPath);
 }
 #if WIF
-if (process.env[TestEnvVars.useUserConfig] === 'true') {
-    tr.setInput('useUserConfig', 'true');
-    process.env['AGENT_TEMPDIRECTORY'] = process.env[TestEnvVars.userTestRoot];
+if (process.env[TestEnvVars.useTempUserConfig] === 'true') {
+    tr.setInput('useTempUserConfig', 'true');
+    process.env['AGENT_TEMPDIRECTORY'] = process.env[TestEnvVars.tempUserConfigTestRoot];
+    process.env.SYSTEM_JOBID = TestData.tempUserConfigJobId;
+    process.env.SYSTEM_JOBATTEMPT = '1';
     delete process.env.npm_config_userconfig;
     delete process.env.NPM_CONFIG_USERCONFIG;
 }

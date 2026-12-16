@@ -1,8 +1,8 @@
 // Test environment variable keys
 export const TestEnvVars = {
-    userScenario: '__npmauth_userScenario__',
-    userTestRoot: '__npmauth_userTestRoot__',
-    useUserConfig: '__npmauth_useUserConfig__',
+    tempUserConfigScenario: '__npmauth_tempUserConfigScenario__',
+    tempUserConfigTestRoot: '__npmauth_tempUserConfigTestRoot__',
+    useTempUserConfig: '__npmauth_useTempUserConfig__',
     userSourcePath: '__npmauth_userSourcePath__',
     systemAccessToken: '__npmauth_systemAccessToken__',
     npmrcPath: '__npmauth_npmrcPath__',
@@ -40,6 +40,8 @@ export const TestEnvVars = {
 
 // Test data constants
 export const TestData = {
+    tempUserConfigJobId: '6062b984-f4b4-45e8-9899-64b78668d8f6',
+
     // Tokens
     systemAccessToken: 'test-system-access-token-12345',
     externalRegistryToken: 'external-service-token-xyz',
