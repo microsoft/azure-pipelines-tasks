@@ -19,7 +19,7 @@
   "demands": [],
   "version": {
     "Major": 3,
-    "Minor": 284,
+    "Minor": 285,
     "Patch": 1
   },
   "minimumAgentVersion": "2.0.0",
@@ -280,7 +280,7 @@
     "BatchPercentSignNotAllowed": "Percent signs are not allowed in AzureCLI batch script arguments. Remove '%' from the arguments."
   },
   "_buildConfigMapping": {
-    "Default": "3.284.0",
-    "Node24_1": "3.284.1"
+    "Default": "3.285.0",
+    "Node24_1": "3.285.1"
   }
 }
