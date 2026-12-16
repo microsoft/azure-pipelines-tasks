@@ -5,6 +5,7 @@ import tl = require("azure-pipelines-task-lib/task");
 // command escapes the leading '%' first, so those tokens now remain literal.
 const legacyChangingPattern = /[;\]\r\n]|%(?:3B|5D|0D|0A|AZP25)/;
 const sanitizeLogOutputDisabled = tl.getPipelineFeature("AzureResourceGroupDisableSanitizeLogOutput");
+let logSanitizationEnabled: boolean | undefined;
 
 /**
  * Reports whether a variable name was truncated, corrupted, or decoded by the legacy
@@ -50,4 +51,131 @@ export function sanitizeForLoggingCommand(value: string | null | undefined): str
 
 export function sanitizeAzureResourceNameForLog(value: string): string {
     return sanitizeLogOutputDisabled ? value : sanitizeForLoggingCommand(value);
+}
+
+export function isLogSanitizationEnabled(): boolean {
+    if (logSanitizationEnabled === undefined) {
+        logSanitizationEnabled = !getPipelineFeatureWithoutLogging("DisableArmTemplateLogSanitization");
+    }
+    return logSanitizationEnabled;
+}
+
+function getPipelineFeatureWithoutLogging(name: string): boolean {
+    const originalDebug = tl.debug;
+    try {
+        (tl as any).debug = () => {};
+        return tl.getPipelineFeature(name);
+    } finally {
+        (tl as any).debug = originalDebug;
+    }
+}
+
+// Endpoint credentials are not job variables, so later diagnostics need the ones the task resolved.
+const endpointSecrets = new Set<string>();
+const registeredSecretAliases = new Set<string>();
+
+export function resetLogSanitizationStateForTests(): void {
+    logSanitizationEnabled = undefined;
+    endpointSecrets.clear();
+    registeredSecretAliases.clear();
+}
+
+export function protectEndpointSecret(secret: string): void {
+    if (!isLogSanitizationEnabled() || !secret) {
+        return;
+    }
+    endpointSecrets.add(secret);
+    registerTransformedSecretAliases(value => value.replace(vsoCommandPattern, '#vso['), secret);
+}
+
+export function getSecretRepresentations(additionalRepresentations?: (secret: string) => string[]): string[] {
+    const secrets = tl.getVariables()
+        .filter(variable => variable.secret)
+        .map(variable => variable.value)
+        .concat([...endpointSecrets]);
+
+    const representations = new Set<string>();
+    for (const secret of secrets) {
+        if (!secret) {
+            continue;
+        }
+        const encoded = JSON.stringify(secret);
+        representations.add(secret);
+        if (encoded) {
+            representations.add(encoded.substring(1, encoded.length - 1));
+        }
+        if (additionalRepresentations) {
+            for (const representation of additionalRepresentations(secret)) {
+                if (representation) {
+                    representations.add(representation);
+                }
+            }
+        }
+    }
+    return [...representations];
+}
+
+/**
+ * Replaces every occurrence of the given secrets with '***'. Overlapping matches are merged
+ * into one span, so redacting one secret can never leave part of another visible.
+ */
+export function redactSecrets(text: string, secrets: string[]): string {
+    const ranges: [number, number][] = [];
+    for (const secret of secrets.filter(secret => secret)) {
+        for (let index = text.indexOf(secret); index >= 0; index = text.indexOf(secret, index + 1)) {
+            ranges.push([index, index + secret.length]);
+        }
+    }
+    ranges.sort((left, right) => left[0] - right[0]);
+    let result = '';
+    let position = 0;
+    for (let i = 0; i < ranges.length;) {
+        const start = ranges[i][0];
+        let end = ranges[i][1];
+        for (i++; i < ranges.length && ranges[i][0] <= end; i++) {
+            end = Math.max(end, ranges[i][1]);
+        }
+        result += text.substring(position, start) + '***';
+        position = end;
+    }
+    return result + text.substring(position);
+}
+
+export function registerTransformedSecretAliases(
+    transform: (value: string) => string,
+    displayedText?: string,
+    representations?: string[]
+): void {
+    if (!isLogSanitizationEnabled()) {
+        return;
+    }
+
+    const candidates = representations === undefined ? getSecretRepresentations() : representations;
+    for (const representation of candidates) {
+        if (displayedText !== undefined &&
+            !displayedText.includes(representation)) {
+            continue;
+        }
+        const transformed = transform(representation);
+        if (transformed !== representation && !registeredSecretAliases.has(transformed)) {
+            tl.command('task.setsecret', {}, transformed);
+            registeredSecretAliases.add(transformed);
+        }
+    }
+}
+
+export function sanitizeForLoggingCommandIfEnabled<T>(value: T): T | string {
+    if (!isLogSanitizationEnabled() || value === null || value === undefined) {
+        return value;
+    }
+    const text = String(value);
+    const sanitized = text.replace(vsoCommandPattern, '#vso[');
+    const representations = getSecretRepresentations();
+    if (sanitized !== text) {
+        registerTransformedSecretAliases(
+            secret => secret.replace(vsoCommandPattern, '#vso['),
+            text,
+            representations);
+    }
+    return redactSecrets(text, representations).replace(vsoCommandPattern, '#vso[');
 }
