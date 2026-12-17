@@ -49,6 +49,16 @@ let pathToRobocopyPSString = (filePath: string) => {
     return `'${result}'`;
 }
 
+function validateArtifactName(artifactName: string): void {
+    if (
+        artifactName.length === 0 ||
+        /^[. ]+$/.test(artifactName) ||
+        /[<>:"\/\\|?*\x00-\x1f]/.test(artifactName)
+    ) {
+        throw new Error(`Invalid artifact name '${artifactName}'.`);
+    }
+}
+
 /**
  * Creates plain (not compressed) tar archive from files located in `filesPath`.
  * `filesPath` input may contain a file or a folder with files.
@@ -160,7 +170,13 @@ async function run() {
         }
         else if (artifactType === "filepath") {
             let targetPath: string = tl.getInput('TargetPath', true);
-            let artifactPath: string = path.join(targetPath, artifactName);
+            const enableArtifactNameValidation = process.env.AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION
+                ? process.env.AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION.toLowerCase() === 'true'
+                : false;
+            if (enableArtifactNameValidation) {
+                validateArtifactName(artifactName);
+            }
+            const artifactPath = path.join(targetPath, artifactName);
             data['artifactlocation'] = targetPath; // artifactlocation for back compat with old xplat agent
 
             if (os.platform() == 'win32') {
