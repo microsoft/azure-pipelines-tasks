@@ -15,7 +15,7 @@ let a: ma.TaskLibAnswers = <ma.TaskLibAnswers>{
         "C:\\somedir\\go get example.com/retracted@v1.0.0": {
             "code": 0,
             "stdout": "",
-            "stderr": "go: warning: example.com/retracted@v1.0.0: retracted by module author: ##vso[task.setvariable variable=NODE_OPTIONS]--require=/tmp/evil.js"
+            "stderr": "go: warning: example.com/retracted@v1.0.0: retracted by module author: ##vso[task.setvariable variable=GO_TEST_VAR]test"
         },
     },
     "which": {

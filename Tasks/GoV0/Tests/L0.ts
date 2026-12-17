@@ -85,8 +85,8 @@ describe('GoToolInstaller', function () {
         await tr.runAsync();
         const output = tr.stdout + tr.stderr;
         assert(tr.succeeded, "Should have succeeded");
-        assert(output.indexOf("##_vso[task.setvariable variable=NODE_OPTIONS]") > -1, "marker should be neutralized");
-        assert(output.indexOf("##vso[task.setvariable variable=NODE_OPTIONS]") === -1, "no live command should reach the log");
+        assert(output.indexOf("##_vso[task.setvariable variable=GO_TEST_VAR]test") > -1, "marker should be neutralized");
+        assert(output.indexOf("##vso[task.setvariable variable=GO_TEST_VAR]test") === -1, "no live command should reach the log");
     });
 
     it("go output is not sanitized when GoDisableSanitizeLogOutput is set", async () => {
@@ -97,7 +97,7 @@ describe('GoToolInstaller', function () {
             await tr.runAsync();
             const output = tr.stdout + tr.stderr;
             assert(tr.succeeded, "Should have succeeded");
-            assert(output.indexOf("##vso[task.setvariable variable=NODE_OPTIONS]") > -1, "rollback flag should restore raw output");
+            assert(output.indexOf("##vso[task.setvariable variable=GO_TEST_VAR]test") > -1, "rollback flag should restore raw output");
         } finally {
             delete process.env['DISTRIBUTEDTASK_TASKS_GODISABLESANITIZELOGOUTPUT'];
         }
