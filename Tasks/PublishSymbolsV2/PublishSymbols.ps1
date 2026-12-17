@@ -186,8 +186,24 @@ try {
         Import-Module $PSScriptRoot\Auth.ps1
 
         [string]$connectedServiceName = (Get-VstsInput -Name ConnectedServiceName)
-        Write-Host "Symbol Request Name = $connectedServiceName"
+        [string]$adoServiceConnection = (Get-VstsInput -Name adoServiceConnection)
         [string]$asAccountName = (Get-VstsTaskVariable -Name 'ArtifactServices.Symbol.AccountName')
+        [string]$organizationInput = (Get-VstsInput -Name organization)
+        [string]$organization = if ($organizationInput) { $organizationInput } else { $asAccountName }
+        if ($connectedServiceName -and $adoServiceConnection) {
+            throw (Get-VstsLocString -Key 'Error_MultipleServiceConnections')
+        }
+        if ($organizationInput -and -not $adoServiceConnection) {
+            Write-Warning (Get-VstsLocString -Key 'Warning_OrganizationIgnored' -ArgumentList $organizationInput)
+        }
+        if ($adoServiceConnection) {
+            if (-not $organization) {
+                Write-Warning (Get-VstsLocString -Key 'Warning_OrganizationDefaulted')
+            }
+            Write-Host "Using Azure DevOps service connection '$adoServiceConnection'"
+            $connectedServiceName = $adoServiceConnection
+        }
+        Write-Host "Symbol Request Name = $connectedServiceName"
         [string]$PersonalAccessToken = (Get-VstsTaskVariable -Name 'ArtifactServices.Symbol.PAT')
         [bool]$UseAad = (Get-VstsTaskVariable -Name 'ArtifactServices.Symbol.UseAad' -AsBool)
         [string]$IndexableFileFormats = (Get-VstsInput -Name 'IndexableFileFormats')
@@ -196,11 +212,15 @@ try {
         Write-Host "Get-AccessToken -ConnectedServiceName $connectedServiceName -AsAccountName $asAccountName -UseAad $UseAad"
         [string]$PersonalAccessToken = Get-AccessToken -ConnectedServiceName $connectedServiceName -AsAccountName $asAccountName -UseAad $UseAad
 
-        if ($asAccountName) {
+        if ($asAccountName -and -not $adoServiceConnection) {
             [string]$SymbolServiceUri = "https://" + [System.Web.HttpUtility]::UrlEncode($asAccountName) + ".artifacts.visualstudio.com"
         }
         else {
-            [string]$SymbolServiceUri = Get-SymbolServiceUri (Get-VstsTaskVariable -Name 'System.TeamFoundationCollectionUri' -Require)
+            [string]$collectionUri = Get-VstsTaskVariable -Name 'System.TeamFoundationCollectionUri' -Require
+            if ($adoServiceConnection -and $organization) {
+                $collectionUri = "https://dev.azure.com/" + [System.Uri]::EscapeDataString($organization) + "/"
+            }
+            [string]$SymbolServiceUri = Get-SymbolServiceUri $collectionUri
         }
 
         [string]$SymbolServiceUri = $SymbolServiceUri.TrimEnd('/')
