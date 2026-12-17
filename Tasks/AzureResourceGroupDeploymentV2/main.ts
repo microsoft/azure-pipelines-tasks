@@ -4,6 +4,7 @@ import path = require("path");
 import deployAzureRG = require("./models/DeployAzureRG");
 import virtualMachine = require("./operations/VirtualMachine");
 import resourceGroup = require("./operations/ResourceGroup");
+import { sanitizeForLoggingCommandIfEnabled } from "./operations/sanitize";
 
 function run(): Promise<void> {
     var azureRGTaskParameters = new deployAzureRG.AzureRGTaskParameters();
@@ -31,7 +32,7 @@ function run(): Promise<void> {
 }
 
 var taskManifestPath = path.join(__dirname, "task.json");
-tl.debug("Setting resource path to " + taskManifestPath);
+tl.debug("Setting resource path to " + sanitizeForLoggingCommandIfEnabled(taskManifestPath));
 tl.setResourcePath(taskManifestPath);
 tl.setResourcePath(path.join( __dirname, 'node_modules/azure-pipelines-tasks-azure-arm-rest/module.json'),true);
 
@@ -39,5 +40,5 @@ run().then((result) =>
    tl.setResult(tl.TaskResult.Succeeded, "")
 ).catch((error) => {
     tl.error(tl.loc("TroubleshootingGuide"));
-    tl.setResult(tl.TaskResult.Failed, error);
+    tl.setResult(tl.TaskResult.Failed, sanitizeForLoggingCommandIfEnabled(error));
 });
