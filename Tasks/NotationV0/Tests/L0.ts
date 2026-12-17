@@ -24,7 +24,8 @@ describe('NotationV0 Suite', function () {
     }
 
     it('install notation', async function () {
-        this.timeout(10000);
+        // The first MockTestRunner invocation may need to download Node.js.
+        this.timeout(60000);
 
         let tp = path.join(__dirname, 'L0Install.js');
         let tr = new ttm.MockTestRunner(tp);
