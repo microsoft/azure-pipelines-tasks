@@ -36,6 +36,7 @@ async function main(): Promise<void> {
     let internalFeedSuccessCount: number = 0;
     let externalFeedSuccessCount: number = 0;
     let federatedFeedSuccessCount: number = 0;
+    const pypircPathSetAtTaskStart = !!process.env.PYPIRC_PATH;
     try {
         // Local feed
         const internalFeed = await auth.getInternalAuthInfoArray("artifactFeed");
@@ -67,6 +68,7 @@ async function main(): Promise<void> {
             "InternalFeedAuthCount": internalFeedSuccessCount,
             "ExternalFeedAuthCount": externalFeedSuccessCount,
             "FederatedFeedAuthCount": federatedFeedSuccessCount,
+            "PypircPathSetAtTaskStart": pypircPathSetAtTaskStart,
         });
     }
 }
