@@ -78,4 +78,28 @@ describe('GoToolInstaller', function () {
         assert(tr.stdout.indexOf("[command]C:\\somedir\\go version") > -1, "should print the command to run");
         assert(tr.stdout.indexOf("go version failure message") > -1, "should print the failure message");
     });
+
+    it("go output logging commands should be neutralized", async () => {
+        let tp = path.join(__dirname, "GoGetRetractionWarning.js");
+        let tr = new ttm.MockTestRunner(tp);
+        await tr.runAsync();
+        const output = tr.stdout + tr.stderr;
+        assert(tr.succeeded, "Should have succeeded");
+        assert(output.indexOf("##_vso[task.setvariable variable=GO_TEST_VAR]test") > -1, "marker should be neutralized");
+        assert(output.indexOf("##vso[task.setvariable variable=GO_TEST_VAR]test") === -1, "no live command should reach the log");
+    });
+
+    it("go output is not sanitized when GoDisableSanitizeLogOutput is set", async () => {
+        process.env['DISTRIBUTEDTASK_TASKS_GODISABLESANITIZELOGOUTPUT'] = 'true';
+        try {
+            let tp = path.join(__dirname, "GoGetRetractionWarning.js");
+            let tr = new ttm.MockTestRunner(tp);
+            await tr.runAsync();
+            const output = tr.stdout + tr.stderr;
+            assert(tr.succeeded, "Should have succeeded");
+            assert(output.indexOf("##vso[task.setvariable variable=GO_TEST_VAR]test") > -1, "rollback flag should restore raw output");
+        } finally {
+            delete process.env['DISTRIBUTEDTASK_TASKS_GODISABLESANITIZELOGOUTPUT'];
+        }
+    });
 });
