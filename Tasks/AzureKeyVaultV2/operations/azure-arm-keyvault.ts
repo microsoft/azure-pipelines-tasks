@@ -24,13 +24,15 @@ export class KeyVaultClient extends azureServiceClient.ServiceClient {
     constructor(credentials: msRestAzure.ApplicationTokenCredentials,
         subscriptionId: string,
         keyVaultName: string,
-        keyVaultUrl: string) {
+        keyVaultUrl: string,
+        isAzureStack: boolean = false) {
 
         super(credentials, subscriptionId);
 
         this.keyVaultName = keyVaultName;
         this.keyVaultUrl = keyVaultUrl;
-        this.apiVersion = tl.getPipelineFeature(UseStableSecretsApiFeature)
+        // Azure Stack Hub stays on the legacy secrets API until it supports the stable version.
+        this.apiVersion = !isAzureStack && tl.getPipelineFeature(UseStableSecretsApiFeature)
             ? KeyVaultSecretsApiVersion.Stable
             : KeyVaultSecretsApiVersion.Legacy;
     }

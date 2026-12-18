@@ -17,12 +17,13 @@ describe('Azure Key Vault', function () {
     after(function () {
     });
 
-    for (const [flagState, apiVersion] of [
-        [undefined, '2016-10-01'],
-        ['false', '2016-10-01'],
-        ['true', '2026-04-01'],
-    ]) {
-        it(`Uses the expected API version for secret requests when the feature flag is ${flagState === undefined ? 'unset' : flagState}`, async () => {
+    for (const [flagState, isAzureStack, apiVersion] of [
+        [undefined, false, '2016-10-01'],
+        ['false', false, '2016-10-01'],
+        ['true', false, '2026-04-01'],
+        ['true', true, '2016-10-01'],
+    ] as const) {
+        it(`Pages secrets with API version ${apiVersion} when the feature flag is ${flagState === undefined ? 'unset' : flagState}${isAzureStack ? ' on Azure Stack' : ''}`, async () => {
             const flagVariable = 'DISTRIBUTEDTASK_TASKS_AZUREKEYVAULTUSESTABLESECRETSAPIENABLED';
             const originalFlagState = process.env[flagVariable];
             const vaultUrl = 'https://test-vault.example';
@@ -36,7 +37,7 @@ describe('Azure Key Vault', function () {
                 } else {
                     process.env[flagVariable] = flagState;
                 }
-                client = new KeyVaultClient(credentials, 'test-subscription', 'test-vault', vaultUrl);
+                client = new KeyVaultClient(credentials, 'test-subscription', 'test-vault', vaultUrl, isAzureStack);
             } finally {
                 if (originalFlagState === undefined) {
                     delete process.env[flagVariable];
@@ -45,20 +46,25 @@ describe('Azure Key Vault', function () {
                 }
             }
 
+            const firstPage = `${vaultUrl}/secrets?maxresults=25&api-version=${apiVersion}`;
+            const nextLink = `${vaultUrl}/secrets?api-version=${apiVersion}&$skiptoken=opaque%2Btoken`;
+            const secret = (name: string) => ({ id: `${vaultUrl}/secrets/${name}`, attributes: { enabled: true } });
+            const responses = {
+                [firstPage]: { value: [secret('first-page-secret')], nextLink },
+                [nextLink]: { value: [secret('second-page-secret')] },
+            };
             const requestedUrls: string[] = [];
-            client.invokeRequest = async request => {
+            client.beginRequest = async request => {
                 requestedUrls.push(request.uri);
-                return { statusCode: 200, statusMessage: 'OK', headers: {}, body: { value: [] } };
+                return { statusCode: 200, statusMessage: 'OK', headers: {}, body: responses[request.uri] || { value: 'secret-value' } };
             };
 
-            const getSecrets = promisify(client.getSecrets.bind(client));
-            const nextLink = `${vaultUrl}/secrets?api-version=${apiVersion}&$skiptoken=opaque%2Btoken`;
-            await getSecrets(null);
-            await getSecrets(nextLink);
+            const secrets = await promisify(client.getSecrets.bind(client))(null) as { name: string }[];
             await promisify(client.getSecretValue.bind(client))('named-secret');
 
+            assert.deepStrictEqual(secrets.map(s => s.name), ['first-page-secret', 'second-page-secret']);
             assert.deepStrictEqual(requestedUrls, [
-                `${vaultUrl}/secrets?maxresults=25&api-version=${apiVersion}`,
+                firstPage,
                 nextLink,
                 `${vaultUrl}/secrets/named-secret?api-version=${apiVersion}`,
             ]);
