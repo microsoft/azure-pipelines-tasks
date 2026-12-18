@@ -10,7 +10,7 @@
   "version": {
     "Major": 0,
     "Minor": 285,
-    "Patch": 5
+    "Patch": 7
   },
   "runsOn": [
     "Agent",
@@ -124,6 +124,7 @@
     "Error_TempUserConfigSections": "ms-resource:loc.messages.Error_TempUserConfigSections",
     "Error_TempUserConfigInvalidEntry": "ms-resource:loc.messages.Error_TempUserConfigInvalidEntry",
     "Warning_TempUserConfigPrecedence": "ms-resource:loc.messages.Warning_TempUserConfigPrecedence",
+    "Warning_TempUserConfigMixedModes": "ms-resource:loc.messages.Warning_TempUserConfigMixedModes",
     "FoundBuildCredentials": "ms-resource:loc.messages.FoundBuildCredentials",
     "ServiceEndpointNotDefined": "ms-resource:loc.messages.ServiceEndpointNotDefined",
     "NpmrcNotNpmrc": "ms-resource:loc.messages.NpmrcNotNpmrc",
@@ -167,7 +168,7 @@
     "Debug_EndpointProbeFailed": "ms-resource:loc.messages.Debug_EndpointProbeFailed"
   },
   "_buildConfigMapping": {
-    "Default": "0.285.4",
-    "wif_242": "0.285.5"
+    "Default": "0.285.6",
+    "wif_242": "0.285.7"
   }
 }

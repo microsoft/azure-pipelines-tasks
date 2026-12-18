@@ -240,7 +240,8 @@ export function resolveInternalFeedCredentials(
         tl.debug(tl.loc('FoundBuildCredentials'));
         return {
             url: registryUrl,
-            auth: `${nerfed}:_authToken=${accessToken}`
+            auth: `${nerfed}:_authToken=${accessToken}`,
+            rawValues: [accessToken]
         };
     });
 }

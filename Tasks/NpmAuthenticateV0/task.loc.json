@@ -10,7 +10,7 @@
   "version": {
     "Major": 0,
     "Minor": 285,
-    "Patch": 4
+    "Patch": 6
   },
   "runsOn": [
     "Agent",
@@ -102,6 +102,7 @@
     "Error_TempUserConfigSections": "ms-resource:loc.messages.Error_TempUserConfigSections",
     "Error_TempUserConfigInvalidEntry": "ms-resource:loc.messages.Error_TempUserConfigInvalidEntry",
     "Warning_TempUserConfigPrecedence": "ms-resource:loc.messages.Warning_TempUserConfigPrecedence",
+    "Warning_TempUserConfigMixedModes": "ms-resource:loc.messages.Warning_TempUserConfigMixedModes",
     "FoundBuildCredentials": "ms-resource:loc.messages.FoundBuildCredentials",
     "ServiceEndpointNotDefined": "ms-resource:loc.messages.ServiceEndpointNotDefined",
     "NpmrcNotNpmrc": "ms-resource:loc.messages.NpmrcNotNpmrc",

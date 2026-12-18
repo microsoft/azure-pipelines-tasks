@@ -10,19 +10,32 @@ import { ProtocolType } from "azure-pipelines-tasks-artifacts-common/protocols";
 import * as npmauthutils from './npmauthutils';
 import { NpmrcCredential } from './npmrcCredential';
 import { NpmrcBackupManager, NpmrcFileIdentityTaskVariable } from './npmrcBackupManager';
-import { NpmAuthenticateTaskInput, NpmConfigTelemetryPhase } from './constants';
-import { saveAndActivateTempUserConfig } from './npmTempUserConfig';
+import { AutoEnabledTempUserConfigTaskVariable, NpmAuthenticateTaskInput, NpmConfigTelemetryPhase } from './constants';
+import { hasTempUserConfigDirectory, saveAndActivateTempUserConfig, TempUserConfigTelemetry } from './npmTempUserConfig';
 
 let internalFeedSuccessCount: number = 0;
 let externalFeedSuccessCount: number = 0;
 let federatedFeedAuthSuccessCount: number = 0;
+const tempUserConfigTelemetry: TempUserConfigTelemetry = {};
+let useTempUserConfig = false;
+let autoEnabledTempUserConfig = false;
+let mixedModesDetected = false;
 
 async function main(): Promise<void> {
     npmauthutils.emitNpmConfigTelemetry(NpmConfigTelemetryPhase.Main);
     tl.setResourcePath(path.join(__dirname, 'task.json'));
+    // Resolve the mode first so a failing temporary-mode step never runs the project-mode failure cleanup.
+    useTempUserConfig = tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig);
+    if (!useTempUserConfig && hasTempUserConfigDirectory(tempUserConfigTelemetry)) {
+        useTempUserConfig = autoEnabledTempUserConfig = true;
+        tl.setTaskVariable(AutoEnabledTempUserConfigTaskVariable, 'true');
+    }
     // Path to user provided npmrc
     const npmrc = npmauthutils.validateNpmrcPath();
-    const useTempUserConfig = tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig);
+    mixedModesDetected = useTempUserConfig && !!tl.getVariable('SAVE_NPMRC_PATH');
+    if (mixedModesDetected) {
+        tl.warning(tl.loc('Warning_TempUserConfigMixedModes'));
+    }
     const previouslyAuthenticatedUrls = npmauthutils.getPreviouslyAuthenticatedUrls();
 
     if (!useTempUserConfig) {
@@ -113,7 +126,11 @@ async function main(): Promise<void> {
             const registryDisplay = `${registryURL.origin}${registryURL.pathname}`;
             npmauthutils.writeRepositoryOutput(tl.loc("Info_AddingFederatedFeedAuth", entraWifServiceConnectionName, registryDisplay));
             npmauthutils.writeRepositoryOutput(tl.loc("AddingEndpointCredentials", entraWifServiceConnectionName));
-            const npmrcEntry: NpmrcCredential = { url: registryUrlString, auth: `${npmauthutils.toNerfDart(registryUrlString)}:_authToken=${accessToken}` };
+            const npmrcEntry: NpmrcCredential = {
+                url: registryUrlString,
+                auth: `${npmauthutils.toNerfDart(registryUrlString)}:_authToken=${accessToken}`,
+                rawValues: [accessToken]
+            };
             recordCredential(npmrcEntry, registryURL);
             federatedFeedAuthSuccessCount++;
             npmauthutils.writeRepositoryOutput(tl.loc("Info_SuccessAddingFederatedFeedAuth", registryDisplay));
@@ -146,7 +163,7 @@ async function main(): Promise<void> {
         npmauthutils.writeRepositoryOutput(tl.loc("IgnoringRegistry", registryURL.host));
     }
     if (useTempUserConfig) {
-        saveAndActivateTempUserConfig(tempUserConfigCredentials);
+        saveAndActivateTempUserConfig(tempUserConfigCredentials, tempUserConfigTelemetry);
     }
 }
 
@@ -208,18 +225,20 @@ async function acquireFederatedAccessTokens(
 }
 
 main().catch(error => {
-    // Temporary user config mode writes only to Agent.TempDirectory, which the agent removes after the job.
-    if (!tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig) &&  tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY")) {
+    if (!useTempUserConfig && tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY")) {
         tl.rmRF(tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY"));
         // Clear the variables after we rm-rf the main root directory
         tl.setVariable("SAVE_NPMRC_PATH", "", false);
         tl.setVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY", "", false);
-    } 
+    }
     tl.setResult(tl.TaskResult.Failed, error);
 }).finally(() => {
     emitTelemetry("Packaging", "NpmAuthenticateV0", {
         "InternalFeedAuthCount": internalFeedSuccessCount,
         "ExternalFeedAuthCount": externalFeedSuccessCount,
-        "FederatedFeedAuthCount": federatedFeedAuthSuccessCount
+        "FederatedFeedAuthCount": federatedFeedAuthSuccessCount,
+        "TempUserConfigAccessDenied": tempUserConfigTelemetry.accessDenied,
+        "TempUserConfigAutoEnabled": autoEnabledTempUserConfig,
+        "TempUserConfigMixedModes": mixedModesDetected
     });
 });

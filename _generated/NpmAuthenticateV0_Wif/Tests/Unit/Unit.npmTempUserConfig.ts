@@ -8,7 +8,7 @@ import { getRegistriesFromNpmrc } from '../../npmauthutils';
 
 describe('NpmAuthenticateV0 Unit - temporary user configuration', function () {
     const url = 'https://registry.example/feed/';
-    const token = { url, auth: '//registry.example/feed/:_authToken=new-token' };
+    const token = { url, auth: '//registry.example/feed/:_authToken=new-token', rawValues: ['new-token'] };
 
     it('matches normalized scopes without confusing ports, parent paths, or sibling paths', function () {
         const source = [
@@ -20,7 +20,8 @@ describe('NpmAuthenticateV0 Unit - temporary user configuration', function () {
         ];
         const entry = {
             url: 'https://registry.example:8443/feed/',
-            auth: '//registry.example:8443/feed/:_authToken=new-token'
+            auth: '//registry.example:8443/feed/:_authToken=new-token',
+            rawValues: ['new-token']
         };
         const result = mergeTempUserConfig(source.join(os.EOL), [entry]);
         assert.deepStrictEqual(result.split(os.EOL), [...source.slice(1), entry.auth, '']);
@@ -48,7 +49,7 @@ describe('NpmAuthenticateV0 Unit - temporary user configuration', function () {
         const auth = '//registry.example/feed/:username=user\n'
             + '//registry.example/feed/:_password=cGFzcw==\n'
             + '//registry.example/feed/:always-auth=true';
-        const result = ini.parse(mergeTempUserConfig(token.auth, [{ url, auth }]));
+        const result = ini.parse(mergeTempUserConfig(token.auth, [{ url, auth, rawValues: ['user'] }]));
         assert.strictEqual(result['//registry.example/feed/:_authToken'], undefined);
         assert.strictEqual(result['//registry.example/feed/:username'], 'user');
         assert.strictEqual(result['//registry.example/feed/:_password'], 'cGFzcw==');
@@ -58,15 +59,22 @@ describe('NpmAuthenticateV0 Unit - temporary user configuration', function () {
         assert.throws(() => mergeTempUserConfig('[section]\nkey=value', [token]));
     });
 
+    const smuggledToken = 'x\n//registry.example/feed/:_password=c211Z2dsZWQ=';
     for (const [name, credential] of [
-        ['newline-injected settings', { url, auth: `${token.auth}\nscript-shell=evil` }],
-        ['carriage-return-injected settings', { url, auth: `${token.auth}\rscript-shell=evil` }],
-        ['authentication for another registry', { url, auth: '//other.example/:_authToken=x' }],
-        ['unsupported authentication keys', { url, auth: '//registry.example/feed/:script-shell=evil' }],
-        ['empty authentication', { url, auth: '' }]
+        ['newline-injected settings', { url, auth: `${token.auth}\nscript-shell=evil`, rawValues: [] }],
+        ['carriage-return-injected settings', { url, auth: `${token.auth}\rscript-shell=evil`, rawValues: [] }],
+        ['authentication for another registry', { url, auth: '//other.example/:_authToken=x', rawValues: [] }],
+        ['unsupported authentication keys', { url, auth: '//registry.example/feed/:script-shell=evil', rawValues: [] }],
+        ['empty authentication', { url, auth: '', rawValues: [] }],
+        ['raw values that serialize to another same-scope line', {
+            url,
+            auth: `//registry.example/feed/:_authToken=${smuggledToken}`,
+            rawValues: [smuggledToken]
+        }],
+        ['raw values containing a carriage return', { url, auth: token.auth, rawValues: ['new\r-token'] }]
     ] as const) {
         it(`rejects ${name}`, function () {
-            assert.throws(() => mergeTempUserConfig('', [credential]));
+            assert.throws(() => mergeTempUserConfig('', [credential]), /single, valid npm setting/i);
         });
     }
 

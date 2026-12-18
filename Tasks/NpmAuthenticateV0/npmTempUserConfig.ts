@@ -7,6 +7,11 @@ import { NpmrcCredential } from './npmrcCredential';
 import { toNerfDart } from './npmauthutils';
 import { FileIdentity } from './npmrcBackupManager';
 
+export interface TempUserConfigTelemetry {
+    // Set when the operating system denied a file operation.
+    accessDenied?: boolean;
+}
+
 export const tempUserConfigDirectoryName = 'npmAuthenticate-v0';
 const selectionVariable = 'NPM_CONFIG_USERCONFIG';
 const directoryMode = 0o700;
@@ -19,8 +24,13 @@ interface TempUserConfigMarker {
     config?: FileIdentity;
 }
 
-const authLinePattern = /^(\/\/[^\s=;#]+):(_auth|_authToken|username|_password|email|always-auth)=[^\r\n]*$/;
-const authKeys = new Set(['_auth', '_authToken', 'username', '_password', 'email', 'always-auth']);
+const authKeyNames = ['_auth', '_authToken', 'username', '_password', 'email', 'always-auth'];
+const authKeys = new Set(authKeyNames);
+const authLinePattern = new RegExp(`^(//[^\\s=;#]+):(?:${authKeyNames.join('|')})=[^\\r\\n]*$`);
+
+function isAccessDenied(error: unknown): boolean {
+    return error instanceof Error && 'code' in error && (error.code === 'EACCES' || error.code === 'EPERM');
+}
 
 function getAgentTempDirectory(): string {
     const tempDirectory = tl.getVariable('Agent.TempDirectory');
@@ -28,6 +38,22 @@ function getAgentTempDirectory(): string {
         throw new Error(tl.loc('Error_TempUserConfigNoAgentTempDirectory'));
     }
     return path.resolve(tempDirectory);
+}
+
+export function hasTempUserConfigDirectory(telemetry: TempUserConfigTelemetry): boolean {
+    const root = tl.getVariable('Agent.TempDirectory');
+    if (!root) {
+        return false;
+    }
+    try {
+        // Any existing entry selects the temp path, which validates the directory and its job marker.
+        return !!fs.lstatSync(path.join(path.resolve(root), tempUserConfigDirectoryName), { throwIfNoEntry: false });
+    } catch (error) {
+        if (isAccessDenied(error)) {
+            telemetry.accessDenied = true;
+        }
+        throw error;
+    }
 }
 
 function getJobKey(): string {
@@ -54,7 +80,6 @@ function verifyTempUserConfigDirectory(directory: string): void {
 
 // Returns false when the directory already exists; otherwise creates it with a marker for this job attempt.
 function createTempUserConfigDirectory(directory: string, jobKey: string): boolean {
-    // TODO: Create the Windows directory with a protected ACL for the job identity and verify it on reuse.
     try {
         fs.mkdirSync(directory, { mode: directoryMode });
     } catch (error) {
@@ -81,13 +106,17 @@ function readJobMarker(directory: string, jobKey: string): TempUserConfigMarker 
     if (handle === undefined) {
         throw new Error(tl.loc('Error_TempUserConfigUnrecognizedDirectory', directory));
     }
-    let marker: TempUserConfigMarker | undefined;
+    let contents: string;
     try {
-        marker = JSON.parse(fs.readFileSync(handle, 'utf8'));
-    } catch {
-        marker = undefined;
+        contents = fs.readFileSync(handle, 'utf8');
     } finally {
         fs.closeSync(handle);
+    }
+    let marker: TempUserConfigMarker | undefined;
+    try {
+        marker = JSON.parse(contents);
+    } catch {
+        marker = undefined;
     }
     if (!marker || marker.job !== jobKey || (marker.config !== undefined && !isFileIdentity(marker.config))) {
         throw new Error(tl.loc('Error_TempUserConfigUnrecognizedDirectory', directory));
@@ -122,8 +151,11 @@ function resetTempUserConfigDirectory(directory: string, jobKey: string, configP
 }
 
 // Limit generated authentication to single-line auth settings scoped to the credential's registry.
-function validateCredentialLines(lines: string[], expectedScope: string): void {
-    // TODO: Reject line breaks in raw credential values before formatting; this check only sees serialized lines.
+// Raw values are checked separately because a line break inside one can serialize to another valid same-scope line.
+function validateCredentialLines(lines: string[], rawValues: readonly string[], expectedScope: string): void {
+    if (rawValues.some(value => /[\r\n]/.test(value))) {
+        throw new Error(tl.loc('Error_TempUserConfigInvalidEntry'));
+    }
     const entries = lines.filter(line => line !== '');
     if (entries.length === 0 || entries.some(line => authLinePattern.exec(line)?.[1] !== expectedScope)) {
         throw new Error(tl.loc('Error_TempUserConfigInvalidEntry'));
@@ -153,7 +185,7 @@ export function mergeTempUserConfig(contents: string, credentials: NpmrcCredenti
     for (const credential of credentials) {
         const scope = toNerfDart(credential.url);
         const authLines = credential.auth.split(/\r?\n/);
-        validateCredentialLines(authLines, scope);
+        validateCredentialLines(authLines, credential.rawValues, scope);
         lines = lines.filter(line => !isCredentialLineForScope(line, scope));
         lines.push(...authLines);
     }
@@ -183,7 +215,7 @@ function openTempUserConfigFile(file: string, flags: number): number | undefined
     }
 }
 
-// Write through the checked handle at explicit offsets, preserving the file's identity and Windows ACL.
+// Write through the checked handle at explicit offsets, preserving the file's identity and permissions.
 function writeThroughHandle(handle: number, contents: Buffer, file: string): void {
     let offset = 0;
     while (offset < contents.length) {
@@ -199,6 +231,9 @@ function writeThroughHandle(handle: number, contents: Buffer, file: string): voi
 function createTempUserConfig(configPath: string, contents: string): FileIdentity {
     const handle = fs.openSync(configPath, 'wx', fileMode);
     try {
+        if (process.platform !== 'win32') {
+            fs.fchmodSync(handle, fileMode);
+        }
         writeThroughHandle(handle, Buffer.from(contents), configPath);
         const stats = fs.fstatSync(handle, { bigint: true });
         return { device: stats.dev.toString(), inode: stats.ino.toString() };
@@ -228,28 +263,36 @@ function updateTempUserConfig(configPath: string, credentials: NpmrcCredential[]
 }
 
 // Create or update the temporary user config and select it for subsequent job steps.
-export function saveAndActivateTempUserConfig(credentials: NpmrcCredential[]): void {
+// Records operating system access denials in the telemetry object before rethrowing them.
+export function saveAndActivateTempUserConfig(credentials: NpmrcCredential[], telemetry: TempUserConfigTelemetry = {}): void {
     const root = getAgentTempDirectory();
     const jobKey = getJobKey();
     // Validate generated credentials before changing the filesystem.
     const initialContents = mergeTempUserConfig('', credentials);
-    // Resolve the agent-supplied root first, then reject redirection of the task-owned child.
-    const directory = path.join(fs.realpathSync(root), tempUserConfigDirectoryName);
-    const configPath = path.join(directory, configFileName);
-    let created = createTempUserConfigDirectory(directory, jobKey);
-    if (!created) {
-        verifyTempUserConfigDirectory(directory);
-        const marker = readJobMarker(directory, jobKey);
-        if (fs.lstatSync(configPath, { throwIfNoEntry: false })) {
-            updateTempUserConfig(configPath, credentials, marker.config);
-        } else {
-            resetTempUserConfigDirectory(directory, jobKey, configPath);
-            created = true;
+    try {
+        // Resolve the agent-supplied root first, then reject redirection of the task-owned child.
+        const directory = path.join(fs.realpathSync(root), tempUserConfigDirectoryName);
+        const configPath = path.join(directory, configFileName);
+        let created = createTempUserConfigDirectory(directory, jobKey);
+        if (!created) {
+            verifyTempUserConfigDirectory(directory);
+            const marker = readJobMarker(directory, jobKey);
+            if (fs.lstatSync(configPath, { throwIfNoEntry: false })) {
+                updateTempUserConfig(configPath, credentials, marker.config);
+            } else {
+                resetTempUserConfigDirectory(directory, jobKey, configPath);
+                created = true;
+            }
         }
-    }
-    if (created) {
-        const identity = createTempUserConfig(configPath, initialContents);
-        writeJobMarker(directory, { job: jobKey, config: identity });
+        if (created) {
+            const identity = createTempUserConfig(configPath, initialContents);
+            writeJobMarker(directory, { job: jobKey, config: identity });
+        }
+    } catch (error) {
+        if (isAccessDenied(error)) {
+            telemetry.accessDenied = true;
+        }
+        throw error;
     }
     tl.setVariable(selectionVariable, path.join(root, tempUserConfigDirectoryName, configFileName));
     tl.warning(tl.loc('Warning_TempUserConfigPrecedence'));

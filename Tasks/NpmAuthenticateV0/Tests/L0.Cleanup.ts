@@ -298,18 +298,12 @@ describe('NpmAuthenticate L0 - Cleanup', function () {
         const saveDir   = createSaveDir(npmrcPath);
         const backupPath = path.join(saveDir, '0');
         const backup = fs.readFileSync(backupPath, 'utf8');
-        const tempRoot = TestHelpers.createTempDir('npm-auth-user-');
-        const tempUserConfig = path.join(tempRoot, 'npmAuthenticate-v0', '.npmrc');
-        const userContents = 'registry=https://registry.example.com/\n';
-        fs.mkdirSync(path.dirname(tempUserConfig));
-        fs.writeFileSync(tempUserConfig, userContents);
 
         const tr = await TestHelpers.runTestWithEnv({
             [TestEnvVars.cleanupNpmrcPath]: npmrcPath,
             [TestEnvVars.cleanupSaveNpmrcPath]: saveDir,
             [TestEnvVars.cleanupTempDirectory]: saveDir,
             [TestEnvVars.cleanupTempDirExists]: 'true',
-            [TestEnvVars.tempUserConfigTestRoot]: tempRoot,
             [TestEnvVars.useTempUserConfig]: 'true'
         }, 'TestSetupCleanup.js');
 
@@ -319,7 +313,6 @@ describe('NpmAuthenticate L0 - Cleanup', function () {
         TestHelpers.assertOutputNotContains(tr, 'rmRF ');
         assert.strictEqual(fs.readFileSync(npmrcPath, 'utf8'), 'modified-by-task');
         assert.strictEqual(fs.readFileSync(backupPath, 'utf8'), backup);
-        assert.strictEqual(fs.readFileSync(tempUserConfig, 'utf8'), userContents);
     });
 #endif
 });

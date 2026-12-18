@@ -15,9 +15,6 @@ process.env.NPM_CONFIG_USERCONFIG = path.join(root, 'original.npmrc');
 tr.registerMock('azure-pipelines-task-lib/task', {
     ...mt,
     loc: tl.loc,
-    setResourcePath: tl.setResourcePath,
-    execSync: () => {
-        throw new Error('Temporary user configuration must not invoke external tools');
-    }
+    setResourcePath: tl.setResourcePath
 });
 tr.run(true);

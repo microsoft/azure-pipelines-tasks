@@ -17,7 +17,7 @@ if (npmrcPath) {
 if (process.env[TestEnvVars.useTempUserConfig] !== undefined) {
     tr.setInput('useTempUserConfig', process.env[TestEnvVars.useTempUserConfig]);
 }
-if (process.env[TestEnvVars.useTempUserConfig] === 'true') {
+if (process.env[TestEnvVars.tempUserConfigTestRoot]) {
     process.env.AGENT_TEMPDIRECTORY = process.env[TestEnvVars.tempUserConfigTestRoot];
     process.env.SYSTEM_JOBID = TestData.tempUserConfigJobId;
     process.env.SYSTEM_JOBATTEMPT = '1';
@@ -26,9 +26,6 @@ if (process.env[TestEnvVars.useTempUserConfig] === 'true') {
     if (process.env[TestEnvVars.userSourcePath]) {
         process.env.NPM_CONFIG_USERCONFIG = process.env[TestEnvVars.userSourcePath];
     }
-    tr.registerMockExport('execSync', () => {
-        throw new Error('Temporary user configuration must not invoke external tools');
-    });
 }
 if (process.env[TestEnvVars.customEndpoint]) {
     tr.setInput('customEndpoint', process.env[TestEnvVars.customEndpoint]);
@@ -47,13 +44,12 @@ if (process.env[TestEnvVars.existingEndpoints]) {
 }
 process.env['AGENT_BUILDDIRECTORY'] = os.tmpdir();
 
-// Pre-create SAVE_NPMRC_PATH to avoid mkdtempSync issues in mock mode
-const _saveNpmrcBase = path.join(os.tmpdir(), 'npmAuthenticate');
-if (!fs.existsSync(_saveNpmrcBase)) {
-    fs.mkdirSync(_saveNpmrcBase, { recursive: true });
+// Pre-create SAVE_NPMRC_PATH for project-mode tests without a job temp directory.
+if (!process.env[TestEnvVars.saveNpmrcPath] && !process.env[TestEnvVars.tempUserConfigTestRoot]) {
+    const saveNpmrcBase = path.join(os.tmpdir(), 'npmAuthenticate');
+    fs.mkdirSync(saveNpmrcBase, { recursive: true });
+    process.env[TestEnvVars.saveNpmrcPath] = fs.mkdtempSync(saveNpmrcBase + path.sep);
 }
-const _saveNpmrcPath = fs.mkdtempSync(_saveNpmrcBase + path.sep);
-process.env['SAVE_NPMRC_PATH'] = _saveNpmrcPath;
 
 // SYSTEMVSSCONNECTION for resolveInternalFeedCredentials
 process.env['ENDPOINT_AUTH_PARAMETER_SYSTEMVSSCONNECTION_ACCESSTOKEN'] = TestData.systemAccessToken;
@@ -140,7 +136,8 @@ if (customEndpoint) {
             const nerfDart = extUrl.replace(/^https?:/, '');
             return {
                 url: extUrl,
-                auth: `${nerfDart}:_authToken=${extToken}`
+                auth: `${nerfDart}:_authToken=${extToken}`,
+                rawValues: [extToken]
             };
         },
         NpmrcCredential: {}

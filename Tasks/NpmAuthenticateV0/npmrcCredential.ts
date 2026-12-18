@@ -5,6 +5,8 @@ import createHttpsProxyAgent from 'https-proxy-agent';
 export interface NpmrcCredential {
     url: string;
     auth: string;
+    // Unencoded values inserted into auth, checked for line breaks before writing the temporary user config.
+    rawValues: readonly string[];
 }
 
 interface EndpointCredentials {
@@ -29,13 +31,13 @@ export async function resolveServiceEndpointCredential(
         : false;
 
     const credentials = buildEndpointCredentials(endpointAuth, isInternalEndpoint);
-    const auth = formatNpmrcAuthLines(nerfed, credentials);
+    const { auth, rawValues } = formatNpmrcAuthLines(nerfed, credentials);
 
     if (credentials.password) {
         tl.setSecret(credentials.password);
     }
 
-    return { url: endpointUrl, auth };
+    return { url: endpointUrl, auth, rawValues };
 }
 
 function getEndpointAuth(endpointId: string): tl.EndpointAuthorization {
@@ -78,23 +80,30 @@ function buildEndpointCredentials(
     }
 }
 
-function formatNpmrcAuthLines(nerfed: string, credentials: EndpointCredentials): string {
+function formatNpmrcAuthLines(nerfed: string, credentials: EndpointCredentials): Omit<NpmrcCredential, 'url'> {
     const lineEnd = os.EOL;
 
     // Bearer-style (external token)
     if (!credentials.username && credentials.password) {
-        return `${nerfed}:_authToken=${credentials.password}${lineEnd}`
-             + `${nerfed}:always-auth=true`;
+        return {
+            auth: `${nerfed}:_authToken=${credentials.password}${lineEnd}`
+                + `${nerfed}:always-auth=true`,
+            rawValues: [credentials.password]
+        };
     }
 
     // Basic-style (username + base64 password)
     const password64 = Buffer.from(credentials.password).toString('base64');
     tl.setSecret(password64);
 
-    return `${nerfed}:username=${credentials.username}${lineEnd}`
-         + `${nerfed}:_password=${password64}${lineEnd}`
-         + `${nerfed}:email=${credentials.email}${lineEnd}`
-         + `${nerfed}:always-auth=true`;
+    return {
+        auth: `${nerfed}:username=${credentials.username}${lineEnd}`
+            + `${nerfed}:_password=${password64}${lineEnd}`
+            + `${nerfed}:email=${credentials.email}${lineEnd}`
+            + `${nerfed}:always-auth=true`,
+        // The base64-encoded password cannot contain line breaks.
+        rawValues: [credentials.username, credentials.email]
+    };
 }
 
 // Probes the endpoint with an HTTP GET to check for x-tfs/x-vss response

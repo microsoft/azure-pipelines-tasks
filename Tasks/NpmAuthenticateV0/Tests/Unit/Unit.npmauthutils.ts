@@ -75,7 +75,8 @@ describe('NpmAuthenticateV0 Unit - npmauthutils', function () {
 		it('does not match an HTTPS endpoint to an HTTP registry', function () {
 			const endpoint: NpmrcCredential = {
 				url: 'https://pkgs.dev.azure.com/org/_packaging/feed/npm/registry/',
-				auth: 'test-token'
+				auth: 'test-token',
+				rawValues: []
 			};
 
 			assert.strictEqual(tryResolveFromEndpoints(
@@ -87,11 +88,13 @@ describe('NpmAuthenticateV0 Unit - npmauthutils', function () {
 			const endpointRegistries: NpmrcCredential[] = [
 				{
 					url: 'https://pkgs.dev.azure.com/org/_packaging/feedA/npm/registry/',
-					auth: '//pkgs.dev.azure.com/org/_packaging/feedA/npm/registry/:_authToken=tokenA'
+					auth: '//pkgs.dev.azure.com/org/_packaging/feedA/npm/registry/:_authToken=tokenA',
+					rawValues: ['tokenA']
 				},
 				{
 					url: 'https://pkgs.dev.azure.com/org/_packaging/feedB/npm/registry/',
-					auth: '//pkgs.dev.azure.com/org/_packaging/feedB/npm/registry/:_authToken=tokenB'
+					auth: '//pkgs.dev.azure.com/org/_packaging/feedB/npm/registry/:_authToken=tokenB',
+					rawValues: ['tokenB']
 				}
 			];
 
@@ -107,7 +110,8 @@ describe('NpmAuthenticateV0 Unit - npmauthutils', function () {
 			const endpointRegistries: NpmrcCredential[] = [
 				{
 					url: 'https://pkgs.dev.azure.com/org/_packaging/feedA/npm/registry/',
-					auth: '//pkgs.dev.azure.com/org/_packaging/feedA/npm/registry/:_authToken=tokenA'
+					auth: '//pkgs.dev.azure.com/org/_packaging/feedA/npm/registry/:_authToken=tokenA',
+					rawValues: ['tokenA']
 				}
 			];
 
@@ -124,7 +128,8 @@ describe('NpmAuthenticateV0 Unit - npmauthutils', function () {
 		it('does not match HTTPS local credentials to an HTTP registry', function () {
 			const credential: NpmrcCredential = {
 				url: 'https://pkgs.dev.azure.com/org/_packaging/feed/npm/registry/',
-				auth: 'test-token'
+				auth: 'test-token',
+				rawValues: []
 			};
 
 			assert.strictEqual(tryResolveFromLocalRegistries(
@@ -137,7 +142,8 @@ describe('NpmAuthenticateV0 Unit - npmauthutils', function () {
 			const localRegistries: NpmrcCredential[] = [
 				{
 					url: 'https://pkgs.dev.azure.com/org/_packaging/internal/npm/registry/',
-					auth: '//pkgs.dev.azure.com/org/_packaging/internal/npm/registry/:_authToken=internal'
+					auth: '//pkgs.dev.azure.com/org/_packaging/internal/npm/registry/:_authToken=internal',
+					rawValues: ['internal']
 				}
 			];
 
@@ -155,7 +161,8 @@ describe('NpmAuthenticateV0 Unit - npmauthutils', function () {
 			const localRegistries: NpmrcCredential[] = [
 				{
 					url: 'https://pkgs.dev.azure.com/org/_packaging/internal/npm/registry/',
-					auth: '//pkgs.dev.azure.com/org/_packaging/internal/npm/registry/:_authToken=internal'
+					auth: '//pkgs.dev.azure.com/org/_packaging/internal/npm/registry/:_authToken=internal',
+					rawValues: ['internal']
 				}
 			];
 

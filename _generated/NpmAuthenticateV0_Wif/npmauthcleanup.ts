@@ -7,8 +7,9 @@ import { emitNpmConfigTelemetry, writeRepositoryOutput } from './npmauthutils';
 async function run() {
     emitNpmConfigTelemetry(constants.NpmConfigTelemetryPhase.PostJob);
     tl.setResourcePath(path.join(__dirname, 'task.json'));
-    // The agent removes the temporary user config with Agent.TempDirectory after the job's steps finish.
-    if (tl.getBoolInput(constants.NpmAuthenticateTaskInput.UseTempUserConfig)) {
+    // Temporary-mode steps leave the checkout untouched; the agent deletes Agent.TempDirectory after the job.
+    if (tl.getBoolInput(constants.NpmAuthenticateTaskInput.UseTempUserConfig)
+        || tl.getTaskVariable(constants.AutoEnabledTempUserConfigTaskVariable) === 'true') {
         return;
     }
     const npmrcPath = tl.getVariable("SAVE_NPMRC_PATH");

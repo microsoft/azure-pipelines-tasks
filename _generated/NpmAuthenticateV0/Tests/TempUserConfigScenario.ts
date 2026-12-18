@@ -2,7 +2,7 @@ import assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as tl from 'azure-pipelines-task-lib/task';
-import { saveAndActivateTempUserConfig, tempUserConfigDirectoryName } from '../npmTempUserConfig';
+import { saveAndActivateTempUserConfig, tempUserConfigDirectoryName, TempUserConfigTelemetry } from '../npmTempUserConfig';
 import { TestEnvVars } from './TestConstants';
 
 tl.setResourcePath(path.join(__dirname, '..', 'task.json'));
@@ -13,12 +13,20 @@ const file = path.join(directory, '.npmrc');
 const marker = path.join(directory, '.job');
 const scenario = process.env[TestEnvVars.tempUserConfigScenario];
 const url = 'https://registry.example/feed/';
-const first = { url, auth: '//registry.example/feed/:_authToken=first' };
+const first = { url, auth: '//registry.example/feed/:_authToken=first', rawValues: ['first'] };
 const invalidEntry = /single, valid npm setting/i;
 const originalUserContents = 'proxy=https://proxy.example/\n';
 
 function readOptional(filePath: string): string | undefined {
     return fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : undefined;
+}
+
+const readOnlyFiles: string[] = [];
+
+// Marks the file read-only so the operating system denies opening it for writing; restored after the scenario.
+function makeReadOnly(target: string): void {
+    fs.chmodSync(target, 0o444);
+    readOnlyFiles.push(target);
 }
 
 function assertMarkerRecordsConfig(): void {
@@ -52,8 +60,8 @@ try {
             // Simulate a later editor changing the file in place.
             fs.appendFileSync(file, 'cache=/tmp/npm-cache\n');
             saveAndActivateTempUserConfig([
-                { url: 'https://second.example/', auth: '//second.example/:_authToken=second' },
-                { url, auth: '//registry.example/feed/:_authToken=latest' }
+                { url: 'https://second.example/', auth: '//second.example/:_authToken=second', rawValues: ['second'] },
+                { url, auth: '//registry.example/feed/:_authToken=latest', rawValues: ['latest'] }
             ]);
             const content = fs.readFileSync(file, 'utf8');
             assert.deepStrictEqual(content.trimEnd().split(/\r?\n/), [
@@ -66,7 +74,7 @@ try {
             }
 
             const invalidAuth = '//other.example/:_authToken=x';
-            assert.throws(() => saveAndActivateTempUserConfig([{ url, auth: invalidAuth }]), invalidEntry);
+            assert.throws(() => saveAndActivateTempUserConfig([{ url, auth: invalidAuth, rawValues: ['x'] }]), invalidEntry);
             assert.strictEqual(fs.readFileSync(file, 'utf8'), content);
 
             // A deleted file resets the directory as on first use.
@@ -79,10 +87,11 @@ try {
                 assert.strictEqual(fs.statSync(directory).mode & 0o777, 0o700);
                 assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
             }
-            saveAndActivateTempUserConfig([{ url, auth: '//registry.example/feed/:_authToken=after-reset' }]);
+            saveAndActivateTempUserConfig([{ url, auth: '//registry.example/feed/:_authToken=after-reset', rawValues: ['after-reset'] }]);
             assert.strictEqual(fs.readFileSync(file, 'utf8').trim(), '//registry.example/feed/:_authToken=after-reset');
         } else {
             let expectedError: RegExp;
+            let expectedTelemetry: TempUserConfigTelemetry | undefined;
             switch (scenario) {
                 case 'sections':
                     fs.writeFileSync(file, '[section]\nkey=value\n');
@@ -125,6 +134,12 @@ try {
                     fs.chmodSync(directory, 0o755);
                     expectedError = /unsafe directory/i;
                     break;
+                case 'denied config file':
+                    // Windows denies opening a read-only file for writing.
+                    makeReadOnly(file);
+                    expectedError = /EPERM|EACCES/;
+                    expectedTelemetry = { accessDenied: true };
+                    break;
                 default:
                     throw new Error(`Unknown scenario: ${scenario}`);
             }
@@ -132,8 +147,12 @@ try {
             const entries = fs.readdirSync(directory).sort();
             const markerContents = fs.readFileSync(marker, 'utf8');
             process.env.NPM_CONFIG_USERCONFIG = originalPath;
-            const updated = { url, auth: '//registry.example/feed/:_authToken=updated' };
-            assert.throws(() => saveAndActivateTempUserConfig([updated]), expectedError);
+            const updated = { url, auth: '//registry.example/feed/:_authToken=updated', rawValues: ['updated'] };
+            const telemetry: TempUserConfigTelemetry = {};
+            assert.throws(() => saveAndActivateTempUserConfig([updated], telemetry), expectedError);
+            if (expectedTelemetry) {
+                assert.deepStrictEqual(telemetry, expectedTelemetry);
+            }
             assert.strictEqual(readOptional(file), contents);
             assert.deepStrictEqual(fs.readdirSync(directory).sort(), entries);
             assert.strictEqual(fs.readFileSync(marker, 'utf8'), markerContents);
@@ -144,4 +163,9 @@ try {
     tl.setResult(tl.TaskResult.Succeeded, 'Temporary user configuration scenario passed');
 } catch (error) {
     tl.setResult(tl.TaskResult.Failed, error instanceof Error ? error.message : String(error));
+} finally {
+    // Restore write access so the test root can be deleted.
+    for (const target of readOnlyFiles) {
+        fs.chmodSync(target, 0o600);
+    }
 }

@@ -4,6 +4,8 @@ export class NpmAuthenticateTaskInput  {
     public static CustomEndpoint: string = 'customEndpoint';
 }
 
+export const AutoEnabledTempUserConfigTaskVariable = 'NPM_AUTHENTICATE_AUTO_ENABLED_TEMP_USER_CONFIG';
+
 export enum NpmConfigState {
     Unset = 'unset',
     Empty = 'empty',

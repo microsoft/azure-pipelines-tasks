@@ -33,11 +33,11 @@ if (process.env[TestEnvVars.customEndpoint]) {
 
 process.env['AGENT_BUILDDIRECTORY'] = os.tmpdir();
 
-const _saveNpmrcBase = path.join(os.tmpdir(), 'npmAuthenticate');
-if (!fs.existsSync(_saveNpmrcBase)) {
-    fs.mkdirSync(_saveNpmrcBase, { recursive: true });
+if (process.env[TestEnvVars.useTempUserConfig] !== 'true') {
+    const saveNpmrcBase = path.join(os.tmpdir(), 'npmAuthenticate');
+    fs.mkdirSync(saveNpmrcBase, { recursive: true });
+    process.env[TestEnvVars.saveNpmrcPath] = fs.mkdtempSync(saveNpmrcBase + path.sep);
 }
-process.env['SAVE_NPMRC_PATH'] = fs.mkdtempSync(_saveNpmrcBase + path.sep);
 
 process.env['ENDPOINT_AUTH_PARAMETER_SYSTEMVSSCONNECTION_ACCESSTOKEN'] = TestData.systemAccessToken;
 process.env['ENDPOINT_AUTH_SCHEME_SYSTEMVSSCONNECTION'] = 'OAuth';

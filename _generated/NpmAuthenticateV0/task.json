@@ -10,7 +10,7 @@
   "version": {
     "Major": 0,
     "Minor": 285,
-    "Patch": 4
+    "Patch": 6
   },
   "runsOn": [
     "Agent",
@@ -29,7 +29,7 @@
     {
       "name": "useTempUserConfig",
       "label": "Store credentials in temporary user configuration",
-      "helpMarkDown": "Opt in to writing credentials to a temporary user npm config at $(Agent.TempDirectory)\\npmAuthenticate-v0\\.npmrc instead of modifying workingFile. workingFile remains required for registry discovery and is not modified. Only registry-scoped credentials are written; registry mappings and existing user settings are not copied. Later runs in the same job attempt edit the task-created file in place, refreshing credentials without overwriting user-added settings. They fail if the file was replaced and recreate it if it was deleted. Sets NPM_CONFIG_USERCONFIG for subsequent steps; use `npm config set --location=user` to add user settings. On Linux and macOS, use the same OS account as the task. On Windows, secure Agent.TempDirectory because the task relies on its inherited permissions. Project settings, including expired credentials, take precedence. The agent deletes the file when it cleans Agent.TempDirectory after the job.",
+      "helpMarkDown": "Opt in to writing credentials to a temporary user npm config at $(Agent.TempDirectory)\\npmAuthenticate-v0\\.npmrc instead of modifying workingFile. workingFile remains required for registry discovery and is not modified. Only registry-scoped credentials are written; registry mappings and existing user settings are not copied. Once enabled, later npmAuthenticate steps in the same job attempt use the temporary config even if this input is false or omitted. They refresh credentials without overwriting user-added settings, fail if the file was replaced, and recreate it if it was deleted. Sets NPM_CONFIG_USERCONFIG for subsequent steps; use `npm config set --location=user` to add user settings. On Linux and macOS, use the same OS account as the task. On Windows, secure Agent.TempDirectory because the task relies on its inherited permissions. Project settings, including expired credentials and credentials written by earlier project-mode steps, take precedence. Enable this input on the first npmAuthenticate step to avoid mixing modes. The agent deletes the file when it cleans Agent.TempDirectory after the job.",
       "type": "boolean",
       "defaultValue": "false",
       "required": false
@@ -102,6 +102,7 @@
     "Error_TempUserConfigSections": "The temporary user npm config contains INI sections, which are not supported. Use `npm config set` to change user settings.",
     "Error_TempUserConfigInvalidEntry": "Refusing to write an authentication entry that is not a single, valid npm setting for the authenticated registry.",
     "Warning_TempUserConfigPrecedence": "Temporary user npm configuration is enabled. Project credentials take precedence, including expired credentials. Do not override NPM_CONFIG_USERCONFIG in later steps.",
+    "Warning_TempUserConfigMixedModes": "An earlier npmAuthenticate step used project mode in this job. Any credentials it wrote to a project .npmrc can take precedence over temporary user credentials until post-job cleanup. Set useTempUserConfig: true on the first npmAuthenticate step (or all npmAuthenticate steps) to avoid mixing modes.",
     "FoundBuildCredentials": "Found build credentials",
     "ServiceEndpointNotDefined": "Couldn't find the service connection. Make sure the selected service connection still exists.",
     "NpmrcNotNpmrc": "The file you selected to authenticate (%s) is not a valid .npmrc file.",
@@ -145,7 +146,7 @@
     "Debug_EndpointProbeFailed": "isEndpointInternal check failed: %s"
   },
   "_buildConfigMapping": {
-    "Default": "0.285.4",
-    "wif_242": "0.285.5"
+    "Default": "0.285.6",
+    "wif_242": "0.285.7"
   }
 }

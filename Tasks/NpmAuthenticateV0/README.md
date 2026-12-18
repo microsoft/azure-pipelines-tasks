@@ -25,6 +25,15 @@ to add user settings, including registry mappings. Later runs of the task in the
 same job attempt replace authentication only for the registry scopes they
 authenticate, preserving other settings and credentials.
 
+After a step enables temporary user configuration, later `npmAuthenticate`
+steps in the same job attempt use it even if `useTempUserConfig` is omitted or
+set to `false`. If a project-mode step ran first, the task warns: credentials
+already written to a project `.npmrc` can take precedence over temporary user
+credentials until post-job cleanup restores the project file. To avoid mixing
+modes, set `useTempUserConfig: true` on the first `npmAuthenticate` step (or on
+every step). Temporary user configuration cannot be turned off later in the same
+job attempt; to return to default mode, authenticate in a separate job.
+
 The task records the job attempt and the identity of the `.npmrc` it creates in
 a `.job` file in the same directory. Later runs edit that file in place and fail
 if it was replaced, linked, or redirected, or if the directory belongs to another
@@ -32,10 +41,18 @@ job attempt. If the file was deleted and only `.job` remains, the task recreates
 the directory and file as on first use.
 
 On Linux and macOS, the task uses owner-only permissions (`0700` for the
-directory and `0600` for the file). Run npm under the same OS account as the
-task, including in container steps. On Windows, the task does not set or verify
-a protected ACL. It relies on inherited permissions from `Agent.TempDirectory`;
-configure that directory so unrelated accounts cannot read or modify its files.
+directory and `0600` for the file). On Windows, the task does not set or verify
+an ACL. The directory and file inherit their permissions from
+`Agent.TempDirectory`, and the task assumes those permissions are sufficient.
+The agent creates `Agent.TempDirectory` with the permissions it inherits from
+the agent's work folder, so configure the agent so unrelated accounts cannot
+read or modify files there.
+
+Run npm under the same OS account as the task, including in container steps.
+The task's telemetry records when the operating system denies access to
+`Agent.TempDirectory`, the task's directory, or its files, without paths or
+error text. It also records whether temp mode was enabled automatically and
+whether mixed modes were detected.
 
 The agent deletes the file when it cleans `Agent.TempDirectory` after the job's
 steps, including post-job steps, and again before the next job on that agent
@@ -72,6 +89,3 @@ permissions are unchanged.
   launched containers are not guaranteed to inherit or honor this configuration.
 - Do not print, cache, or publish the generated file. Keeping secrets outside
   the checkout does not encrypt them or hide them from the agent account.
-
-Prefer one authentication mode per job; legacy project credentials take
-precedence when modes are mixed.
