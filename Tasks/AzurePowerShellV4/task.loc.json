@@ -18,7 +18,7 @@
   "version": {
     "Major": 4,
     "Minor": 285,
-    "Patch": 0
+    "Patch": 1
   },
   "releaseNotes": "ms-resource:loc.releaseNotes",
   "groups": [
@@ -192,10 +192,6 @@
       ]
     },
     "Node16": {
-      "target": "azurepowershell.js",
-      "argumentFormat": ""
-    },
-    "Node10": {
       "target": "azurepowershell.js",
       "argumentFormat": ""
     },
