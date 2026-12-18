@@ -130,6 +130,30 @@ describe('PublishBuildArtifactsV1 Suite', function () {
             assert(testRunner.succeeded, 'task should have succeeded');
             assert(testRunner.stdout.indexOf('##vso[artifact.associate artifacttype=filepath;artifactname=drop;artifactlocation=\\\\UNCShare\\subdir;]\\\\UNCShare\\subdir') >= 0, 'should associate artifact.');
         });
+
+        it('rejects dot-only artifact names when validation is enabled', async () => {
+            const testPath: string = path.join(__dirname, 'L0RejectsDotOnlyArtifactName.js');
+            const testRunner = new MockTestRunner(testPath);
+
+            await testRunner.runAsync();
+
+            assert(testRunner.failed, 'task should reject a dot-only artifact name');
+            assert(testRunner.stdout.indexOf('Invalid artifact name') >= 0, 'should report the invalid artifact name');
+            assert(testRunner.stdout.indexOf('##vso[artifact.associate') < 0, 'should not associate an artifact');
+            assert(testRunner.invokedToolCount === 0, 'should not run robocopy');
+        });
+
+        it('rejects path separators in artifact names when validation is enabled', async () => {
+            const testPath: string = path.join(__dirname, 'L0RejectsPathSeparatorInArtifactName.js');
+            const testRunner = new MockTestRunner(testPath);
+
+            await testRunner.runAsync();
+
+            assert(testRunner.failed, 'task should reject a path-like artifact name');
+            assert(testRunner.stdout.indexOf('Invalid artifact name') >= 0, 'should report the invalid artifact name');
+            assert(testRunner.stdout.indexOf('##vso[artifact.associate') < 0, 'should not associate an artifact');
+            assert(testRunner.invokedToolCount === 0, 'should not run robocopy');
+        });
     } else {
         it('fails to create filepath artifact', async () => {
             const testPath: string = path.join(__dirname, 'L0FailsToCreateFilepathArtifact.js');
