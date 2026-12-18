@@ -6,6 +6,7 @@ import fs = require('fs');
 import * as toolLib from 'azure-pipelines-tool-lib/tool';
 import * as os from "os";
 import * as util from "util";
+import { selectLatestStableVersion } from "./version";
 
 const uuidV4 = require('uuid/v4');
 const dockerToolName = "docker";
@@ -28,8 +29,17 @@ export async function downloadDocker(version: string, releaseType: string): Prom
         emitValidationTelemetry('accepted');
     }
 
+    const resolveLatest = version === "latest";
+    if (resolveLatest) {
+        if (releaseType !== "stable") {
+            throw new Error(tl.loc("LatestRequiresStable"));
+        }
+        version = await resolveLatestStableVersion();
+        console.log(tl.loc("ResolvedDockerVersion", version));
+    }
+
     //docker does not follow strict semversion and has leading zeros in versions <10
-    var cleanVersion = version.replace(/(0+)([1-9]+)/, "$2");
+    var cleanVersion = resolveLatest ? version : version.replace(/(0+)([1-9]+)/, "$2");
     var cachedToolpath = toolLib.findLocalTool(dockerToolName + "-" + releaseType, cleanVersion);
 
     if (!cachedToolpath) {
@@ -90,7 +100,34 @@ function findDocker(rootFolder: string) {
 }
 
 
+async function resolveLatestStableVersion(): Promise<string> {
+    const url = getDockerDownloadBaseURL("stable");
+    let indexPath: string | undefined;
+    try {
+        indexPath = await toolLib.downloadTool(url, dockerToolName + "-index-" + uuidV4() + ".html");
+        const version = selectLatestStableVersion(fs.readFileSync(indexPath, "utf8"), getArchiveExtension());
+        if (!version) {
+            throw new Error(tl.loc("NoStableDockerVersion", url));
+        }
+        return version;
+    } catch (exception) {
+        throw new Error(tl.loc("ResolveDockerVersionFailed", url, exception));
+    } finally {
+        if (indexPath) {
+            try {
+                fs.unlinkSync(indexPath);
+            } catch {
+                tl.debug("Unable to remove the temporary Docker download index.");
+            }
+        }
+    }
+}
+
 function getDockerDownloadURL(version: string, releaseType: string): string {
+    return getDockerDownloadBaseURL(releaseType) + "docker-" + version + getArchiveExtension();
+}
+
+function getDockerDownloadBaseURL(releaseType: string): string {
     var platform;
     let architecture = "x86_64";
     switch (os.type()) {
@@ -113,8 +150,7 @@ function getDockerDownloadURL(version: string, releaseType: string): string {
         case 'Windows_NT':
             platform = "win"; break;
     }
-    return util.format("https://download.docker.com/%s/static/%s/%s/docker-%s%s", platform, releaseType,
-        architecture, version, getArchiveExtension());
+    return util.format("https://download.docker.com/%s/static/%s/%s/", platform, releaseType, architecture);
 }
 
 function getExecutableExtension(): string {
