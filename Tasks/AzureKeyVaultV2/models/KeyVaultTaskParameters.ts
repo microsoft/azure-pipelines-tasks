@@ -14,6 +14,7 @@ export class KeyVaultTaskParameters {
     public keyVaultUrl: string;
     public servicePrincipalId: string;
     public scheme: string;
+    public isAzureStack: boolean = false;
 
     private _environments = {
         'AzureStack': 'azurestack'
@@ -41,7 +42,8 @@ export class KeyVaultTaskParameters {
     private async getVaultCredentials(connectedService: string): Promise<msRestAzure.ApplicationTokenCredentials> {
         const endpoint: AzureEndpoint = await new AzureRMEndpoint(connectedService).getEndpoint();
          
-        if(!!endpoint.environment && endpoint.environment.toLowerCase() == this._environments.AzureStack) {
+        this.isAzureStack = !!endpoint.environment && endpoint.environment.toLowerCase() == this._environments.AzureStack;
+        if(this.isAzureStack) {
             endpoint.applicationTokenCredentials.activeDirectoryResourceId = endpoint.activeDirectoryResourceID.replace("management", "vault");
         } else {
             if (!endpoint.azureKeyVaultServiceEndpointResourceId) {
