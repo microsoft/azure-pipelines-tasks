@@ -19,6 +19,7 @@ describe('TwineAuthenticate L0 Suite - Telemetry & Logging', function () {
         delete process.env[testConstants.TestEnvVars.wifToken];
         delete process.env[testConstants.TestEnvVars.wifShouldFail];
         delete process.env['__throwTelemetryError__'];
+        delete process.env['PYPIRC_PATH'];
     });
 
     afterEach(() => {
@@ -51,6 +52,26 @@ describe('TwineAuthenticate L0 Suite - Telemetry & Logging', function () {
                 'Telemetry should include correct feature name');
             TestHelpers.assertOutputContains(tr, 'InternalFeedAuthCount',
                 'Telemetry should include internal feed count');
+            TestHelpers.assertOutputContains(tr, '"PypircPathSetAtTaskStart":false',
+                'Telemetry should report when PYPIRC_PATH was unset at task start');
+        });
+
+        it('reports a pre-set PYPIRC_PATH without sending its value in telemetry', async () => {
+            const tp = path.join(__dirname, 'TestSetup.js');
+            const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+            process.env['PYPIRC_PATH'] = path.join(__dirname, 'customer-config', '.pypirc');
+            process.env[testConstants.TestEnvVars.systemAccessToken] = testConstants.TestData.defaultAccessToken;
+            process.env[testConstants.TestEnvVars.artifactFeed] = testConstants.TestData.singleFeed;
+
+            await tr.runAsync();
+
+            TestHelpers.assertSuccess(tr);
+            TestHelpers.assertOutputContains(tr, '"PypircPathSetAtTaskStart":true',
+                'Telemetry should flag a pre-set PYPIRC_PATH');
+            const telemetryEvent = tr.stdout.split(/\r?\n/).find(line => line.includes('Telemetry emitted:'));
+            assert(telemetryEvent, 'Telemetry event should be emitted');
+            assert(!telemetryEvent.includes('customer-config'),
+                'Telemetry must not include the path value');
         });
 
         it('includes correct feed counts in telemetry', async () => {

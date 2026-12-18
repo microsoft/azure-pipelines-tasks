@@ -4,7 +4,7 @@ import deployAzureRG = require("../models/DeployAzureRG");
 import tl = require("azure-pipelines-task-lib/task")
 import az = require("azure-pipelines-tasks-azure-arm-rest/azureModels");
 import utils = require("./Utils");
-import { sanitizeAzureResourceNameForLog } from "./sanitize";
+import { sanitizeAzureResourceNameForLog, sanitizeForLoggingCommandIfEnabled } from "./sanitize";
 
 export class NetworkInterface {
     Name: string;
@@ -73,7 +73,7 @@ export class AzureUtil {
                 : publicAddress.properties.ipAddress;
         }
             
-        tl.debug("FQDN map: " + JSON.stringify(fqdns));
+        tl.debug(sanitizeForLoggingCommandIfEnabled("FQDN map: " + JSON.stringify(fqdns)));
         tl.debug("Mapping ip configuration to the nic");
         var ipcToNicMap = {}
         for (var nic of this.networkInterfaceDetails) {
@@ -81,27 +81,27 @@ export class AzureUtil {
                 ipcToNicMap[ipc.id] = nic.id;
             }
         }
-        tl.debug("IPC to NIC map: " + JSON.stringify(ipcToNicMap));
+        tl.debug(sanitizeForLoggingCommandIfEnabled("IPC to NIC map: " + JSON.stringify(ipcToNicMap)));
         tl.debug("Mapping rule to Port and ip Address for the Load balancers");
         var ruleToPortAndAddressMap = {}
         for (var lb of this.loadBalancersDetails) {
             if (!lb.properties.frontendIPConfigurations || lb.properties.frontendIPConfigurations.length == 0 || !lb.properties.frontendIPConfigurations[0].properties.publicIPAddress) {
                 continue;
             }
-            tl.debug("Mapping for load balancer: " + lb.name);
+            tl.debug(sanitizeForLoggingCommandIfEnabled("Mapping for load balancer: " + lb.name));
             var loadBalancer = new LoadBalancer();
             var publicAddressId = lb.properties.frontendIPConfigurations[0].properties.publicIPAddress.id;
             loadBalancer.FrontEndPublicAddress = fqdns[publicAddressId];
             loadBalancer.Id = lb.id;
 
-            tl.debug("Frontend IP address is: " + JSON.stringify(loadBalancer.FrontEndPublicAddress));
+            tl.debug(sanitizeForLoggingCommandIfEnabled("Frontend IP address is: " + JSON.stringify(loadBalancer.FrontEndPublicAddress)));
             tl.debug("Determining the frontend ports in use");
             if (lb.properties.inboundNatRules) {
                 for (var rule of lb.properties.inboundNatRules) {
                     loadBalancer.FrontEndPortsInUse.push(rule.properties.frontendPort);
-                    tl.debug("Frontend port " + rule.properties.frontendPort + " is in use.");
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("Frontend port " + rule.properties.frontendPort + " is in use."));
                     if (rule.properties.backendPort === 5986 && rule.properties.backendIPConfiguration) {
-                        tl.debug("Rule " + rule.name + " is for enabling winRM");
+                        tl.debug(sanitizeForLoggingCommandIfEnabled("Rule " + rule.name + " is for enabling winRM"));
                         ruleToPortAndAddressMap[rule.id] = {
                             FrontEndPort: rule.properties.frontendPort,
                             PublicAddress: loadBalancer.FrontEndPublicAddress
@@ -120,20 +120,20 @@ export class AzureUtil {
                     }
                 }
             }
-            tl.debug("Loadbalancer detail extracted : " + JSON.stringify(loadBalancer));
+            tl.debug(sanitizeForLoggingCommandIfEnabled("Loadbalancer detail extracted : " + JSON.stringify(loadBalancer)));
             resourceGroupDetails.LoadBalancers.push(loadBalancer);
         }
 
         tl.debug("Getting the winRM ports for the VMs.");
         for (var vmDetail of this.vmDetails) {
-            tl.debug("For virtual machine: " + vmDetail.name);
+            tl.debug(sanitizeForLoggingCommandIfEnabled("For virtual machine: " + vmDetail.name));
             var virtualMachine = new VirtualMachine();
             virtualMachine.Name = vmDetail.name;
             virtualMachine.Tags = vmDetail.tags;
             if (vmDetail.properties.networkProfile && vmDetail.properties.networkProfile.networkInterfaces) {
                 for (var vmNic of vmDetail.properties.networkProfile.networkInterfaces) {
                     virtualMachine.NetworkInterfaceIds.push(vmNic.id);
-                    tl.debug("NIC Id: " + vmNic.id);
+                    tl.debug(sanitizeForLoggingCommandIfEnabled("NIC Id: " + vmNic.id));
                     var networkInterface = this.networkInterfaceDetails.find(nic => nic.id == vmNic.id);
                     if (networkInterface && networkInterface.properties.ipConfigurations) {
                         tl.debug("Mapping the winRmHttpsPort for the virtual machine.");
@@ -164,9 +164,9 @@ export class AzureUtil {
                     }
                 }
             }
-            tl.debug("WinRMHttpsPort: " + virtualMachine.WinRMHttpsPort);
-            tl.debug("WinRMHttpsPublicAddress " + virtualMachine.WinRMHttpsPublicAddress);
-            tl.debug("NIC of the virtual machine " + vmDetail.name + " is " + JSON.stringify(virtualMachine.NetworkInterfaceIds));
+            tl.debug(sanitizeForLoggingCommandIfEnabled("WinRMHttpsPort: " + virtualMachine.WinRMHttpsPort));
+            tl.debug(sanitizeForLoggingCommandIfEnabled("WinRMHttpsPublicAddress " + virtualMachine.WinRMHttpsPublicAddress));
+            tl.debug(sanitizeForLoggingCommandIfEnabled("NIC of the virtual machine " + vmDetail.name + " is " + JSON.stringify(virtualMachine.NetworkInterfaceIds)));
             resourceGroupDetails.VirtualMachines.push(virtualMachine);
         }
 
@@ -179,7 +179,7 @@ export class AzureUtil {
                 if (error) {
                     return reject(tl.loc("FailedToFetchLoadBalancers", utils.getError(error)));
                 }
-                tl.debug("Load Balancers details: " + JSON.stringify(loadbalancers));
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Load Balancers details: " + JSON.stringify(loadbalancers)));
                 this.loadBalancersDetails = loadbalancers;
                 resolve(loadbalancers);
             });
@@ -192,7 +192,7 @@ export class AzureUtil {
                 if (error) {
                     return reject(tl.loc("VM_ListFetchFailed", sanitizeAzureResourceNameForLog(this.taskParameters.resourceGroupName), utils.getError(error)));
                 }
-                tl.debug("Virtual Machines details: " + JSON.stringify(virtualMachines));
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Virtual Machines details: " + JSON.stringify(virtualMachines)));
                 this.vmDetails = virtualMachines;
                 resolve(virtualMachines);
             });
@@ -205,7 +205,7 @@ export class AzureUtil {
                 if (error) {
                     return reject(tl.loc("FailedToFetchNetworkInterfaces", utils.getError(error)));
                 }
-                tl.debug("Network Interfaces details: " + JSON.stringify(networkInterfaces));
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Network Interfaces details: " + JSON.stringify(networkInterfaces)));
                 this.networkInterfaceDetails = networkInterfaces;
                 resolve(networkInterfaces);
             });
@@ -218,7 +218,7 @@ export class AzureUtil {
                 if (error) {
                     return reject(tl.loc("FailedToFetchPublicAddresses", utils.getError(error)));
                 }
-                tl.debug("Public Address Details: " + JSON.stringify(publicAddresses));
+                tl.debug(sanitizeForLoggingCommandIfEnabled("Public Address Details: " + JSON.stringify(publicAddresses)));
                 this.publicAddressDetails = publicAddresses;
                 resolve(publicAddresses);
             });

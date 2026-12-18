@@ -3,7 +3,7 @@ import tl = require("azure-pipelines-task-lib/task");
 import armDeployTaskParameters = require("../models/TaskParameters");
 import armResource = require("azure-pipelines-tasks-azure-arm-rest/AzureServiceClientBase");
 import utils = require("./Utils");
-import { sanitizeAzureResourceNameForLog, sanitizeForLoggingCommand, wasTruncatedByLegacyCommandFormat } from "./sanitize";
+import { sanitizeAzureResourceNameForLog, sanitizeForLoggingCommand, sanitizeForLoggingCommandIfEnabled, wasTruncatedByLegacyCommandFormat } from "./sanitize";
 import { canEmitSafeOutputVariables } from "./agentCompatibility";
 import { sleepFor } from 'azure-pipelines-tasks-azure-arm-rest/webClient';
 import { DeploymentParameters } from "./DeploymentParameters";
@@ -57,7 +57,7 @@ export class DeploymentScopeBase {
             try {
                 await this.validateDeployment();
             } catch (error) {
-                tl.warning(tl.loc("TemplateValidationFailure", error));
+                tl.warning(sanitizeForLoggingCommandIfEnabled(tl.loc("TemplateValidationFailure", error)));
             }
             console.log(tl.loc("StartingDeployment"));
             return new Promise<void>((resolve, reject) => {
@@ -92,7 +92,7 @@ export class DeploymentScopeBase {
                                 }
                                 else {
                                     console.log(`##vso[task.setvariable variable=${path}.${key};]` + (this.taskParameters.useWithoutJSON ? obj[key] : JSON.stringify(obj[key])));
-                                    console.log(tl.loc("AddedOutputVariable", `${path}.${key}`));
+                                    console.log(tl.loc("AddedOutputVariable", sanitizeForLoggingCommandIfEnabled(`${path}.${key}`)));
                                 }
                             }
                         }
@@ -107,7 +107,7 @@ export class DeploymentScopeBase {
                             }
                         } else {
                             console.log(`##vso[task.setvariable variable=${this.taskParameters.deploymentOutputs};]` + JSON.stringify(result["properties"]["outputs"]));
-                            console.log(tl.loc("AddedOutputVariable", this.taskParameters.deploymentOutputs));
+                            console.log(tl.loc("AddedOutputVariable", sanitizeForLoggingCommandIfEnabled(this.taskParameters.deploymentOutputs)));
                         }
                     }
 
@@ -122,11 +122,11 @@ export class DeploymentScopeBase {
         if(!!error && error.statusCode == 403) {
             if(this.taskParameters.authScheme == "ServicePrincipal") {
                 if(this.taskParameters.deploymentScope == "Resource Group") {
-                    tl.error(tl.loc("ServicePrincipalRoleAssignmentDetails", this._spnName, sanitizeAzureResourceNameForLog(this.taskParameters.resourceGroupName)));
+                    tl.error(sanitizeForLoggingCommandIfEnabled(tl.loc("ServicePrincipalRoleAssignmentDetails", this._spnName, sanitizeAzureResourceNameForLog(this.taskParameters.resourceGroupName))));
                 } else if(this.taskParameters.deploymentScope == "Subscription") {
-                    tl.error(tl.loc("ServicePrincipalRoleAssignmentDetails", this._spnName, this.taskParameters.subscriptionId));
+                    tl.error(sanitizeForLoggingCommandIfEnabled(tl.loc("ServicePrincipalRoleAssignmentDetails", this._spnName, this.taskParameters.subscriptionId)));
                 } else if(this.taskParameters.deploymentScope == "Management Group") {
-                    tl.error(tl.loc("ServicePrincipalRoleAssignmentDetails", this._spnName, this.taskParameters.managementGroupId));    
+                    tl.error(sanitizeForLoggingCommandIfEnabled(tl.loc("ServicePrincipalRoleAssignmentDetails", this._spnName, this.taskParameters.managementGroupId)));
                 }
             } else if(this.taskParameters.authScheme == "ManagedServiceIdentity") {
                 tl.error(tl.loc("ManagedServiceIdentityDetails", sanitizeAzureResourceNameForLog(this.taskParameters.resourceGroupName)));
@@ -140,7 +140,7 @@ export class DeploymentScopeBase {
             var servicePrincipalObject = await graphClient.servicePrincipals.GetServicePrincipal(null);
             return !!servicePrincipalObject ? servicePrincipalObject.appDisplayName : "";    
         } catch (error) {
-            tl.debug(tl.loc("ServicePrincipalFetchFailed", (error.message || error)));
+            tl.debug(sanitizeForLoggingCommandIfEnabled(tl.loc("ServicePrincipalFetchFailed", (error.message || error))));
             return "";
         }
     }
@@ -168,7 +168,7 @@ export class DeploymentScopeBase {
     
             return portalUrl + subscriptionSpecificURL.replace(/\//g, '%2F');
         } catch (error) {
-            tl.error(error);
+            tl.error(sanitizeForLoggingCommandIfEnabled(error));
             return null;
         }
     }
