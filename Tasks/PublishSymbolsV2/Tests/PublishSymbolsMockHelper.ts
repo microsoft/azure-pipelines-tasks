@@ -16,7 +16,7 @@ export class ClientToolMockHelper {
 
     constructor(private tmr: tmrm.TaskMockRunner) {
         process.env['AGENT_HOMEDIRECTORY'] = "c:\\agent\\home\\directory";
-        process.env['AGENT_TEMPDIRECTORY'] = "c:\\agent\\_temp";
+        process.env['AGENT_TEMPDIRECTORY'] = process.env['AGENT_TEMPDIRECTORY'] || "c:\\agent\\_temp";
         process.env['AGENT_VERSION'] = '2.120.0';
         process.env['ENDPOINT_AUTH_SYSTEMVSSCONNECTION'] = "{\"parameters\":{\"AccessToken\":\"token\"},\"scheme\":\"OAuth\"}";
         process.env['ENDPOINT_URL_SYSTEMVSSCONNECTION'] = "https://example.visualstudio.com/defaultcollection";
@@ -24,7 +24,7 @@ export class ClientToolMockHelper {
         process.env['SYSTEM_TEAMFOUNDATIONCOLLECTIONURI'] = "https://example.visualstudio.com/defaultcollection";
         process.env['SYSTEM_SERVERTYPE'] = "hosted";
         process.env['SYMBOL_PAT_AUTH_TOKEN'] = "token";
-        process.env['ARTIFACTSERVICES_SYMBOL_ACCOUNTNAME'] = 'example';
+        process.env['ARTIFACTSERVICES_SYMBOL_ACCOUNTNAME'] = process.env['ARTIFACTSERVICES_SYMBOL_ACCOUNTNAME'] === undefined ? 'example' : process.env['ARTIFACTSERVICES_SYMBOL_ACCOUNTNAME'];
         process.env['ARTIFACTSERVICES_SYMBOL_PAT'] = 'token';
         process.env['SYSTEM_TEAMPROJECT'] = 'testpublishsymbol';
         process.env['BUILD_DEFINITIONNAME'] = 'testpublishsymbolbuild';

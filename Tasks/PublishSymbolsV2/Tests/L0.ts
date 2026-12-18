@@ -5,6 +5,8 @@
 import Q = require('q');
 import assert = require('assert');
 import path = require('path');
+import os = require('os');
+import * as ttm from 'azure-pipelines-task-lib/mock-test';
 var psm = require('../../../Tests/lib/psRunner');
 var psr = null;
 
@@ -159,4 +161,62 @@ describe('PublishSymbols Suite', function () {
             psr.run(path.join(__dirname, 'Unlock-Semaphore.PerformsCleanup.ps1'), done);
         })
     }
+
+    describe('Azure DevOps service connection inputs', function () {
+        const accountNameVar = 'ARTIFACTSERVICES_SYMBOL_ACCOUNTNAME';
+        const runTask = async (inputs: { [name: string]: string }, accountName?: string): Promise<ttm.MockTestRunner> => {
+            Object.keys(inputs).forEach(name => process.env[`INPUT_${name.toUpperCase()}`] = inputs[name]);
+            process.env['AGENT_TEMPDIRECTORY'] = os.tmpdir();
+            if (accountName !== undefined) {
+                process.env[accountNameVar] = accountName;
+            }
+            try {
+                const tr = new ttm.MockTestRunner(path.join(__dirname, 'PublishSymbolsInternal.js'));
+                await tr.runAsync();
+                return tr;
+            } finally {
+                delete process.env['AGENT_TEMPDIRECTORY'];
+                delete process.env[accountNameVar];
+            }
+        };
+
+        it('fails when both ConnectedServiceName and adoServiceConnection are specified', async () => {
+            const tr = await runTask({ ConnectedServiceName: 'arm', adoServiceConnection: 'ado' }, 'myorg');
+            assert(tr.failed, 'should have failed');
+            assert(tr.errorIssues.some(e => e.includes('Error_MultipleServiceConnections')), 'should report multiple connections');
+        });
+
+        it('warns that organization is ignored when adoServiceConnection is not specified', async () => {
+            const tr = await runTask({ organization: 'myorg' });
+            assert(tr.warningIssues.some(w => w.includes('Warning_OrganizationIgnored')), 'should warn organization is ignored');
+        });
+
+        it('prefers the organization input over the AccountName variable', async () => {
+            const tr = await runTask({ adoServiceConnection: 'ado', organization: 'myorg' }, 'othername');
+            assert(tr.stdOutContained('MOCK_TENANT_LOOKUP HEAD https://dev.azure.com/myorg/'), 'should use the organization input');
+            assert(tr.stdOutContained('MOCK_AREA_LOOKUP https://dev.azure.com/myorg/ '), 'should look up the symbol service in the organization input');
+            assert(tr.succeeded, 'should have succeeded');
+        });
+
+        const expectedPublishCommand = () => `mock/location/symbol.exe publish --service https://myorg.artifacts.visualstudio.com --name testpublishsymbol/testpublishsymbolbuild/2021.11.30/1/8fd4c05c-e13b-4dc1-8f0f-7e1c661db3b5 --directory c:\\temp --expirationInDays 365 --patAuthEnvVar SYMBOL_PAT_AUTH_TOKEN --fileListFileName ${path.join(os.tmpdir(), 'ListOfSymbols-8fd4c05c-e13b-4dc1-8f0f-7e1c661db3b5.txt')} --tracelevel verbose --globalretrycount 2`;
+
+        it('publishes using a token from the ADO service connection and the AccountName variable organization', async () => {
+            const tr = await runTask({ adoServiceConnection: 'ado' }, 'myorg');
+            assert(tr.stdOutContained('MOCK_TENANT_LOOKUP HEAD https://dev.azure.com/myorg/'), 'should discover the tenant of the specified organization');
+            assert(tr.stdOutContained('MOCK_WIF_TOKEN_REQUEST connection=ado tenant=mock-tenant-id'), 'should request a token for the ADO service connection in the organization tenant');
+            assert(tr.stdOutContained('MOCK_AREA_LOOKUP https://dev.azure.com/myorg/ '), 'should look up the symbol service in the specified organization');
+            assert(tr.ran(expectedPublishCommand()), 'should publish to the organization symbol service');
+            assert(tr.succeeded, 'should have succeeded');
+            assert.strictEqual(tr.errorIssues.length, 0, 'should have no errors');
+            assert.strictEqual(tr.warningIssues.length, 0, 'should have no warnings');
+        });
+
+        it('publishes in the pipeline organization when adoServiceConnection is specified without AccountName', async () => {
+            const tr = await runTask({ adoServiceConnection: 'ado' }, '');
+            assert(tr.warningIssues.some(w => w.includes('Warning_OrganizationDefaulted')), 'should warn that the pipeline organization is used');
+            assert(tr.stdOutContained('MOCK_AREA_LOOKUP https://example.visualstudio.com/defaultcollection '), 'should look up the symbol service in the pipeline organization');
+            assert(tr.ran(expectedPublishCommand()), 'should publish to the resolved symbol service');
+            assert(tr.succeeded, 'should have succeeded');
+        });
+    });
 });

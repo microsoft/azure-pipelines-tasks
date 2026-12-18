@@ -6,6 +6,7 @@ import * as clientToolRunner from "azure-pipelines-tasks-packaging-common/univer
 import * as tl from "azure-pipelines-task-lib/task";
 import { IExecSyncResult, IExecOptions } from "azure-pipelines-task-lib/toolrunner";
 import { getAccessTokenViaWorkloadIdentityFederation } from './Auth';
+import { getAccessTokenViaAdoServiceConnection } from './Auth';
 
 const nodeVersion = parseInt(process.version.split('.')[0].replace('v', ''));
 if(nodeVersion < 16) {
@@ -39,6 +40,18 @@ export async function run(clientToolFilePath: string): Promise<void> {
         let symbolServiceUri = "https://" + encodeURIComponent(AsAccountName) + ".artifacts.visualstudio.com"
         let personalAccessToken = tl.getVariable("ArtifactServices.Symbol.PAT");
         const connectedServiceName = tl.getInput("ConnectedServiceName", false);
+        const adoServiceConnection = tl.getInput("adoServiceConnection", false);
+        const organizationInput = tl.getInput("organization", false);
+        const organization = organizationInput || AsAccountName;
+        if (connectedServiceName && adoServiceConnection) {
+            throw new Error(tl.loc("Error_MultipleServiceConnections"));
+        }
+        if (adoServiceConnection && !organization) {
+            tl.warning(tl.loc("Warning_OrganizationDefaulted"));
+        }
+        if (organizationInput && !adoServiceConnection) {
+            tl.warning(tl.loc("Warning_OrganizationIgnored", organizationInput));
+        }
         const manifest = tl.getInput("Manifest", false); 
         if(manifest && !fileExists(manifest)) {
             throw new Error(tl.loc("ManifestFileNotFound", manifest));
@@ -56,6 +69,14 @@ export async function run(clientToolFilePath: string): Promise<void> {
         if(connectedServiceName){
             tl.debug("connectedServiceName: " + connectedServiceName);
             personalAccessToken = await getAccessTokenViaWorkloadIdentityFederation(connectedServiceName);
+        }
+        else if (adoServiceConnection) {
+            tl.debug("adoServiceConnection: " + adoServiceConnection);
+            const serviceUri = organization
+                ? `https://dev.azure.com/${encodeURIComponent(organization)}/`
+                : tl.getEndpointUrl("SYSTEMVSSCONNECTION", false);
+            personalAccessToken = await getAccessTokenViaAdoServiceConnection(adoServiceConnection, serviceUri);
+            symbolServiceUri = await getSymbolServiceUri(serviceUri, personalAccessToken);
         }
         else if (AsAccountName) {
             tl.debug("AsAccountName: " + AsAccountName);

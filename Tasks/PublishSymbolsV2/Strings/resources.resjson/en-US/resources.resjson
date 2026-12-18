@@ -6,6 +6,10 @@
   "loc.group.displayName.advanced": "Advanced",
   "loc.input.label.ConnectedServiceName": "Azure Resource Manager connection",
   "loc.input.help.ConnectedServiceName": "Name of the Azure Resource Manager service connection. Supported authentication type is currently only workload identity federation.",
+  "loc.input.label.adoServiceConnection": "Azure DevOps Service Connection",
+  "loc.input.help.adoServiceConnection": "Optional. The name of the Azure DevOps Service Connection to use to authenticate to the symbol server. Cannot be combined with the Azure Resource Manager connection. If neither is set, the build identity is used.",
+  "loc.input.label.organization": "Organization",
+  "loc.input.help.organization": "Optional. The Azure DevOps organization name that hosts the symbol server (e.g., 'myorg' from dev.azure.com/myorg). Used with an Azure DevOps Service Connection. When not specified, the 'ArtifactServices.Symbol.AccountName' pipeline variable is used if set; otherwise the organization where the pipeline is running is used. Ignored when no Azure DevOps Service Connection is specified.",
   "loc.input.label.SymbolsFolder": "Path to symbols folder",
   "loc.input.help.SymbolsFolder": "The path to the folder that is searched for symbol files.  The default is $(Build.SourcesDirectory).  Otherwise specify a rooted path, for example: $(Build.BinariesDirectory)/MyProject",
   "loc.input.label.SearchPattern": "Search pattern",
@@ -76,5 +80,12 @@
   "loc.messages.UnsupportedSourceProvider0": "Unsupported source provider '{0}' for source indexing.",
   "loc.messages.Win32Error0FromMethod1": "Encountered Win32 error '{0}' from method '{1}'.",
   "loc.messages.NodeVersionSupport": "Node v{0} is no longer supported starting 08/31/2024. Please upgrade pipeline agent to latest version for Node 16 or later.",
-  "loc.messages.ManifestFileNotFound": "Manifest file not found at '{0}'."
+  "loc.messages.ManifestFileNotFound": "Manifest file not found at '{0}'.",
+  "loc.messages.Error_MultipleServiceConnections": "Only one of the 'Azure Resource Manager connection' and 'Azure DevOps Service Connection' inputs can be specified.",
+  "loc.messages.Warning_OrganizationDefaulted": "The 'Organization' input is not specified and the 'ArtifactServices.Symbol.AccountName' variable is not set. The organization where the pipeline is running is used with the Azure DevOps Service Connection.",
+  "loc.messages.Warning_OrganizationIgnored": "The 'Organization' input ('%s') is ignored because no Azure DevOps Service Connection is specified. The organization where the pipeline is running is used.",
+  "loc.messages.Error_AdoServiceConnectionNoToken": "Unable to obtain an access token using the Azure DevOps service connection '%s'.",
+  "loc.messages.Debug_UsingAdoServiceConnection": "Using Azure DevOps service connection '%s' for authentication.",
+  "loc.messages.Debug_DiscoveredOrganizationTenant": "Discovered organization tenant: %s",
+  "loc.messages.Debug_FailedToGetOrganizationTenantId": "Failed to discover the tenant of '%s': %s"
 }

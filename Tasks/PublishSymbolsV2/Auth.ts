@@ -8,6 +8,32 @@ if(nodeVersion < 16) {
 
 import * as msal from "@azure/msal-node";
 import { getFederatedToken } from "azure-pipelines-tasks-azure-arm-rest/azCliUtility";
+import { getFederatedWorkloadIdentityCredentials } from "azure-pipelines-tasks-artifacts-common/EntraWifUserServiceConnectionUtils";
+
+// X-VSS-ResourceTenant is only returned on HEAD requests, not GET.
+async function getOrganizationTenantId(serviceUri: string): Promise<string | undefined> {
+  try {
+    const response = await fetch(serviceUri, { method: "HEAD" });
+    return response?.headers?.get("X-VSS-ResourceTenant") ?? undefined;
+  } catch (error) {
+    tl.debug(tl.loc("Debug_FailedToGetOrganizationTenantId", serviceUri, error));
+    return undefined;
+  }
+}
+
+export async function getAccessTokenViaAdoServiceConnection(serviceConnection: string, serviceUri: string): Promise<string> {
+  tl.debug(tl.loc("Debug_UsingAdoServiceConnection", serviceConnection));
+
+  const tenantId = await getOrganizationTenantId(serviceUri);
+  tl.debug(tl.loc("Debug_DiscoveredOrganizationTenant", tenantId || "none"));
+
+  const accessToken = await getFederatedWorkloadIdentityCredentials(serviceConnection, tenantId);
+  if (!accessToken) {
+    throw new Error(tl.loc("Error_AdoServiceConnectionNoToken", serviceConnection));
+  }
+
+  return accessToken;
+}
 
 export async function getAccessTokenViaWorkloadIdentityFederation(connectedService: string): Promise<string> {
 

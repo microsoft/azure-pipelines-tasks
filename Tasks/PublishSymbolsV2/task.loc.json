@@ -13,8 +13,8 @@
   "preview": false,
   "version": {
     "Major": 2,
-    "Minor": 283,
-    "Patch": 1
+    "Minor": 285,
+    "Patch": 0
   },
   "minimumAgentVersion": "2.144.0",
   "groups": [
@@ -32,6 +32,22 @@
       "defaultValue": "",
       "required": false,
       "helpMarkDown": "ms-resource:loc.input.help.ConnectedServiceName"
+    },
+    {
+      "name": "adoServiceConnection",
+      "type": "connectedService:workloadidentityuser",
+      "label": "ms-resource:loc.input.label.adoServiceConnection",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "ms-resource:loc.input.help.adoServiceConnection"
+    },
+    {
+      "name": "organization",
+      "type": "string",
+      "label": "ms-resource:loc.input.label.organization",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "ms-resource:loc.input.help.organization"
     },
     {
       "name": "SymbolsFolder",
@@ -271,6 +287,13 @@
     "UnsupportedSourceProvider0": "ms-resource:loc.messages.UnsupportedSourceProvider0",
     "Win32Error0FromMethod1": "ms-resource:loc.messages.Win32Error0FromMethod1",
     "NodeVersionSupport": "ms-resource:loc.messages.NodeVersionSupport",
-    "ManifestFileNotFound": "ms-resource:loc.messages.ManifestFileNotFound"
+    "ManifestFileNotFound": "ms-resource:loc.messages.ManifestFileNotFound",
+    "Error_MultipleServiceConnections": "ms-resource:loc.messages.Error_MultipleServiceConnections",
+    "Warning_OrganizationDefaulted": "ms-resource:loc.messages.Warning_OrganizationDefaulted",
+    "Warning_OrganizationIgnored": "ms-resource:loc.messages.Warning_OrganizationIgnored",
+    "Error_AdoServiceConnectionNoToken": "ms-resource:loc.messages.Error_AdoServiceConnectionNoToken",
+    "Debug_UsingAdoServiceConnection": "ms-resource:loc.messages.Debug_UsingAdoServiceConnection",
+    "Debug_DiscoveredOrganizationTenant": "ms-resource:loc.messages.Debug_DiscoveredOrganizationTenant",
+    "Debug_FailedToGetOrganizationTenantId": "ms-resource:loc.messages.Debug_FailedToGetOrganizationTenantId"
   }
 }
