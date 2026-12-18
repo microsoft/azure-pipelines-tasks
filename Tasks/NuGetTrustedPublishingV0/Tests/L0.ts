@@ -12,7 +12,7 @@ describe("NuGet trusted publishing endpoint security", function () {
     const intAudience = "c0ffee6b-79e7-4d0b-833b-d69975c31f22";
     const endpoint = "https://www.nuget.org/api/v2/token";
 
-    it("accepts only the production endpoint and audience", function () {
+    it("accepts the production endpoint and audience", function () {
         validateTokenService(endpoint, audience);
         validateTokenService("https://www.nuget.org:443/api/v2/token", audience);
     });

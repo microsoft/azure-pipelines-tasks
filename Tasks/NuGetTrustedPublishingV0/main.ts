@@ -58,10 +58,10 @@ async function getAttributedToken(audience: string): Promise<string> {
     }
     tl.setSecret(accessToken);
 
-    // Address the Azure DevOps API with read-only predefined job variables, so an
-    // earlier step can't redirect the job token. This also avoids the endpoint URL
-    // environment variable, whose lookup is case-sensitive on Linux and macOS.
-    const collectionUri = tl.getVariable("System.CollectionUri");
+    // Address the Azure DevOps API with the system connection URL. The agent protects
+    // this value from changes by earlier steps (agent 5.277.0+, the declared minimum);
+    // job variables such as System.CollectionUri are not protected that way.
+    const collectionUri = tl.getEndpointUrl("SYSTEMVSSCONNECTION", true);
     const projectId = tl.getVariable("System.TeamProjectId");
     const hostType = tl.getVariable("System.HostType");
     const planId = tl.getVariable("System.PlanId");

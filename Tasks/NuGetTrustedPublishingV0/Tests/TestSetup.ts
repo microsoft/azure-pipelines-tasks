@@ -8,9 +8,9 @@ runner.setInput("user", "contoso-bot");
 runner.setInput("audience", scenario === "invalidAudience" ? "https://unapproved.example" : "c0ffee9b-cf8b-45bb-93b5-4d396cebdef3");
 runner.setInput("tokenServiceUrl", scenario === "invalidUrl" ? "https://www.nuget.org:444/api/v2/token" : "https://www.nuget.org/api/v2/token");
 
-process.env["SYSTEM_COLLECTIONURI"] = "https://dev.azure.com/organization/";
-// The task must ignore the system connection URL; the request must still go to System.CollectionUri.
-process.env["ENDPOINT_URL_SYSTEMVSSCONNECTION"] = "https://attacker.example/";
+process.env["ENDPOINT_URL_SYSTEMVSSCONNECTION"] = "https://dev.azure.com/organization/";
+// The task must use the system connection URL; a replaced System.CollectionUri must be ignored.
+process.env["SYSTEM_COLLECTIONURI"] = "https://attacker.example/";
 process.env["ENDPOINT_AUTH_SYSTEMVSSCONNECTION"] = JSON.stringify({ scheme: "OAuth", parameters: { AccessToken: "job-token" } });
 process.env["ENDPOINT_AUTH_PARAMETER_SYSTEMVSSCONNECTION_ACCESSTOKEN"] = "job-token";
 process.env["SYSTEM_TEAMPROJECTID"] = "project-id";

@@ -1,3 +1,4 @@
+import * as http from "http";
 import * as tl from "azure-pipelines-task-lib/task";
 import { HttpClient } from "typed-rest-client/HttpClient";
 import { IRequestOptions } from "typed-rest-client/Interfaces";
@@ -26,9 +27,25 @@ export function getRequestOptions(url: URL): IRequestOptions {
 export async function postJson(url: URL, headers: Record<string, string>, body?: string): Promise<HttpResponse> {
     const client = new HttpClient("AzurePipelines-NuGetTrustedPublishingV0", undefined, getRequestOptions(url));
     const response = await client.post(url.toString(), body || "", headers);
-    const responseBody = await response.readBody();
-    if (Buffer.byteLength(responseBody, "utf8") > maxResponseBytes) {
-        throw new Error(tl.loc("Error_ResponseTooLarge"));
-    }
+    const responseBody = await readBodyWithLimit(response.message);
     return { status: response.message.statusCode || 0, body: responseBody };
+}
+
+// Reads the response body and stops as soon as it exceeds the size limit.
+function readBodyWithLimit(message: http.IncomingMessage): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        message.on("data", (chunk: Buffer) => {
+            size += chunk.length;
+            if (size > maxResponseBytes) {
+                message.destroy();
+                reject(new Error(tl.loc("Error_ResponseTooLarge")));
+                return;
+            }
+            chunks.push(chunk);
+        });
+        message.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+        message.on("error", reject);
+    });
 }
