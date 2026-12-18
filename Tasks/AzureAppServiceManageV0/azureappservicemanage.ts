@@ -53,6 +53,7 @@ async function run() {
     let updateDeploymentStatus: boolean = true;
     let action: string;
     let diagnostics = new SwapDiagnostics(false);
+    let timingProbeDelaySeconds: number;
 
     try {
         tl.setResourcePath(path.join( __dirname, 'task.json'));
@@ -72,6 +73,16 @@ async function run() {
         let extensionList = tl.getInput('ExtensionsList', false);
         let extensionOutputVariables = tl.getInput('OutputVariable');
         let appInsightsWebTestName = tl.getInput('ApplicationInsightsWebTestName', false);
+        const probeDelay = process.env.AZURE_APPSERVICE_MANAGE_POST_ACTION_DELAY_SECONDS;
+        if (action === 'Swap Slots' && process.env.AZURE_APPSERVICE_MANAGE_DIAGNOSTICS === 'true' && probeDelay !== undefined) {
+            // A diagnostic pause must never turn an input mistake into a real swap.
+            if ((probeDelay !== '0' && probeDelay !== '180') || swapWithProduction ||
+                !sourceSlot || !targetSlot || !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(sourceSlot) ||
+                sourceSlot.toLowerCase() === 'production' || sourceSlot.toLowerCase() !== targetSlot.toLowerCase()) {
+                throw new Error('Timing probe requires delay 0 or 180, equal nonproduction slots and SwapWithProduction=false.');
+            }
+            timingProbeDelaySeconds = Number(probeDelay);
+        }
         let azureEndpoint: AzureEndpoint = await diagnostics.measure('endpoint', () => new AzureRMEndpoint(connectedServiceName).getEndpoint());
 
         let endpointTelemetry = '{"endpointId":"' + connectedServiceName + '"}';
@@ -198,6 +209,11 @@ async function run() {
             case "Complete Swap":
             case "Swap Slots": {
                 if(appServiceSourceSlotUtils && appServiceTargetSlotUtils && updateDeploymentStatus) {
+                    if (timingProbeDelaySeconds !== undefined) {
+                        await diagnostics.measure('post-action-pause-' + timingProbeDelaySeconds + 's', () =>
+                            timingProbeDelaySeconds === 0 ? Promise.resolve() :
+                                new Promise<void>(resolve => setTimeout(resolve, timingProbeDelaySeconds * 1000)));
+                    }
                     let sourceSlotKuduService = await diagnostics.measure('post-swap-source-kudu', () => appServiceSourceSlotUtils.getKuduService());
                     let targetSlotKuduService = await diagnostics.measure('post-swap-target-kudu', () => appServiceTargetSlotUtils.getKuduService());
                     let sourceSlotKuduServiceUtils = new KuduServiceUtils(sourceSlotKuduService);

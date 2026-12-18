@@ -12,10 +12,18 @@ function loadDiagnostics(log: (line: string) => void): any {
     return exports;
 }
 
-function runSwap(options: { blockSource?: boolean; swapError?: Error; traceError?: boolean; sourceError?: Error; disableDiagnostics?: boolean } = {}) {
+function runSwap(options: {
+    blockSource?: boolean; swapError?: Error; traceError?: boolean; sourceError?: Error; disableDiagnostics?: boolean;
+    probeDelay?: string; sourceSlot?: string; targetSlot?: string; swapWithProduction?: boolean; holdPause?: boolean
+} = {}) {
     const calls: string[] = [];
     const records: any[] = [];
     const failures: any[] = [];
+    const historyResults: boolean[] = [];
+    const timerDelays: number[] = [];
+    let enterPause: () => void;
+    let releasePause: () => void;
+    const pauseEntered = new Promise<void>(resolve => { enterPause = resolve; });
     let enterSource: () => void;
     let releaseSource: (value: any) => void;
     const sourceEntered = new Promise<void>(resolve => { enterSource = resolve; });
@@ -41,7 +49,7 @@ function runSwap(options: { blockSource?: boolean; swapError?: Error; traceError
     }
     class Utility {
         constructor(private site: Site) {}
-        public async pingApplication() {}
+        public async pingApplication() { calls.push('warmup:' + this.site.slot); }
         public getKuduService() {
             const slot = this.site.slot || 'initial';
             calls.push('kudu:' + slot);
@@ -59,26 +67,34 @@ function runSwap(options: { blockSource?: boolean; swapError?: Error; traceError
     }
     class History {
         constructor(private kudu: any) {}
-        public async updateDeploymentStatus() {
+        public async updateDeploymentStatus(success: boolean) {
             calls.push('history:' + this.kudu.slot);
+            historyResults.push(success);
             return 'synthetic-deployment-id';
         }
     }
     const inputs = {
         Action: 'Swap Slots', ConnectedServiceName: 'synthetic-connection',
         WebAppName: 'synthetic-app', ResourceGroupName: 'synthetic-group',
-        SourceSlot: 'staging', TargetSlot: 'production'
+        SourceSlot: options.sourceSlot || 'staging', TargetSlot: options.targetSlot || 'production'
     };
+    const environment: { [key: string]: string } = options.disableDiagnostics ? {} :
+        { AZURE_APPSERVICE_MANAGE_DIAGNOSTICS: 'true' };
+    if (options.probeDelay !== undefined) {
+        environment.AZURE_APPSERVICE_MANAGE_POST_ACTION_DELAY_SECONDS = options.probeDelay;
+    }
     const mocks = {
         path,
         'azure-pipelines-task-lib/task': {
             setResourcePath() {}, getInput: (name: string) => inputs[name] || '',
-            getBoolInput: (name: string) => name === 'SwapWithProduction',
+            getBoolInput: (name: string) => name === 'SwapWithProduction' && options.swapWithProduction !== false,
             debug() {}, loc: (key: string) => key,
             TaskResult: { Failed: 1 }, setResult: (_result: any, error: any) => failures.push(error)
         },
         'azure-pipelines-tasks-azure-arm-rest/azure-arm-endpoint': {
-            AzureRMEndpoint: class { public async getEndpoint() { return { scheme: 'ServicePrincipal' }; } },
+            AzureRMEndpoint: class {
+                public async getEndpoint() { calls.push('endpoint'); return { scheme: 'ServicePrincipal' }; }
+            },
             dispose: () => calls.push('dispose')
         },
         'azure-pipelines-tasks-azure-arm-rest/constants': {
@@ -98,13 +114,21 @@ function runSwap(options: { blockSource?: boolean; swapError?: Error; traceError
     const filename = path.join(__dirname, '..', 'azureappservicemanage.js');
     const task = vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
         exports: {}, __dirname: path.dirname(filename), console: { log },
-        process: { env: options.disableDiagnostics ? {} : { AZURE_APPSERVICE_MANAGE_DIAGNOSTICS: 'true' } },
+        process: { env: environment },
+        setTimeout: (callback: () => void, delay: number) => {
+            timerDelays.push(delay);
+            calls.push('pause:' + delay);
+            releasePause = () => { calls.push('pause:released'); callback(); };
+            enterPause();
+            if (!options.holdPause) { releasePause(); }
+        },
         require: (name: string) => {
             assert(Object.prototype.hasOwnProperty.call(mocks, name), 'Unexpected task dependency: ' + name);
             return mocks[name];
         }
     }, { filename });
-    return { task, calls, records, failures, sourceEntered, releaseSource };
+    return { task, calls, records, failures, historyResults, timerDelays, pauseEntered,
+        releasePause: () => releasePause(), sourceEntered, releaseSource };
 }
 
 describe('Swap diagnostic markers', () => {
@@ -118,11 +142,12 @@ describe('Swap diagnostic markers', () => {
         diagnostics.mark('dispose', 'start');
         assert.strictEqual(await pending, value);
         assert.deepStrictEqual(records, []);
-        const fixture = runSwap({ disableDiagnostics: true });
+        const fixture = runSwap({ disableDiagnostics: true, probeDelay: 'invalid' });
         await fixture.task;
         assert.deepStrictEqual(fixture.records, []);
         assert.deepStrictEqual(fixture.failures, []);
         assert.deepStrictEqual(fixture.calls.slice(-3), ['history:staging', 'history:production', 'dispose']);
+        assert.deepStrictEqual(fixture.timerDelays, []);
     });
 
     it('preserves thrown and rejected errors without logging their messages or response data', async () => {
@@ -168,6 +193,50 @@ describe('Swap diagnostic markers', () => {
             await fixture.task;
             assert(fixture.calls.includes('dispose'));
             assert.deepStrictEqual(fixture.failures, swapError ? [swapError] : []);
+        });
+    }
+
+    it('runs the zero-delay same-slot control without a timer or swap', async () => {
+        const fixture = runSwap({ probeDelay: '0', targetSlot: 'staging', swapWithProduction: false });
+        await fixture.task;
+        assert.deepStrictEqual(fixture.timerDelays, []);
+        assert(!fixture.calls.some(call => call === 'swap' || call.indexOf('warmup:') === 0));
+        assert.deepStrictEqual(fixture.historyResults, [false, false]);
+        assert.strictEqual(fixture.failures.length, 1);
+        assert.strictEqual(fixture.failures[0].message, 'SourceAndTargetSlotCannotBeSame');
+        assert(fixture.records.some(row => row.phase === 'post-action-pause-0s' && row.state === 'returned'));
+    });
+
+    it('pauses inside the task after initial authentication and before either post-action client', async () => {
+        const fixture = runSwap({ probeDelay: '180', targetSlot: 'staging', swapWithProduction: false, holdPause: true });
+        await fixture.pauseEntered;
+        assert.deepStrictEqual(fixture.timerDelays, [180000]);
+        assert(fixture.calls.indexOf('kudu:initial') < fixture.calls.indexOf('pause:180000'));
+        assert(!fixture.calls.includes('kudu:staging'));
+        assert(!fixture.calls.includes('swap'));
+        assert(!fixture.calls.includes('dispose'));
+        fixture.releasePause();
+        await fixture.task;
+        assert.deepStrictEqual(fixture.calls.slice(-3), ['history:staging', 'history:staging', 'dispose']);
+        assert.deepStrictEqual(fixture.historyResults, [false, false]);
+        assert.strictEqual(fixture.failures[0].message, 'SourceAndTargetSlotCannotBeSame');
+        assert(fixture.records.some(row => row.phase === 'post-action-pause-180s' && row.state === 'returned'));
+    });
+
+    for (const inputs of [
+        { probeDelay: '60', targetSlot: 'staging', swapWithProduction: false },
+        { probeDelay: '0', targetSlot: 'production', swapWithProduction: true },
+        { probeDelay: '180', targetSlot: 'other-slot', swapWithProduction: false },
+        { probeDelay: '0', sourceSlot: 'production', targetSlot: 'production', swapWithProduction: false }
+    ]) {
+        it('rejects unsafe timing-probe inputs before endpoint or mutation: ' + JSON.stringify(inputs), async () => {
+            const fixture = runSwap(inputs);
+            await fixture.task;
+            assert.deepStrictEqual(fixture.calls, ['dispose']);
+            assert.deepStrictEqual(fixture.timerDelays, []);
+            assert.deepStrictEqual(fixture.historyResults, []);
+            assert.strictEqual(fixture.failures.length, 1);
+            assert(fixture.failures[0].message.indexOf('Timing probe requires') === 0);
         });
     }
 });
