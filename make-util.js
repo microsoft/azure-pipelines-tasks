@@ -497,7 +497,8 @@ var downloadFileAsync = async function (url, options) {
 
     // skip if already downloaded
     const scrubbedUrl = url.replace(/[/\:?]/g, '_');
-    const targetPath = path.join(downloadPath, 'file', scrubbedUrl);
+    const fileName = downloadUtils.getDownloadFileName(url);
+    const targetPath = path.join(downloadPath, 'file', fileName);
     const marker = targetPath + '.completed';
     if (test('-f', marker)) {
         console.log('File already exists: ' + targetPath);
@@ -515,7 +516,7 @@ var downloadFileAsync = async function (url, options) {
     var downloaderConfig = {
         url: url,
         directory: path.join(downloadPath, 'file'),
-        fileName: scrubbedUrl,
+        fileName: fileName,
         maxAttempts: 3,
         timeout: 60000,
         onProgress: function (percentage, chunk, remainingSize) {
