@@ -9,8 +9,8 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 0,
-    "Minor": 283,
-    "Patch": 2
+    "Minor": 285,
+    "Patch": 6
   },
   "runsOn": [
     "Agent",
@@ -25,6 +25,14 @@
       "helpMarkDown": "ms-resource:loc.input.help.workingFile",
       "type": "filePath",
       "required": true
+    },
+    {
+      "name": "useTempUserConfig",
+      "label": "ms-resource:loc.input.label.useTempUserConfig",
+      "helpMarkDown": "ms-resource:loc.input.help.useTempUserConfig",
+      "type": "boolean",
+      "defaultValue": "false",
+      "required": false
     },
     {
       "name": "customEndpoint",
@@ -78,11 +86,23 @@
       "allowed": [
         "SAVE_NPMRC_PATH",
         "NPM_AUTHENTICATE_TEMP_DIRECTORY",
-        "EXISTING_ENDPOINTS"
+        "EXISTING_ENDPOINTS",
+        "NPM_CONFIG_USERCONFIG"
       ]
     }
   },
   "messages": {
+    "Error_TempUserConfigNoAgentTempDirectory": "ms-resource:loc.messages.Error_TempUserConfigNoAgentTempDirectory",
+    "Error_TempUserConfigInvalidJob": "ms-resource:loc.messages.Error_TempUserConfigInvalidJob",
+    "Error_TempUserConfigUnsafeDirectory": "ms-resource:loc.messages.Error_TempUserConfigUnsafeDirectory",
+    "Error_TempUserConfigUnrecognizedDirectory": "ms-resource:loc.messages.Error_TempUserConfigUnrecognizedDirectory",
+    "Error_TempUserConfigNotFile": "ms-resource:loc.messages.Error_TempUserConfigNotFile",
+    "Error_TempUserConfigReplacedFile": "ms-resource:loc.messages.Error_TempUserConfigReplacedFile",
+    "Error_TempUserConfigResetBlocked": "ms-resource:loc.messages.Error_TempUserConfigResetBlocked",
+    "Error_TempUserConfigSections": "ms-resource:loc.messages.Error_TempUserConfigSections",
+    "Error_TempUserConfigInvalidEntry": "ms-resource:loc.messages.Error_TempUserConfigInvalidEntry",
+    "Warning_TempUserConfigPrecedence": "ms-resource:loc.messages.Warning_TempUserConfigPrecedence",
+    "Warning_TempUserConfigMixedModes": "ms-resource:loc.messages.Warning_TempUserConfigMixedModes",
     "FoundBuildCredentials": "ms-resource:loc.messages.FoundBuildCredentials",
     "ServiceEndpointNotDefined": "ms-resource:loc.messages.ServiceEndpointNotDefined",
     "NpmrcNotNpmrc": "ms-resource:loc.messages.NpmrcNotNpmrc",

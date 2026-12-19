@@ -212,22 +212,16 @@ export async function resolvePackagingLocation(): Promise<pkgLocationUtils.Packa
     return await pkgLocationUtils.getPackagingUris(pkgLocationUtils.ProtocolType.Npm);
 }
 
-// Discovers registries from the .npmrc that match packaging service hosts,
-// and generates auth tokens for them using System.AccessToken.
+// Generates auth tokens using System.AccessToken for registries on packaging service hosts.
 export function resolveInternalFeedCredentials(
-    npmrc: string,
+    registries: string[],
     packagingUris: string[]
 ): NpmrcCredential[] {
-    if (!fs.existsSync(npmrc)) {
-        return [];
-    }
-
     const packagingOrigins = packagingUris
         .map(uri => { try { return new URL(uri).origin; } catch { return undefined; } })
         .filter((origin): origin is string => origin !== undefined && origin !== 'null');
 
-    const allRegistries = getRegistriesFromNpmrc(npmrc);
-    const localRegistries = allRegistries.filter(registryUrl => {
+    const localRegistries = registries.filter(registryUrl => {
         try {
             const origin = new URL(registryUrl).origin;
             return packagingOrigins.includes(origin);
@@ -246,7 +240,8 @@ export function resolveInternalFeedCredentials(
         tl.debug(tl.loc('FoundBuildCredentials'));
         return {
             url: registryUrl,
-            auth: `${nerfed}:_authToken=${accessToken}`
+            auth: `${nerfed}:_authToken=${accessToken}`,
+            rawValues: [accessToken]
         };
     });
 }
@@ -303,7 +298,7 @@ export function tryResolveFromLocalRegistries(
     return null;
 }
 
-export function getRegistriesFromNpmrc(npmrcPath: string): string[] {
+export function getRegistriesFromNpmrc(npmrcPath: string, mode?: 'readOnly'): string[] {
     if (!fs.existsSync(npmrcPath)) {
         tl.warning(tl.loc('Warning_NpmrcFileNotFound', npmrcPath));
         return [];
@@ -320,9 +315,10 @@ export function getRegistriesFromNpmrc(npmrcPath: string): string[] {
         }
     }
 
-    // Write normalized URLs back so downstream npm/yarn sees trailing slashes.
-    tl.writeFile(npmrcPath, ini.stringify(config));
-
+    if (mode !== 'readOnly') {
+        // Write normalized URLs back so downstream npm/yarn sees trailing slashes.
+        tl.writeFile(npmrcPath, ini.stringify(config));
+    }
     return registries;
 }
 

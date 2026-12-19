@@ -153,15 +153,16 @@ describe('NpmAuthenticate L0 - Authentication (Integration)', function () {
     });
 
     describe('Checked-in credentials', function () {
-        it('warns and replaces when .npmrc has checked-in credentials', async () => {
+        it('warns once and replaces checked-in credentials when two entries use the same registry', async () => {
             // Arrange: .npmrc has an external registry with pre-existing auth lines
             // (a common user mistake — committing tokens to source control).
             // The task should warn about overriding them and write fresh auth.
             const npmrcContent = [
                 `registry=${TestData.externalRegistryUrl}`,
+                `@team:registry=${TestData.externalRegistryUrl}`,
                 `//registry.example.com/npm/:_authToken=old-checked-in-token`,
                 `//registry.example.com/npm/:always-auth=true`
-            ].join('\n');
+            ].join(os.EOL);
             const npmrcPath = TestHelpers.createTempNpmrc(npmrcContent);
 
             // Act
@@ -174,8 +175,10 @@ describe('NpmAuthenticate L0 - Authentication (Integration)', function () {
 
             // Assert
             TestHelpers.assertSuccess(tr);
-            // Fresh token should be written, replacing the checked-in one
-            TestHelpers.assertNpmrcContains(npmrcPath, TestData.externalRegistryToken);
+            assert.strictEqual(tr.warningIssues.filter(w => w.includes('CheckedInCredentialsOverriden')).length, 1);
+            assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), [
+                `//registry.example.com/npm/:_authToken=${TestData.externalRegistryToken}`
+            ]);
         });
     });
 
@@ -256,26 +259,6 @@ describe('NpmAuthenticate L0 - Authentication (Integration)', function () {
             const fileContent = fs.readFileSync(npmrcPath, 'utf8');
             assert(!fileContent.includes('_authToken=old-token'));
             assert(!fileContent.includes('always-auth=true'));
-        });
-
-        it('suppresses warning when same URL was already added by a prior iteration', function () {
-            const npmrcPath = path.join(tempDir, '.npmrc');
-            const registryUrl = new URL('https://pkgs.dev.azure.com/org/_packaging/feed/npm/registry/');
-            const previouslyAdded = new URL('https://pkgs.dev.azure.com/org/_packaging/feed/npm/registry/');
-            const lines = [
-                '//pkgs.dev.azure.com/org/_packaging/feed/npm/registry/:_authToken=old-token'
-            ];
-
-            fs.writeFileSync(npmrcPath, lines.join(os.EOL), 'utf8');
-
-            const updated = removeExistingCredentialEntries(
-                npmrcPath,
-                [...lines],
-                registryUrl,
-                [previouslyAdded, registryUrl]
-            );
-
-            assert.strictEqual(updated[0], '', 'old auth should be blanked even for duplicate');
         });
 
         it('processes separately when scoped and default registries point to different feeds', function () {

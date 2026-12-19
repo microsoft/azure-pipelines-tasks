@@ -70,7 +70,8 @@ describe('NpmAuthenticate L0 - Input Validation', function () {
                 allowed: [
                     'SAVE_NPMRC_PATH',
                     'NPM_AUTHENTICATE_TEMP_DIRECTORY',
-                    'EXISTING_ENDPOINTS'
+                    'EXISTING_ENDPOINTS',
+                    'NPM_CONFIG_USERCONFIG'
                 ]
             }
         });

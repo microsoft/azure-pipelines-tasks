@@ -10,25 +10,42 @@ import { ProtocolType } from "azure-pipelines-tasks-artifacts-common/protocols";
 import * as npmauthutils from './npmauthutils';
 import { NpmrcCredential } from './npmrcCredential';
 import { NpmrcBackupManager, NpmrcFileIdentityTaskVariable } from './npmrcBackupManager';
-import { NpmConfigTelemetryPhase } from './constants';
+import { AutoEnabledTempUserConfigTaskVariable, NpmAuthenticateTaskInput, NpmConfigTelemetryPhase } from './constants';
+import { hasTempUserConfigDirectory, saveAndActivateTempUserConfig, TempUserConfigTelemetry } from './npmTempUserConfig';
 
 let internalFeedSuccessCount: number = 0;
 let externalFeedSuccessCount: number = 0;
 let federatedFeedAuthSuccessCount: number = 0;
+const tempUserConfigTelemetry: TempUserConfigTelemetry = {};
+let useTempUserConfig = false;
+let autoEnabledTempUserConfig = false;
+let mixedModesDetected = false;
 
 async function main(): Promise<void> {
     npmauthutils.emitNpmConfigTelemetry(NpmConfigTelemetryPhase.Main);
     tl.setResourcePath(path.join(__dirname, 'task.json'));
+    // Resolve the mode first so a failing temporary-mode step never runs the project-mode failure cleanup.
+    useTempUserConfig = tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig);
+    if (!useTempUserConfig && hasTempUserConfigDirectory(tempUserConfigTelemetry)) {
+        useTempUserConfig = autoEnabledTempUserConfig = true;
+        tl.setTaskVariable(AutoEnabledTempUserConfigTaskVariable, 'true');
+    }
     // Path to user provided npmrc
     const npmrc = npmauthutils.validateNpmrcPath();
+    mixedModesDetected = useTempUserConfig && !!tl.getVariable('SAVE_NPMRC_PATH');
+    if (mixedModesDetected) {
+        tl.warning(tl.loc('Warning_TempUserConfigMixedModes'));
+    }
     const previouslyAuthenticatedUrls = npmauthutils.getPreviouslyAuthenticatedUrls();
 
-    // Preserve the original user provided .npmrc on first task execution, so the post-job cleanup can restore it. 
-    const backupDirectory = npmauthutils.initializeBackupDirectory();
-    const backupManager = new NpmrcBackupManager(backupDirectory);
-    const fileIdentity = backupManager.ensureBackedUp(npmrc);
-    tl.setTaskVariable(NpmrcFileIdentityTaskVariable, JSON.stringify(fileIdentity));
-    let npmrcRegistries = npmauthutils.getRegistriesFromNpmrc(npmrc);
+    if (!useTempUserConfig) {
+        // Preserve the original user provided .npmrc on first task execution, so the post-job cleanup can restore it.
+        const backupDirectory = npmauthutils.initializeBackupDirectory();
+        const backupManager = new NpmrcBackupManager(backupDirectory);
+        const fileIdentity = backupManager.ensureBackedUp(npmrc);
+        tl.setTaskVariable(NpmrcFileIdentityTaskVariable, JSON.stringify(fileIdentity));
+    }
+    let npmrcRegistries = npmauthutils.getRegistriesFromNpmrc(npmrc, useTempUserConfig ? 'readOnly' : undefined);
     
     let packagingLocation;
     try {
@@ -39,13 +56,19 @@ async function main(): Promise<void> {
     }
 
     // Collect internal feeds (from .npmrc) and external registries (from service connections)
-    const internalFeedCredentials = npmauthutils.resolveInternalFeedCredentials(npmrc, packagingLocation.PackagingUris);
+    const internalFeedCredentials = npmauthutils.resolveInternalFeedCredentials(npmrcRegistries, packagingLocation.PackagingUris);
     const endpointRegistries = await npmauthutils.resolveEndpointRegistries(previouslyAuthenticatedUrls);
 
-    // Read the target .npmrc into memory for credential line replacement
-    const npmrcFile = fs.readFileSync(npmrc, 'utf8').split(os.EOL);
-
-    const addedRegistries: URL[] = [];
+    const tempUserConfigCredentials: NpmrcCredential[] = [];
+    let recordCredential: (entry: NpmrcCredential, registryURL: URL) => void;
+    if (useTempUserConfig) {
+        recordCredential = entry => tempUserConfigCredentials.push(entry);
+    } else {
+        // Read the target .npmrc into memory for credential line replacement
+        const npmrcFile = fs.readFileSync(npmrc, 'utf8').split(os.EOL);
+        const addedRegistries: URL[] = [];
+        recordCredential = (entry, registryURL) => writeCredentialEntry(npmrc, npmrcFile, entry, registryURL, addedRegistries);
+    }
 
     const entraWifServiceConnectionName = tl.getInput("workloadIdentityServiceConnection");
     const feedUrlInput = tl.getInput("feedUrl");
@@ -103,8 +126,12 @@ async function main(): Promise<void> {
             const registryDisplay = `${registryURL.origin}${registryURL.pathname}`;
             npmauthutils.writeRepositoryOutput(tl.loc("Info_AddingFederatedFeedAuth", entraWifServiceConnectionName, registryDisplay));
             npmauthutils.writeRepositoryOutput(tl.loc("AddingEndpointCredentials", entraWifServiceConnectionName));
-            const npmrcEntry: NpmrcCredential = { url: registryUrlString, auth: `${npmauthutils.toNerfDart(registryUrlString)}:_authToken=${accessToken}` };
-            writeCredentialEntry(npmrc, npmrcFile, npmrcEntry, registryURL, addedRegistries);
+            const npmrcEntry: NpmrcCredential = {
+                url: registryUrlString,
+                auth: `${npmauthutils.toNerfDart(registryUrlString)}:_authToken=${accessToken}`,
+                rawValues: [accessToken]
+            };
+            recordCredential(npmrcEntry, registryURL);
             federatedFeedAuthSuccessCount++;
             npmauthutils.writeRepositoryOutput(tl.loc("Info_SuccessAddingFederatedFeedAuth", registryDisplay));
             continue;
@@ -114,7 +141,7 @@ async function main(): Promise<void> {
             const npmrcEntry = npmauthutils.tryResolveFromEndpoints(registryUrlString, endpointRegistries);
             if (npmrcEntry) {
                 npmauthutils.writeRepositoryOutput(tl.loc("AddingEndpointCredentials", registryURL.host));
-                writeCredentialEntry(npmrc, npmrcFile, npmrcEntry, new URL(npmrcEntry.url), addedRegistries);
+                recordCredential(npmrcEntry, new URL(npmrcEntry.url));
                 externalFeedSuccessCount++;
                 continue;
             }
@@ -128,12 +155,15 @@ async function main(): Promise<void> {
         );
         if (npmrcEntry) {
             npmauthutils.writeRepositoryOutput(tl.loc("AddingLocalCredentials"));
-            writeCredentialEntry(npmrc, npmrcFile, npmrcEntry, new URL(npmrcEntry.url), addedRegistries);
+            recordCredential(npmrcEntry, new URL(npmrcEntry.url));
             internalFeedSuccessCount++;
             continue;
         }
 
         npmauthutils.writeRepositoryOutput(tl.loc("IgnoringRegistry", registryURL.host));
+    }
+    if (useTempUserConfig) {
+        saveAndActivateTempUserConfig(tempUserConfigCredentials, tempUserConfigTelemetry);
     }
 }
 
@@ -195,17 +225,20 @@ async function acquireFederatedAccessTokens(
 }
 
 main().catch(error => {
-    if (tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY")) {
+    if (!useTempUserConfig && tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY")) {
         tl.rmRF(tl.getVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY"));
         // Clear the variables after we rm-rf the main root directory
         tl.setVariable("SAVE_NPMRC_PATH", "", false);
         tl.setVariable("NPM_AUTHENTICATE_TEMP_DIRECTORY", "", false);
-    } 
+    }
     tl.setResult(tl.TaskResult.Failed, error);
 }).finally(() => {
     emitTelemetry("Packaging", "NpmAuthenticateV0", {
         "InternalFeedAuthCount": internalFeedSuccessCount,
         "ExternalFeedAuthCount": externalFeedSuccessCount,
-        "FederatedFeedAuthCount": federatedFeedAuthSuccessCount
+        "FederatedFeedAuthCount": federatedFeedAuthSuccessCount,
+        "TempUserConfigAccessDenied": tempUserConfigTelemetry.accessDenied,
+        "TempUserConfigAutoEnabled": autoEnabledTempUserConfig,
+        "TempUserConfigMixedModes": mixedModesDetected
     });
 });
