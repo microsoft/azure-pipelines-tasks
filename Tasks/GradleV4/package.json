@@ -15,7 +15,7 @@
     "@types/mocha": "^5.2.7",
     "@types/node": "^24.10.0",
     "azure-pipelines-task-lib": "^5.283.3",
-    "azure-pipelines-tasks-codeanalysis-common": "file:../azure-pipelines-tasks-codeanalysis-common-2.285.0.tgz",
+    "azure-pipelines-tasks-codeanalysis-common": "file:../azure-pipelines-tasks-codeanalysis-common-2.285.1.tgz",
     "azure-pipelines-tasks-java-common": "^2.284.0",
     "azure-pipelines-tasks-utility-common": "^3.284.0"
   },
