@@ -52,11 +52,6 @@ let pathToRobocopyPSString = (filePath: string) => {
 const emptyOrDotsAndSpaces = /^[. ]*$/;
 const forbiddenArtifactNameChars = /[<>:"\/\\|?*\x00-\x1f]/g;
 
-function isFeatureEnabled(name: string): boolean {
-    const value = process.env[name];
-    return value ? value.toLowerCase() === 'true' : false;
-}
-
 function isValidArtifactName(artifactName: string): boolean {
     return !emptyOrDotsAndSpaces.test(artifactName) && !artifactName.match(forbiddenArtifactNameChars);
 }
@@ -196,8 +191,8 @@ async function run() {
         }
         else if (artifactType === "filepath") {
             let targetPath: string = tl.getInput('TargetPath', true);
-            const enableArtifactNameValidation = isFeatureEnabled('AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION');
-            const enableArtifactNameValidationTelemetry = isFeatureEnabled('AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION_TELEMETRY');
+            const enableArtifactNameValidation = tl.getBoolFeatureFlag('AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION');
+            const enableArtifactNameValidationTelemetry = tl.getBoolFeatureFlag('AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION_TELEMETRY');
             if ((enableArtifactNameValidation || enableArtifactNameValidationTelemetry) && !isValidArtifactName(artifactName)) {
                 if (enableArtifactNameValidationTelemetry) {
                     publishArtifactNameValidationTelemetry(artifactName, enableArtifactNameValidation);
