@@ -41,5 +41,11 @@ describe('PowerShellOnTargetMachineV3 Suite', function () {
         it('Wires Invoke-ScriptArgumentSanitization onto NewPsSessionOptionArguments (MSRC 115118 Bug 1)', (done) => {
             psr.run(path.join(__dirname, 'L0NewPsSessionOptionArgumentsSanitizerWiring.ps1'), done);
         });
+        it('Throws on a line break in ScriptArguments regardless of sanitizer state', (done) => {
+            psr.run(path.join(__dirname, 'L0ThrowsOnScriptArgumentsLineBreak.ps1'), done);
+        });
+        it('Throws on a line break in ScriptPath regardless of sanitizer state', (done) => {
+            psr.run(path.join(__dirname, 'L0ThrowsOnScriptPathLineBreak.ps1'), done);
+        });
     }
 });

@@ -84,6 +84,15 @@ function Get-RemoteScriptJobArguments {
             $input_ScriptPath = Get-VstsInput -Name "ScriptPath" -ErrorAction "Stop"
             $input_ScriptArguments = Get-VstsInput -Name "ScriptArguments"
 
+            # Reject embedded line breaks in ScriptPath/ScriptArguments: a line break changes
+            # how the script and its arguments get invoked on the target machine.
+            if ($input_ScriptPath -match '[\r\n]') {
+                throw (Get-VstsLocString -Key InvalidScriptPath0 -ArgumentList $input_ScriptPath)
+            }
+            if ($input_ScriptArguments -match '[\r\n]') {
+                throw (Get-VstsLocString -Key InvalidScriptArguments0 -ArgumentList $input_ScriptArguments)
+            }
+
             $useSanitizerCall = Get-SanitizerCallStatus
             $useSanitizerActivate = Get-SanitizerActivateStatus
 
