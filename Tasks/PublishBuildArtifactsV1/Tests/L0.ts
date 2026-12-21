@@ -256,6 +256,48 @@ describe('PublishBuildArtifactsV1 Suite', function () {
         assert(testRunner.invokedToolCount === 0, 'should exit before running PublishBuildArtifacts');
     });
 
+    const containerValidationScenarios = [
+        { title: 'rejects invalid names before creating tar', name: 'nested/drop', storeAsTar: true, validation: true, telemetry: false, plusWorkaround: false, rejected: true, events: 0 },
+        { title: 'reports and rejects invalid names before creating tar', name: 'nested/drop', storeAsTar: true, validation: true, telemetry: true, plusWorkaround: false, rejected: true, events: 1 },
+        { title: 'keeps tar creation enabled with telemetry only', name: 'nested/drop', storeAsTar: true, validation: false, telemetry: true, plusWorkaround: false, rejected: false, events: 1 },
+        { title: 'keeps tar creation enabled with both flags disabled', name: 'nested/drop', storeAsTar: true, validation: false, telemetry: false, plusWorkaround: false, rejected: false, events: 0 },
+        { title: 'validates the name after the plus-sign workaround', name: '+++', storeAsTar: true, validation: true, telemetry: true, plusWorkaround: true, rejected: true, events: 1 },
+        { title: 'allows valid names with tar validation enabled', name: 'drop', storeAsTar: true, validation: true, telemetry: true, plusWorkaround: false, rejected: false, events: 0 },
+        { title: 'leaves non-tar Container name validation to the agent', name: 'nested/drop', storeAsTar: false, validation: true, telemetry: true, plusWorkaround: false, rejected: false, events: 0 }
+    ];
+
+    for (const scenario of containerValidationScenarios) {
+        it(scenario.title, async () => {
+            const previousScenario = process.env['PUBLISH_ARTIFACT_VALIDATION_SCENARIO'];
+            process.env['PUBLISH_ARTIFACT_VALIDATION_SCENARIO'] = JSON.stringify(scenario);
+            const testRunner = new MockTestRunner(path.join(__dirname, 'L0ValidateContainerArtifactName.js'));
+            try {
+                await testRunner.runAsync();
+            } finally {
+                if (previousScenario === undefined) {
+                    delete process.env['PUBLISH_ARTIFACT_VALIDATION_SCENARIO'];
+                } else {
+                    process.env['PUBLISH_ARTIFACT_VALIDATION_SCENARIO'] = previousScenario;
+                }
+            }
+
+            assert.strictEqual(testRunner.stderr, '', testRunner.stderr);
+            assert.strictEqual(testRunner.failed, scenario.rejected, testRunner.stdout);
+            assert.strictEqual(testRunner.succeeded, !scenario.rejected, testRunner.stdout);
+            assert.strictEqual(testRunner.invokedToolCount, scenario.storeAsTar && !scenario.rejected ? 1 : 0, 'tar must only run after validation permits it');
+            assert.strictEqual(testRunner.stdOutContained('##vso[artifact.upload'), !scenario.rejected, 'only permitted artifacts should be uploaded');
+            const events = getValidationTelemetry(testRunner.stdout);
+            assert.strictEqual(events.length, scenario.events);
+            if (scenario.rejected) {
+                assert(testRunner.stdOutContained('Invalid artifact name'), 'should fail on name validation before invoking tar');
+            }
+            if (events.length) {
+                assert.strictEqual(events[0].InvalidCharacters, scenario.plusWorkaround ? ' ' : '/');
+                assert.strictEqual(events[0].EnforcementEnabled, scenario.validation ? 'True' : 'False');
+            }
+        });
+    }
+
     it('Add a single file to tar before uploading', async () => {
         const testPath: string = path.join(__dirname, 'L0StoreFileAsTar.js');
         const testRunner = new MockTestRunner(testPath);

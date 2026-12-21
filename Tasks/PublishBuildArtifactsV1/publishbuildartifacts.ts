@@ -154,9 +154,6 @@ async function run() {
         if (enableBuildArtifactsPlusSignWorkaround)
             artifactName = artifactName.replace(/\+/g, ' ');
 
-        // pathToUpload is an actual folder or file that will get uploaded
-        const pathToUpload: string = getPathToUploadAndCreateTarIfNeeded(pathToPublish, shouldStoreAsTar, artifactName);
-
         let artifactType: string = tl.getInput('ArtifactType', true);
 
 
@@ -168,6 +165,23 @@ async function run() {
 
 
         artifactType = artifactType.toLowerCase();
+        if (artifactType === 'filepath' || shouldStoreAsTar) {
+            const enableArtifactNameValidation = tl.getPipelineFeature('EnableArtifactNameValidation');
+            const enableArtifactNameValidationTelemetry = tl.getPipelineFeature('EnableArtifactNameValidationTelemetry');
+            if ((enableArtifactNameValidation || enableArtifactNameValidationTelemetry) && !isValidArtifactName(artifactName)) {
+                if (enableArtifactNameValidationTelemetry) {
+                    publishArtifactNameValidationTelemetry(artifactName, enableArtifactNameValidation);
+                }
+
+                if (enableArtifactNameValidation) {
+                    throw new Error(`Invalid artifact name '${artifactName}'.`);
+                }
+            }
+        }
+
+        // pathToUpload is an actual folder or file that will get uploaded
+        const pathToUpload: string = getPathToUploadAndCreateTarIfNeeded(pathToPublish, shouldStoreAsTar, artifactName);
+
         let data = {
             artifacttype: artifactType,
             artifactname: artifactName
@@ -191,17 +205,6 @@ async function run() {
         }
         else if (artifactType === "filepath") {
             let targetPath: string = tl.getInput('TargetPath', true);
-            const enableArtifactNameValidation = tl.getBoolFeatureFlag('AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION');
-            const enableArtifactNameValidationTelemetry = tl.getBoolFeatureFlag('AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION_TELEMETRY');
-            if ((enableArtifactNameValidation || enableArtifactNameValidationTelemetry) && !isValidArtifactName(artifactName)) {
-                if (enableArtifactNameValidationTelemetry) {
-                    publishArtifactNameValidationTelemetry(artifactName, enableArtifactNameValidation);
-                }
-
-                if (enableArtifactNameValidation) {
-                    throw new Error(`Invalid artifact name '${artifactName}'.`);
-                }
-            }
             const artifactPath = path.join(targetPath, artifactName);
             data['artifactlocation'] = targetPath; // artifactlocation for back compat with old xplat agent
 
