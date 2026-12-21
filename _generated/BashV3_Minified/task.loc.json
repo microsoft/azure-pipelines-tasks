@@ -18,7 +18,7 @@
   "version": {
     "Major": 3,
     "Minor": 285,
-    "Patch": 1
+    "Patch": 3
   },
   "releaseNotes": "ms-resource:loc.releaseNotes",
   "minimumAgentVersion": "2.115.0",
@@ -134,7 +134,7 @@
     "ScriptArgsSanitized": "ms-resource:loc.messages.ScriptArgsSanitized"
   },
   "_buildConfigMapping": {
-    "Default": "3.285.0",
-    "minified_278": "3.285.1"
+    "Default": "3.285.2",
+    "minified_278": "3.285.3"
   }
 }
