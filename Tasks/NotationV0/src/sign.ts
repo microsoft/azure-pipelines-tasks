@@ -5,7 +5,7 @@ import * as path from 'path';
 import { AZURE_KV_PLUGIN_VERSION_FILE, NOTATION_BINARY, PLUGINS } from './lib/constants';
 import { removeCredentialFile } from './lib/credentialFile';
 import { getVaultCredentials } from './lib/credentials';
-import { createSigningRoot, getPinnedNotationEnv } from './lib/env';
+import { copyLegacyRegistryConfig, createSigningRoot, getPinnedNotationEnv } from './lib/env';
 import { getDownloadInfo, installFromURL } from './lib/install';
 import { notationRunner } from './lib/runner';
 import { getArtifactReferences } from './lib/variables';
@@ -26,7 +26,11 @@ export async function sign(): Promise<void> {
             }
             const signingRoot = createSigningRoot(tempDirectory);
             try {
-                const env = getPinnedNotationEnv(signingRoot);
+                const legacy = !supportsLibexec();
+                const env = getPinnedNotationEnv(signingRoot, legacy);
+                if (legacy) {
+                    copyLegacyRegistryConfig(env.NOTATION_CONFIG);
+                }
                 if (allowReferrerAPI) {
                     env["NOTATION_EXPERIMENTAL"] = "1";
                 }
@@ -74,6 +78,21 @@ export async function sign(): Promise<void> {
         default:
             throw new Error(taskLib.loc('UnknownPlugin', pluginName));
     }
+}
+
+// Probe the installed CLI, not the requested plugin version or a previous install step.
+function supportsLibexec(): boolean {
+    const result = taskLib.tool(NOTATION_BINARY).arg('version').execSync({ silent: true });
+    if (result.error) {
+        throw result.error;
+    }
+    const version = /^Version:\s+v?(\d+)\.(\d+)\.\d+(?:\+[\w.-]+)?\s*$/m.exec(result.stdout);
+    if (result.code !== 0 || !version) {
+        taskLib.debug(`Could not determine the Notation CLI version (exit code ${result.code}). Isolating the legacy plugin path.`);
+        return false;
+    }
+    const [, major, minor] = version;
+    return Number(major) > 1 || (Number(major) === 1 && Number(minor) >= 1);
 }
 
 // install azurekv plugin into the task-owned libexec directory and return the installed version

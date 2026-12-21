@@ -1,30 +1,32 @@
+import * as taskLib from 'azure-pipelines-task-lib/task';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { NOTATION } from './constants';
+import { getConfigHome } from './fs';
 
 export function createSigningRoot(tempDirectory: string): string {
     return fs.mkdtempSync(path.resolve(tempDirectory, '.notation-sign-'));
 }
 
-export function getPinnedNotationEnv(root: string, platform = os.platform()): { [key: string]: string } {
-    // Notation 1.0.x only uses Go's os.UserConfigDir(). Newer releases
-    // must resolve the same plugin directory via NOTATION_LIBEXEC.
-    const configHome = platform === 'darwin' ? path.join(root, 'Library', 'Application Support') : root;
-    const configDir = path.join(configHome, NOTATION);
+export function getPinnedNotationEnv(root: string, legacy: boolean, platform = os.platform()): { [key: string]: string } {
     const overrides: { [key: string]: string } = {
-        NOTATION_LIBEXEC: configDir,
-        NOTATION_CONFIG: configDir,
-        NOTATION_CACHE: path.join(root, 'cache'),
+        NOTATION_LIBEXEC: path.join(root, NOTATION),
     };
-    if (platform === 'darwin') {
-        overrides.HOME = root;
-        // Keep Docker login available when redirecting the macOS home directory.
-        overrides.DOCKER_CONFIG = process.env.DOCKER_CONFIG || path.join(os.homedir(), '.docker');
-    } else if (platform === 'win32') {
-        overrides.APPDATA = root;
-    } else {
-        overrides.XDG_CONFIG_HOME = root;
+    if (legacy) {
+        // Notation 1.0.x looks up plugins under Go's os.UserConfigDir().
+        if (platform === 'darwin') {
+            overrides.HOME = root;
+            overrides.NOTATION_LIBEXEC = path.join(root, 'Library', 'Application Support', NOTATION);
+            // Keep Docker login available when redirecting the macOS home directory.
+            overrides.DOCKER_CONFIG = process.env.DOCKER_CONFIG || path.join(os.homedir(), '.docker');
+        } else if (platform === 'win32') {
+            overrides.APPDATA = root;
+        } else {
+            overrides.XDG_CONFIG_HOME = root;
+        }
+        overrides.NOTATION_CONFIG = overrides.NOTATION_LIBEXEC;
+        overrides.NOTATION_CACHE = path.join(root, 'cache');
     }
 
     const env: { [key: string]: string } = {};
@@ -36,4 +38,19 @@ export function getPinnedNotationEnv(root: string, platform = os.platform()): { 
         env[key] = value;
     }
     return { ...env, ...overrides };
+}
+
+export function copyLegacyRegistryConfig(configDir: string): void {
+    // 1.0.x ignores NOTATION_CONFIG, including during `notation login`.
+    const source = path.join(getConfigHome(), NOTATION, 'config.json');
+    const stat = fs.statSync(source, { throwIfNoEntry: false });
+    if (!stat) {
+        return;
+    }
+    if (!stat.isFile()) {
+        throw new Error(taskLib.loc('InvalidNotationConfigFile'));
+    }
+
+    fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(configDir, 'config.json'), fs.readFileSync(source), { flag: 'wx', mode: 0o600 });
 }

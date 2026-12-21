@@ -11,7 +11,7 @@
   "version": {
     "Major": 0,
     "Minor": 285,
-    "Patch": 1
+    "Patch": 2
   },
   "groups": [
     {
@@ -259,6 +259,7 @@
     "FailedToShowTrustPolicy": "Failed to show trust policy.",
     "TryToGetArtifactRefsFromDockerTask": "Try to get artifact references from Docker task.",
     "InvalidResourceURI": "Invalid resource URI: %s.",
+    "InvalidNotationConfigFile": "Expected the Notation registry configuration (config.json) to be a regular file.",
     "InvalidVersionPrefix": "Invalid version prefix: %s.",
     "ResultSummary": "Total artifacts: %s, succeeded: %s, failed: %s.",
     "RepeatedArtifactRef": "Repeated artifact reference: %s.",

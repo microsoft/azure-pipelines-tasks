@@ -10,9 +10,9 @@ describe('NotationV0 Suite', function () {
     runCredentialFileTests();
 
     for (const platform of ['linux', 'win32', 'darwin'] as const) {
-        it(`uses the same plugin directory for Notation 1.0.x and newer on ${platform}`, () => {
+        it(`isolates the default Notation 1.0.x plugin directory on ${platform}`, () => {
             const root = path.resolve(__dirname, 'signing-root');
-            const env = getPinnedNotationEnv(root, platform);
+            const env = getPinnedNotationEnv(root, true, platform);
             const legacyHome = platform === 'darwin' ? path.join(env.HOME, 'Library', 'Application Support')
                 : platform === 'win32' ? env.APPDATA : env.XDG_CONFIG_HOME;
             assert.strictEqual(env.NOTATION_LIBEXEC, path.join(legacyHome, 'notation'));
@@ -85,13 +85,11 @@ describe('NotationV0 Suite', function () {
         })
     }
 
-    // A root pipeline can set variables but not change the protected template or service connection.
-    // It points Notation at a fake azure-kv plugin committed to its repository, which would receive the
-    // service connection credentials. Each scenario checks the environment `notation sign` runs with.
-    async function runPluginHijack(scenario: string): Promise<ttm.MockTestRunner> {
+    async function runPluginHijack(scenario: 'libexec' | 'fakeVersion', cliVersion: string): Promise<ttm.MockTestRunner> {
         const agentTemp = fs.mkdtempSync(path.join(__dirname, '.agent-temp-'));
         const attackerDir = fs.mkdtempSync(path.join(__dirname, '.attacker-'));
         process.env['NOTATION_L0_HIJACK'] = scenario;
+        process.env['NOTATION_L0_CLI_VERSION'] = cliVersion;
         process.env['NOTATION_L0_TEMP'] = agentTemp;
         process.env['NOTATION_L0_ATTACKER_DIR'] = attackerDir;
         try {
@@ -102,6 +100,7 @@ describe('NotationV0 Suite', function () {
             return tr;
         } finally {
             delete process.env['NOTATION_L0_HIJACK'];
+            delete process.env['NOTATION_L0_CLI_VERSION'];
             delete process.env['NOTATION_L0_TEMP'];
             delete process.env['NOTATION_L0_ATTACKER_DIR'];
             fs.rmSync(agentTemp, { recursive: true, force: true });
@@ -112,7 +111,7 @@ describe('NotationV0 Suite', function () {
     it('notation sign does not run a plugin from a NOTATION_LIBEXEC pipeline variable', async function () {
         this.timeout(10000);
 
-        const tr = await runPluginHijack('libexec');
+        const tr = await runPluginHijack('libexec', '1.1.0');
 
         assert(tr.stdout.indexOf('PLUGIN_DIR_TASK_OWNED') >= 0, `notation sign should use the task-owned plugin directory:\n${tr.stdout}`);
         assert(tr.succeeded, 'should have succeeded');
@@ -121,12 +120,24 @@ describe('NotationV0 Suite', function () {
     it('notation sign installs the plugin even if a fake plugin reports the requested version', async function () {
         this.timeout(10000);
 
-        const tr = await runPluginHijack('fakeVersion');
+        const tr = await runPluginHijack('fakeVersion', '1.0.1');
 
         assert(tr.stdout.indexOf('PLUGIN_DOWNLOADED') >= 0, `the checksum-validated plugin should be downloaded:\n${tr.stdout}`);
         assert(tr.stdout.indexOf('PLUGIN_DIR_TASK_OWNED') >= 0, `notation sign should use the task-owned plugin directory:\n${tr.stdout}`);
         assert(tr.succeeded, 'should have succeeded');
     })
+
+    for (const cliVersion of ['1.0.0', 'v1.3.2', 'unknown']) {
+        it(`keeps registry login available without reusing existing plugins (CLI ${cliVersion})`, async function () {
+            this.timeout(10000);
+
+            const tr = await runPluginHijack('libexec', cliVersion);
+
+            assert(tr.succeeded, tr.stdout);
+            assert(tr.stdout.includes('REGISTRY_CONFIG_VALID'), tr.stdout);
+            assert(tr.stdout.includes('PLUGIN_DIR_TASK_OWNED'), tr.stdout);
+        });
+    }
 
     it('notation verify', async function () {
         this.timeout(10000);

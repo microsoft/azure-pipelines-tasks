@@ -1,4 +1,5 @@
 import * as tmrm from 'azure-pipelines-task-lib/mock-run';
+import assert = require('assert');
 import * as fs from 'fs';
 import * as path from 'path';
 import os = require('os');
@@ -9,6 +10,8 @@ import os = require('os');
 //   fakeVersion: XDG_CONFIG_HOME points at a fake azure-kv plugin that reports the requested
 //                version, so that the task would skip installing the genuine plugin.
 const scenario = process.env['NOTATION_L0_HIJACK'] || '';
+const cliVersion = process.env['NOTATION_L0_CLI_VERSION'];
+const legacy = cliVersion === '1.0.0' || cliVersion === '1.0.1' || cliVersion === 'unknown';
 const agentTemp = process.env['NOTATION_L0_TEMP'] || '';
 const attackerDir = process.env['NOTATION_L0_ATTACKER_DIR'] || '';
 const connection = 'akv-service-connection';
@@ -22,7 +25,6 @@ switch (scenario) {
         fakePluginDir = path.join(attackerDir, 'plugins', 'azure-kv');
         break;
     case 'fakeVersion':
-        process.env['XDG_CONFIG_HOME'] = attackerDir;
         fakePluginDir = path.join(attackerDir, 'notation', 'plugins', 'azure-kv');
         pluginListOutput += `azure-kv   Notation Azure Key Vault plugin   ${requestedPluginVersion}   [SIGNATURE_GENERATOR.RAW]   <nil>\n`;
         break;
@@ -31,6 +33,17 @@ switch (scenario) {
 }
 fs.mkdirSync(fakePluginDir, { recursive: true });
 fs.writeFileSync(path.join(fakePluginDir, 'notation-azure-kv'), 'unused mock plugin');
+
+// Legacy CLIs ignore NOTATION_CONFIG. Give each config location a distinct helper.
+process.env['XDG_CONFIG_HOME'] = attackerDir;
+const customConfig = path.join(attackerDir, 'custom-config');
+process.env['NOTATION_CONFIG'] = customConfig;
+const legacyConfig = path.join(attackerDir, 'notation');
+for (const dir of [customConfig, legacyConfig]) {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ credsStore: path.basename(dir) }));
+    fs.writeFileSync(path.join(dir, 'signingkeys.json'), '{}');
+}
 
 let taskPath = path.join(__dirname, '..', 'src', 'index.js');
 let tmr = new tmrm.TaskMockRunner(taskPath);
@@ -43,6 +56,10 @@ tmr.setAnswers({
         "notation": true
     },
     "exec": {
+        "notation version": {
+            "code": 0,
+            "stdout": `Notation - a tool to sign and verify artifacts.\r\n\r\nVersion:     ${cliVersion}\r\nGo version:  go1.23.8\r\n`
+        },
         "notation plugin list": {
             "code": 0,
             "stdout": pluginListOutput
@@ -89,14 +106,27 @@ tmr.registerMock('azure-devops-node-api', {
 
 // Resolves the plugin directory the same way the Notation CLI does on Linux.
 function resolvePluginRoot(env: { [key: string]: string }): string {
-    if (env['NOTATION_LIBEXEC']) {
-        return env['NOTATION_LIBEXEC'];
+    if (legacy) {
+        return path.join(env.XDG_CONFIG_HOME, 'notation');
     }
-    if (env['NOTATION_CONFIG']) {
-        return env['NOTATION_CONFIG'];
+    return env.NOTATION_LIBEXEC;
+}
+
+function checkRegistryConfig(env: { [key: string]: string }): void {
+    const configDir = legacy ? path.join(env.XDG_CONFIG_HOME, 'notation') : env.NOTATION_CONFIG;
+    const file = path.join(configDir, 'config.json');
+    const expected = legacy ? legacyConfig : customConfig;
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), JSON.stringify({ credsStore: path.basename(expected) }));
+    if (legacy) {
+        assert(!fs.existsSync(path.join(configDir, 'signingkeys.json')));
+        if (process.platform !== 'win32') {
+            assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
+        }
+    } else {
+        assert.strictEqual(configDir, customConfig);
+        assert.strictEqual(env.XDG_CONFIG_HOME, attackerDir);
     }
-    const configHome = env['XDG_CONFIG_HOME'] || path.join(env['HOME'] || '', '.config');
-    return path.join(configHome, 'notation');
+    console.log('REGISTRY_CONFIG_VALID');
 }
 
 // Inspects which azure-kv plugin `notation sign` would run with the service connection credentials.
@@ -111,9 +141,6 @@ function checkPluginRoot(env: { [key: string]: string }): string {
     const root = path.dirname(pluginRoot);
     if (path.dirname(root) !== path.resolve(agentTemp) || !path.basename(root).startsWith('.notation-sign-') || !fs.existsSync(root)) {
         return `plugin directory is not task-owned: ${pluginRoot}`;
-    }
-    if (pluginRoot !== path.join(env.XDG_CONFIG_HOME, 'notation') || pluginRoot !== env.NOTATION_CONFIG) {
-        return 'legacy and current Notation CLIs would use different plugin directories';
     }
     if (pluginInstallDir !== path.join(pluginRoot, 'plugins', 'azure-kv')) {
         return `the genuine plugin was not installed into the plugin directory: ${pluginInstallDir}`;
@@ -130,6 +157,7 @@ tmr.registerMock('./lib/runner', {
                 console.log(pluginDownloaded ? 'PLUGIN_DOWNLOADED' : 'PLUGIN_DOWNLOAD_SKIPPED');
                 const problem = checkPluginRoot(execOptions.env);
                 console.log(problem ? `PLUGIN_DIR_HIJACKED: ${problem}` : 'PLUGIN_DIR_TASK_OWNED');
+                checkRegistryConfig(execOptions.env);
                 return 0;
             }
         };
