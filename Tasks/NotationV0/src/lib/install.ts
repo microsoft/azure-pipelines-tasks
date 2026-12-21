@@ -5,9 +5,11 @@ import * as os from 'os';
 import * as path from 'path';
 import { computeChecksum } from './crypto';
 
-export async function installFromURL(downloadURL: string, expectedChecksum: string, extractPath: string): Promise<void> {
+// downloadDir is an optional directory for the downloaded archive; by default it is saved in
+// Agent.TempDirectory, where a second download of the same file fails.
+export async function installFromURL(downloadURL: string, expectedChecksum: string, extractPath: string, downloadDir?: string): Promise<void> {
     // Download notation
-    const fileName = path.basename(downloadURL);
+    const fileName = downloadDir ? path.join(downloadDir, path.basename(downloadURL)) : path.basename(downloadURL);
     const downloadPath = await toolLib.downloadTool(downloadURL, fileName);
 
     // Validate checksum
