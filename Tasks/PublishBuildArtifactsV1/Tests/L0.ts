@@ -3,6 +3,14 @@ import * as path from 'path';
 import * as os from 'os';
 import { MockTestRunner } from 'azure-pipelines-task-lib/mock-test';
 
+const validationTelemetryCommand = '##vso[telemetry.publish area=AzurePipelinesAgent;feature=ArtifactNameValidation;]';
+
+function getValidationTelemetry(stdout: string): any[] {
+    return stdout.split(/\r?\n/)
+        .filter(line => line.startsWith(validationTelemetryCommand))
+        .map(line => JSON.parse(line.substring(validationTelemetryCommand.length)));
+}
+
 describe('PublishBuildArtifactsV1 Suite', function () {
     this.timeout(10000);
 
@@ -129,6 +137,41 @@ describe('PublishBuildArtifactsV1 Suite', function () {
             assert(!testRunner.stderr, 'should not have written to stderr. error: ' + testRunner.stderr);
             assert(testRunner.succeeded, 'task should have succeeded');
             assert(testRunner.stdout.indexOf('##vso[artifact.associate artifacttype=filepath;artifactname=drop;artifactlocation=\\\\UNCShare\\subdir;]\\\\UNCShare\\subdir') >= 0, 'should associate artifact.');
+            assert.strictEqual(getValidationTelemetry(testRunner.stdout).length, 0, 'should not report a valid artifact name');
+        });
+
+        it('reports invalid artifact names without rejecting them when only telemetry is enabled', async () => {
+            const testPath: string = path.join(__dirname, 'L0ReportsInvalidArtifactNameWithoutValidation.js');
+            const testRunner = new MockTestRunner(testPath);
+
+            await testRunner.runAsync();
+
+            assert(testRunner.succeeded, 'task should keep its existing behavior');
+            assert(testRunner.stdout.indexOf('test stdout from robocopy (nested target)') >= 0, 'should still copy files');
+            const events = getValidationTelemetry(testRunner.stdout);
+            assert.strictEqual(events.length, 1, 'should report the invalid artifact name once');
+            assert.deepStrictEqual(events[0], {
+                TaskName: 'PublishBuildArtifacts@1',
+                Outcome: 'Invalid',
+                InvalidCharacters: '/',
+                EnforcementEnabled: 'False',
+                PlanId: 'plan-id',
+                JobId: 'job-id'
+            });
+        });
+
+        it('reports and rejects invalid artifact names when validation and telemetry are enabled', async () => {
+            const testPath: string = path.join(__dirname, 'L0ReportsAndRejectsInvalidArtifactName.js');
+            const testRunner = new MockTestRunner(testPath);
+
+            await testRunner.runAsync();
+
+            assert(testRunner.failed, 'task should reject the artifact name');
+            assert(testRunner.invokedToolCount === 0, 'should not run robocopy');
+            const events = getValidationTelemetry(testRunner.stdout);
+            assert.strictEqual(events.length, 1, 'should report the invalid artifact name once');
+            assert.strictEqual(events[0].InvalidCharacters, ' .');
+            assert.strictEqual(events[0].EnforcementEnabled, 'True');
         });
 
         it('rejects dot-only artifact names when validation is enabled', async () => {
@@ -138,6 +181,7 @@ describe('PublishBuildArtifactsV1 Suite', function () {
             await testRunner.runAsync();
 
             assert(testRunner.failed, 'task should reject a dot-only artifact name');
+            assert.strictEqual(getValidationTelemetry(testRunner.stdout).length, 0, 'should not report without the telemetry flag');
             assert(testRunner.stdout.indexOf('Invalid artifact name') >= 0, 'should report the invalid artifact name');
             assert(testRunner.stdout.indexOf('##vso[artifact.associate') < 0, 'should not associate an artifact');
             assert(testRunner.invokedToolCount === 0, 'should not run robocopy');

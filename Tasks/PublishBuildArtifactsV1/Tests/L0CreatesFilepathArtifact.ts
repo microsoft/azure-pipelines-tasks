@@ -9,6 +9,7 @@ const taskPath: string = path.join(__dirname, '..', 'publishbuildartifacts.js');
 const taskRunner = new TaskMockRunner(taskPath);
 
 process.env['AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION'] = 'true';
+process.env['AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION_TELEMETRY'] = 'true';
 
 taskRunner.setInput('PathtoPublish', 'C:\\bin\\release');
 taskRunner.setInput('ArtifactName', 'drop');

@@ -49,13 +49,39 @@ let pathToRobocopyPSString = (filePath: string) => {
     return `'${result}'`;
 }
 
-function validateArtifactName(artifactName: string): void {
-    if (
-        artifactName.length === 0 ||
-        /^[. ]+$/.test(artifactName) ||
-        /[<>:"\/\\|?*\x00-\x1f]/.test(artifactName)
-    ) {
-        throw new Error(`Invalid artifact name '${artifactName}'.`);
+const emptyOrDotsAndSpaces = /^[. ]*$/;
+const forbiddenArtifactNameChars = /[<>:"\/\\|?*\x00-\x1f]/g;
+
+function isFeatureEnabled(name: string): boolean {
+    const value = process.env[name];
+    return value ? value.toLowerCase() === 'true' : false;
+}
+
+function isValidArtifactName(artifactName: string): boolean {
+    return !emptyOrDotsAndSpaces.test(artifactName) && !artifactName.match(forbiddenArtifactNameChars);
+}
+
+// Reports each offending character once: the whole name when it is empty or only dots/spaces, otherwise only forbidden characters.
+function getInvalidCharacters(artifactName: string): string {
+    const invalid = emptyOrDotsAndSpaces.test(artifactName)
+        ? artifactName
+        : (artifactName.match(forbiddenArtifactNameChars) || []).join('');
+    return Array.from(new Set(invalid)).join('');
+}
+
+// Uses the same area, feature and properties as the agent's artifact name validation telemetry so both can be queried together.
+function publishArtifactNameValidationTelemetry(artifactName: string, enforcementEnabled: boolean): void {
+    try {
+        tl.command('telemetry.publish', { area: 'AzurePipelinesAgent', feature: 'ArtifactNameValidation' }, JSON.stringify({
+            TaskName: 'PublishBuildArtifacts@1',
+            Outcome: 'Invalid',
+            InvalidCharacters: getInvalidCharacters(artifactName),
+            EnforcementEnabled: enforcementEnabled ? 'True' : 'False',
+            PlanId: tl.getVariable('System.PlanId') || '',
+            JobId: tl.getVariable('System.JobId') || ''
+        }));
+    } catch (err) {
+        tl.debug(`Unable to publish artifact name validation telemetry: ${err}`);
     }
 }
 
@@ -170,11 +196,16 @@ async function run() {
         }
         else if (artifactType === "filepath") {
             let targetPath: string = tl.getInput('TargetPath', true);
-            const enableArtifactNameValidation = process.env.AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION
-                ? process.env.AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION.toLowerCase() === 'true'
-                : false;
-            if (enableArtifactNameValidation) {
-                validateArtifactName(artifactName);
+            const enableArtifactNameValidation = isFeatureEnabled('AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION');
+            const enableArtifactNameValidationTelemetry = isFeatureEnabled('AZP_TASK_FF_ENABLE_ARTIFACT_NAME_VALIDATION_TELEMETRY');
+            if ((enableArtifactNameValidation || enableArtifactNameValidationTelemetry) && !isValidArtifactName(artifactName)) {
+                if (enableArtifactNameValidationTelemetry) {
+                    publishArtifactNameValidationTelemetry(artifactName, enableArtifactNameValidation);
+                }
+
+                if (enableArtifactNameValidation) {
+                    throw new Error(`Invalid artifact name '${artifactName}'.`);
+                }
             }
             const artifactPath = path.join(targetPath, artifactName);
             data['artifactlocation'] = targetPath; // artifactlocation for back compat with old xplat agent
