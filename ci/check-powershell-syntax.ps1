@@ -1,11 +1,13 @@
+#Requires -Version 6.0
+
 # Description: Checks the PowerShell syntax of the script using PSScriptAnalyzer.
 param([String]$pathToBuiltTasks)
 
 # Install helper modules from the public Azure DevOps Artifacts feed using
 # PSResourceGet. The feed proxies PowerShell Gallery packages and only exposes versions
 # already saved to the feed, so an unpinned install resolves to the latest saved version.
-$AdoFeedName = "PipelineTools_PublicPackages"
-$AdoFeedSource = "https://pkgs.dev.azure.com/mseng/PipelineTools/_packaging/PipelineTools_PublicPackages/nuget/v3/index.json"
+$AdoFeedName = "tasks"
+$AdoFeedSource = "https://pkgs.dev.azure.com/artifacts-public/AzurePipelines/_packaging/tasks/nuget/v3/index.json"
 $AdoFeedRegistered = $false
 
 function Register-AdoFeed() {
@@ -120,8 +122,8 @@ function Check-PowershellHandler() {
     return $false;
   }
 
-  # ToLower used to avoit duplicate keys
-  $content = (Get-Content -Raw $taskJsonPath.FullName).ToLower() | ConvertFrom-JsonNewtonsoft;
+  # Lowercase keys to avoid duplicates; -AsHashtable supports empty property names.
+  $content = (Get-Content -Raw $taskJsonPath.FullName).ToLower() | ConvertFrom-Json -AsHashtable;
   $executors = @('execution', 'prejobexecution', 'postjobexecution');
 
   foreach ($executor in $executors) {
@@ -141,10 +143,6 @@ function Check-PowershellHandler() {
 
 function main() {
   param ([String]$pathToBuiltTasks)
-
-  # Install newtonsoft json to handler json object which has empty keys.
-  # https://github.com/PowerShell/PowerShell/issues/1755
-  Import-AdoModule -Name "Newtonsoft.Json"
 
   # Get the tasks which have a PowerShell handler.
   $tasks = Get-ChildItem $pathToBuiltTasks |

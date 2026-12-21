@@ -23,6 +23,10 @@ tmr.setAnswers({
         "notation": true
     },
     "exec": {
+        "notation version": {
+            "code": 0,
+            "stdout": "Version:     1.0.0\n"
+        },
         "notation plugin list": {
             "code": 0,
             "stdout": "extracted"
@@ -113,6 +117,7 @@ os.arch = () => {
 tmr.registerMock('os', os);
 
 process.env['AGENT_TEMPDIRECTORY'] = agentTemp;
+process.env['XDG_CONFIG_HOME'] = path.join(agentTemp, 'no-user-config');
 process.env['SYSTEM_JOBID'] = 'job-id';
 process.env['SYSTEM_PLANID'] = 'plan-id';
 process.env['SYSTEM_TEAMPROJECTID'] = 'project-id';
