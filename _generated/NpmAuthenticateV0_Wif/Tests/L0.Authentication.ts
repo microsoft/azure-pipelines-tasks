@@ -47,17 +47,6 @@ describe('NpmAuthenticate L0 - Authentication (Integration)', function () {
 
             TestHelpers.assertSuccess(tr);
             TestHelpers.assertNpmrcContains(npmrcPath, `_authToken=${TestData.systemAccessToken}`);
-        });
-
-        it('logs that credentials are being added', async () => {
-            const internalUrl = `${TestData.collectionUri}_packaging/TestFeed/npm/registry/`;
-            const npmrcPath = TestHelpers.createTempNpmrc(`registry=${internalUrl}`);
-
-            const tr = await TestHelpers.runTestWithEnv({
-                [TestEnvVars.npmrcPath]: npmrcPath
-            });
-
-            TestHelpers.assertSuccess(tr);
             TestHelpers.assertOutputContains(tr, 'AddingLocalCredentials');
         });
     });
@@ -91,19 +80,6 @@ describe('NpmAuthenticate L0 - Authentication (Integration)', function () {
 
             TestHelpers.assertSuccess(tr);
             TestHelpers.assertNpmrcContains(npmrcPath, `_authToken=${TestData.externalRegistryToken}`);
-        });
-
-        it('logs that endpoint credentials are being added', async () => {
-            const npmrcPath = TestHelpers.createTempNpmrc(`registry=${TestData.externalRegistryUrl}`);
-
-            const tr = await TestHelpers.runTestWithEnv({
-                [TestEnvVars.npmrcPath]: npmrcPath,
-                [TestEnvVars.customEndpoint]: TestData.externalEndpointId,
-                [TestEnvVars.externalRegistryUrl]: TestData.externalRegistryUrl,
-                [TestEnvVars.externalRegistryToken]: TestData.externalRegistryToken
-            });
-
-            TestHelpers.assertSuccess(tr);
             TestHelpers.assertOutputContains(tr, 'AddingEndpointCredentials');
         });
     });
@@ -131,6 +107,29 @@ describe('NpmAuthenticate L0 - Authentication (Integration)', function () {
 
             TestHelpers.assertSuccess(tr);
             TestHelpers.assertNpmrcNotContains(npmrcPath, '_authToken');
+        });
+    });
+
+    describe('Temporary user configuration', function () {
+        it('writes internal feed credentials to the temporary config without modifying workingFile', async () => {
+            const root = TestHelpers.createTempDir('npm-auth-user-config-');
+            const internalUrl = `${TestData.collectionUri}_packaging/TempUserConfigFeed/npm/registry/`;
+            const original = `registry=${internalUrl}\n`;
+            const npmrcPath = TestHelpers.createTempNpmrc(original);
+            const generatedPath = path.join(root, 'npmAuthenticate-v0', '.npmrc');
+
+            const tr = await TestHelpers.runTestWithEnv({
+                [TestEnvVars.npmrcPath]: npmrcPath,
+                [TestEnvVars.useTempUserConfig]: 'true',
+                [TestEnvVars.tempUserConfigTestRoot]: root
+            });
+
+            TestHelpers.assertSuccess(tr);
+            TestHelpers.assertOutputContains(tr, generatedPath);
+            assert.strictEqual(fs.readFileSync(npmrcPath, 'utf8'), original);
+            assert.deepStrictEqual(fs.readFileSync(generatedPath, 'utf8').trimEnd().split(/\r?\n/), [
+                `//dev.azure.com/testorg/_packaging/TempUserConfigFeed/npm/registry/:_authToken=${TestData.systemAccessToken}`
+            ]);
         });
     });
 
@@ -176,7 +175,7 @@ describe('NpmAuthenticate L0 - Authentication (Integration)', function () {
             // Assert
             TestHelpers.assertSuccess(tr);
             assert.strictEqual(tr.warningIssues.filter(w => w.includes('CheckedInCredentialsOverriden')).length, 1);
-            assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), [
+            assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), [
                 `//registry.example.com/npm/:_authToken=${TestData.externalRegistryToken}`
             ]);
         });

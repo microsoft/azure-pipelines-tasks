@@ -75,24 +75,23 @@ tr.registerMock('azure-pipelines-tasks-packaging-common/locationUtilities', {
 });
 
 tr.registerMock('azure-pipelines-tasks-artifacts-common/telemetry', {
-    emitTelemetry: function (area: string, feature: string, data: any) {
+    emitTelemetry: function (area: string, feature: string, data: unknown) {
         console.log(`${TestData.telemetryPrefix}${area}.${feature}:${JSON.stringify(data)}`);
     }
-});
-
-tr.registerMock('azure-pipelines-tasks-artifacts-common/EntraWifUserServiceConnectionUtils', {
-    getFederatedWorkloadIdentityCredentials: async function () { return null; },
-    getFeedTenantId: async function () { return 'mock-tenant-id'; }
 });
 
 // Mock http/https for isEndpointInternal probe
 const isInternalEndpoint = process.env[TestEnvVars.isInternalEndpoint] === 'true';
 const httpProbeShouldFail = process.env[TestEnvVars.httpProbeShouldFail] === 'true';
 const mockHttpModule = {
-    get: function (_url: any, _options: any, callback: Function) {
+    get: function (
+        _url: string,
+        _options: unknown,
+        callback: (response: { rawHeaders?: string[]; resume(): void }) => void
+    ) {
         if (httpProbeShouldFail) {
             return {
-                on: function (event: string, handler: Function) {
+                on: function (event: string, handler: (error: Error) => void) {
                     if (event === 'error') { handler(new Error('Simulated network error')); }
                 }
             };

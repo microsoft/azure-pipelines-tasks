@@ -10,9 +10,9 @@ describe('NpmAuthenticateV0 Unit - temporary user configuration', function () {
     const url = 'https://registry.example/feed/';
     const token = { url, auth: '//registry.example/feed/:_authToken=new-token', rawValues: ['new-token'] };
 
-    it('matches normalized scopes without confusing ports, parent paths, or sibling paths', function () {
+    it('matches exact auth keys including npm slashless keys without confusing other scopes', function () {
         const source = [
-            '//REGISTRY.EXAMPLE:8443/feed:_authToken=replace-token',
+            '//registry.example:8443/feed:_authToken=replace-token',
             '//registry.example/feed/:_authToken=default-port-token',
             '//registry.example:8443/:_authToken=parent-token',
             '//registry.example:8443/feeds/:_authToken=sibling-token',
@@ -24,7 +24,30 @@ describe('NpmAuthenticateV0 Unit - temporary user configuration', function () {
             rawValues: ['new-token']
         };
         const result = mergeTempUserConfig(source.join(os.EOL), [entry]);
-        assert.deepStrictEqual(result.split(os.EOL), [...source.slice(1), entry.auth, '']);
+        assert.deepStrictEqual(result.split(os.EOL), [source[1], source[2], source[3], source[4], entry.auth, '']);
+    });
+
+    it('preserves an explicit HTTPS default port when refreshing an unported scope', function () {
+        const existing = '//registry.example:443/feed/:_authToken=port-token';
+
+        assert.deepStrictEqual(
+            mergeTempUserConfig(existing, [token]).split(os.EOL),
+            [existing, token.auth, '']
+        );
+    });
+
+    it('replaces authentication for HTTP on port 443 without leaving a duplicate', function () {
+        const entry = {
+            url: 'http://registry.example:443/feed/',
+            auth: '//registry.example:443/feed/:_authToken=new-token',
+            rawValues: ['new-token']
+        };
+        const existing = '//registry.example:443/feed/:_authToken=old-token';
+
+        assert.deepStrictEqual(
+            mergeTempUserConfig(existing, [entry]).split(os.EOL),
+            [entry.auth, '']
+        );
     });
 
     it('refreshes only exact-scope authentication, preserving mappings and other user settings', function () {
@@ -37,7 +60,7 @@ describe('NpmAuthenticateV0 Unit - temporary user configuration', function () {
         ];
         const existing = [
             ...source,
-            '//REGISTRY.EXAMPLE/feed:username=old-user',
+            '//registry.example/feed:username=old-user',
             '//registry.example/feed/:_password=old-password',
             '//registry.example/feed/:_authToken=old-token',
             ''

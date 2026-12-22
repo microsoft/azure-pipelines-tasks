@@ -3,15 +3,22 @@ import * as tl from 'azure-pipelines-task-lib/task';
 import * as fs from 'fs';
 import * as os from 'os';
 import { emitTelemetry } from "azure-pipelines-tasks-artifacts-common/telemetry";
+import type { PackagingLocation } from 'azure-pipelines-tasks-packaging-common/locationUtilities';
 import * as npmauthutils from './npmauthutils';
-import { NpmrcCredential } from './npmrcCredential';
+import type { NpmrcCredential } from './npmrcCredential';
 import { NpmrcBackupManager, NpmrcFileIdentityTaskVariable } from './npmrcBackupManager';
-import { AutoEnabledTempUserConfigTaskVariable, NpmAuthenticateTaskInput, NpmConfigTelemetryPhase } from './constants';
-import { hasTempUserConfigDirectory, saveAndActivateTempUserConfig, TempUserConfigTelemetry } from './npmTempUserConfig';
+import {
+    AutoEnabledTempUserConfigTaskVariable,
+    NpmAuthenticateTaskInput,
+    NpmConfigTelemetryPhase,
+    TempUserConfigEnabledVariable
+} from './constants';
+import { saveAndActivateTempUserConfig } from './npmTempUserConfig';
+import type { TempUserConfigTelemetry } from './npmTempUserConfig';
 
-let internalFeedSuccessCount: number = 0;
-let externalFeedSuccessCount: number = 0;
-let federatedFeedAuthSuccessCount: number = 0;
+let internalFeedSuccessCount = 0;
+let externalFeedSuccessCount = 0;
+let federatedFeedAuthSuccessCount = 0;
 const tempUserConfigTelemetry: TempUserConfigTelemetry = {};
 let useTempUserConfig = false;
 let autoEnabledTempUserConfig = false;
@@ -20,11 +27,16 @@ let mixedModesDetected = false;
 async function main(): Promise<void> {
     npmauthutils.emitNpmConfigTelemetry(NpmConfigTelemetryPhase.Main);
     tl.setResourcePath(path.join(__dirname, 'task.json'));
-    // Resolve the mode first so a failing temporary-mode step never runs the project-mode failure cleanup.
-    useTempUserConfig = tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig);
-    if (!useTempUserConfig && hasTempUserConfigDirectory(tempUserConfigTelemetry)) {
-        useTempUserConfig = autoEnabledTempUserConfig = true;
-        tl.setTaskVariable(AutoEnabledTempUserConfigTaskVariable, 'true');
+    // Persist temp mode before other work so failures cannot make a later step fall back to project mode.
+    const explicitlyEnabledTempUserConfig = tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig);
+    autoEnabledTempUserConfig = !explicitlyEnabledTempUserConfig
+        && tl.getVariable(TempUserConfigEnabledVariable) === 'true';
+    useTempUserConfig = explicitlyEnabledTempUserConfig || autoEnabledTempUserConfig;
+    if (useTempUserConfig) {
+        tl.setVariable(TempUserConfigEnabledVariable, 'true');
+        if (autoEnabledTempUserConfig) {
+            tl.setTaskVariable(AutoEnabledTempUserConfigTaskVariable, 'true');
+        }
     }
     // Path to user provided npmrc
     const npmrc = npmauthutils.validateNpmrcPath();
@@ -43,7 +55,7 @@ async function main(): Promise<void> {
     }
     let npmrcRegistries = npmauthutils.getRegistriesFromNpmrc(npmrc, useTempUserConfig ? 'readOnly' : undefined);
     
-    let packagingLocation;
+    let packagingLocation: PackagingLocation;
     try {
         packagingLocation = await npmauthutils.resolvePackagingLocation();
     } catch (error) {

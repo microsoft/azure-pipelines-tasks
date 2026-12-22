@@ -1,4 +1,5 @@
 import * as os from 'os';
+import type { Agent, RequestOptions } from 'http';
 import * as tl from 'azure-pipelines-task-lib/task';
 import createHttpsProxyAgent from 'https-proxy-agent';
 
@@ -68,12 +69,12 @@ function buildEndpointCredentials(
             return { username, password, email: username };
         }
         case 'Token': {
-            const apitoken = endpointAuth.parameters['apitoken'];
-            tl.setSecret(apitoken);
+            const apiToken = endpointAuth.parameters['apitoken'];
+            tl.setSecret(apiToken);
             if (!isInternalEndpoint) {
-                return { username: '', password: apitoken, email: '' };
+                return { username: '', password: apiToken, email: '' };
             }
-            return { username: 'VssToken', password: apitoken, email: 'VssEmail' };
+            return { username: 'VssToken', password: apiToken, email: 'VssEmail' };
         }
         default:
             throw new Error(tl.loc('Error_UnsupportedAuthScheme', endpointAuth.scheme));
@@ -109,18 +110,20 @@ function formatNpmrcAuthLines(nerfed: string, credentials: EndpointCredentials):
 // Probes the endpoint with an HTTP GET to check for x-tfs/x-vss response
 // headers, which indicate an Azure DevOps service.
 async function isEndpointInternal(endpointUrl: string): Promise<boolean> {
-    const httpModule = endpointUrl.startsWith('https') ? await import('https') : await import('http');
+    const httpModule = new URL(endpointUrl).protocol === 'https:' ? await import('https') : await import('http');
     const TIMEOUT_MS = 10000;
 
     return new Promise<boolean>((resolve) => {
-        const options: Record<string, any> = {
+        const options: RequestOptions = {
             headers: { 'X-TFS-FedAuthRedirect': 'Suppress' },
             timeout: TIMEOUT_MS
         };
 
         const proxy = tl.getHttpProxyConfiguration();
         if (proxy) {
-            options.agent = createHttpsProxyAgent(proxy.proxyUrl);
+            const proxyAgent = createHttpsProxyAgent(proxy.proxyUrl);
+            // Node accepts agents with addRequest even if they don't extend http.Agent.
+            options.agent = proxyAgent as typeof proxyAgent & Agent;
         }
 
         const req = httpModule.get(endpointUrl, options, (resp) => {

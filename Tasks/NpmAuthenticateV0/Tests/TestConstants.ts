@@ -4,12 +4,12 @@ import { AutoEnabledTempUserConfigTaskVariable } from '../constants';
 export const TestEnvVars = {
     tempUserConfigScenario: '__npmauth_tempUserConfigScenario__',
     tempUserConfigTestRoot: '__npmauth_tempUserConfigTestRoot__',
+    tempUserConfigEnabled: 'NPM_AUTHENTICATE_TEMP_USER_CONFIG',
     useTempUserConfig: '__npmauth_useTempUserConfig__',
     userSourcePath: '__npmauth_userSourcePath__',
     systemAccessToken: '__npmauth_systemAccessToken__',
     npmrcPath: '__npmauth_npmrcPath__',
     npmrcShouldExist: '__npmauth_npmrcShouldExist__',   // 'false' to simulate missing file
-    npmrcRegistries: '__npmauth_npmrcRegistries__',      // semicolon-separated registry URLs
     customEndpoint: '__npmauth_customEndpoint__',
     externalRegistryUrl: '__npmauth_externalRegistryUrl__',
     externalRegistryToken: '__npmauth_externalRegistryToken__',

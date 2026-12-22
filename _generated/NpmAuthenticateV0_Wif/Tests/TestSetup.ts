@@ -68,7 +68,7 @@ tr.registerMock('azure-pipelines-tasks-packaging-common/locationUtilities', {
 
 const throwTelemetryError = process.env[TestEnvVars.throwTelemetryError] === 'true';
 tr.registerMock('azure-pipelines-tasks-artifacts-common/telemetry', {
-    emitTelemetry: function (area: string, feature: string, data: any) {
+    emitTelemetry: function (area: string, feature: string, data: unknown) {
         if (throwTelemetryError) {
             throw new Error('Simulated telemetry error');
         }
@@ -112,7 +112,11 @@ tr.registerMock('azure-pipelines-tasks-artifacts-common/EntraWifUserServiceConne
 
 // Mock http/https for isEndpointInternal probe (returns non-Azure DevOps response)
 const mockHttpModule = {
-    get: function (_url: any, _options: any, callback: Function) {
+    get: function (
+        _url: string,
+        _options: unknown,
+        callback: (response: { rawHeaders?: string[]; resume(): void }) => void
+    ) {
         const mockResponse = {
             rawHeaders: ['Content-Type', 'application/json'],
             resume: function () {}
@@ -139,8 +143,7 @@ if (customEndpoint) {
                 auth: `${nerfDart}:_authToken=${extToken}`,
                 rawValues: [extToken]
             };
-        },
-        NpmrcCredential: {}
+        }
     });
 }
 

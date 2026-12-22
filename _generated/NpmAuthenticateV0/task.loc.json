@@ -10,7 +10,7 @@
   "version": {
     "Major": 0,
     "Minor": 285,
-    "Patch": 6
+    "Patch": 10
   },
   "runsOn": [
     "Agent",
@@ -87,7 +87,8 @@
         "SAVE_NPMRC_PATH",
         "NPM_AUTHENTICATE_TEMP_DIRECTORY",
         "EXISTING_ENDPOINTS",
-        "NPM_CONFIG_USERCONFIG"
+        "NPM_CONFIG_USERCONFIG",
+        "NPM_AUTHENTICATE_TEMP_USER_CONFIG"
       ]
     }
   },
@@ -146,7 +147,7 @@
     "Debug_EndpointProbeFailed": "ms-resource:loc.messages.Debug_EndpointProbeFailed"
   },
   "_buildConfigMapping": {
-    "Default": "0.285.6",
-    "wif_242": "0.285.7"
+    "Default": "0.285.10",
+    "wif_242": "0.285.11"
   }
 }

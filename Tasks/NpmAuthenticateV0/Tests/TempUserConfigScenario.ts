@@ -2,7 +2,8 @@ import assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as tl from 'azure-pipelines-task-lib/task';
-import { saveAndActivateTempUserConfig, tempUserConfigDirectoryName, TempUserConfigTelemetry } from '../npmTempUserConfig';
+import { saveAndActivateTempUserConfig, tempUserConfigDirectoryName } from '../npmTempUserConfig';
+import type { TempUserConfigTelemetry } from '../npmTempUserConfig';
 import { TestEnvVars } from './TestConstants';
 
 tl.setResourcePath(path.join(__dirname, '..', 'task.json'));

@@ -55,6 +55,18 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
             const workingFile = TestHelpers.createTempNpmrc(original);
             const generatedPath = path.join(root, 'npmAuthenticate-v0', '.npmrc');
             const plantedContents = 'registry=https://packages.example.com/\n';
+            const projectBackupRoot = failure ? TestHelpers.createTempDir('npm-user-project-') : '';
+            const projectBackupDirectory = failure
+                ? path.join(projectBackupRoot, 'npmAuthenticateBackup', 'backup')
+                : '';
+            if (failure) {
+                fs.mkdirSync(projectBackupDirectory, { recursive: true });
+                fs.writeFileSync(path.join(projectBackupDirectory, 'index.json'), JSON.stringify({
+                    nextId: 1,
+                    entries: { [workingFile]: 0 }
+                }));
+                fs.writeFileSync(path.join(projectBackupDirectory, '0'), original);
+            }
             if (failure) {
                 fs.mkdirSync(path.dirname(generatedPath), { mode: 0o700 });
                 fs.writeFileSync(generatedPath, plantedContents, { mode: 0o600 });
@@ -67,16 +79,23 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
                 [TestEnvVars.workloadIdentityServiceConnection]: TestData.wifServiceConnection,
                 [TestEnvVars.wifRegistryUrl]: registry,
                 [TestEnvVars.wifToken]: TestData.wifToken,
-                // A project-mode step's backup must survive a failing temporary-mode step.
-                ...(failure ? { NPM_AUTHENTICATE_TEMP_DIRECTORY: TestHelpers.createTempDir('npm-user-project-') } : {})
+                ...(failure ? {
+                    SAVE_NPMRC_PATH: projectBackupDirectory,
+                    NPM_AUTHENTICATE_TEMP_DIRECTORY: projectBackupRoot
+                } : {}),
+                ...(mode === 'automatic failure' ? { [TestEnvVars.tempUserConfigEnabled]: 'true' } : {}),
             });
             if (failure) {
                 TestHelpers.assertFailure(tr);
+                assert.deepStrictEqual(publishedVariable(tr.stdout, TestEnvVars.tempUserConfigEnabled), ['true']);
                 assert(tr.errorIssues.some(issue => issue.includes('loc_mock_Error_TempUserConfigUnrecognizedDirectory')),
                     `Expected the unrecognized directory error; got ${JSON.stringify(tr.errorIssues)}`);
                 assert.deepStrictEqual(publishedUserConfig(tr.stdout), []);
                 assert.deepStrictEqual(publishedVariable(tr.stdout, 'SAVE_NPMRC_PATH'), []);
                 assert.strictEqual(fs.readFileSync(generatedPath, 'utf8'), plantedContents);
+                assert.strictEqual(fs.readFileSync(path.join(projectBackupDirectory, '0'), 'utf8'), original);
+                assert(fs.existsSync(path.join(projectBackupDirectory, 'index.json')));
+                TestHelpers.assertOutputNotContains(tr, `rmRF ${projectBackupRoot}`);
             } else {
                 TestHelpers.assertSuccess(tr);
                 assert.deepStrictEqual(publishedUserConfig(tr.stdout), [generatedPath]);
@@ -89,6 +108,19 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
             assert.strictEqual(fs.readFileSync(source, 'utf8'), userContents);
         });
     }
+
+    it('publishes the temp-mode flag before working-file validation fails', async function () {
+        const root = TestHelpers.createTempDir('npm-user-validation-');
+        const tr = await TestHelpers.runTestWithEnv({
+            [TestEnvVars.npmrcPath]: path.join(root, 'invalid.txt'),
+            [TestEnvVars.useTempUserConfig]: 'true',
+            [TestEnvVars.tempUserConfigTestRoot]: root
+        });
+
+        TestHelpers.assertFailure(tr);
+        assert.deepStrictEqual(publishedVariable(tr.stdout, TestEnvVars.tempUserConfigEnabled), ['true']);
+        assert.deepStrictEqual(publishedUserConfig(tr.stdout), []);
+    });
 
     it('writes only auth for the selected WIF feed and preserves user mappings on reauthentication', async function () {
         const root = TestHelpers.createTempDir('npm-user-wif-');
@@ -119,6 +151,7 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
         const second = await TestHelpers.runTestWithEnv({
             ...env,
             [TestEnvVars.useTempUserConfig]: 'false',
+            [TestEnvVars.tempUserConfigEnabled]: 'true',
             [TestEnvVars.userSourcePath]: generatedPath,
             [TestEnvVars.wifToken]: nextToken
         });
@@ -130,6 +163,67 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
             userMapping, 'fetch-retries=4', `${authKey}=${nextToken}`
         ]);
         assert.strictEqual(fs.readFileSync(workingFile, 'utf8'), original);
+    });
+
+    it('recreates a deleted temp directory when the job flag keeps temp mode enabled', async function () {
+        const root = TestHelpers.createTempDir('npm-user-recreate-');
+        const registry = TestData.wifRegistryUrl;
+        const original = `registry=${registry}\n`;
+        const workingFile = TestHelpers.createTempNpmrc(original);
+        const env = {
+            [TestEnvVars.npmrcPath]: workingFile,
+            [TestEnvVars.tempUserConfigTestRoot]: root,
+            [TestEnvVars.workloadIdentityServiceConnection]: TestData.wifServiceConnection,
+            [TestEnvVars.wifRegistryUrl]: registry,
+            [TestEnvVars.wifToken]: TestData.wifToken
+        };
+        const generatedDirectory = path.join(root, 'npmAuthenticate-v0');
+        const generatedPath = path.join(generatedDirectory, '.npmrc');
+
+        const first = await TestHelpers.runTestWithEnv({
+            ...env,
+            [TestEnvVars.useTempUserConfig]: 'true'
+        });
+        TestHelpers.assertSuccess(first);
+        assert.deepStrictEqual(publishedVariable(first.stdout, TestEnvVars.tempUserConfigEnabled), ['true']);
+        fs.rmSync(generatedDirectory, { recursive: true, force: true });
+
+        const second = await TestHelpers.runTestWithEnv({
+            ...env,
+            [TestEnvVars.useTempUserConfig]: 'false',
+            [TestEnvVars.tempUserConfigEnabled]: 'true'
+        });
+        TestHelpers.assertSuccess(second);
+        TestHelpers.assertOutputContains(second, '"TempUserConfigAutoEnabled":true');
+        assert.deepStrictEqual(publishedUserConfig(second.stdout), [generatedPath]);
+        assert(fs.existsSync(generatedPath));
+        assert(fs.readFileSync(generatedPath, 'utf8').includes(`:_authToken=${TestData.wifToken}`));
+        assert.strictEqual(fs.readFileSync(workingFile, 'utf8'), original);
+        assert.deepStrictEqual(publishedVariable(second.stdout, 'SAVE_NPMRC_PATH'), []);
+    });
+
+    it('does not enable temp mode from a leftover directory without the job flag', async function () {
+        const root = TestHelpers.createTempDir('npm-user-leftover-');
+        const registry = TestData.wifRegistryUrl;
+        const original = `registry=${registry}\n`;
+        const workingFile = TestHelpers.createTempNpmrc(original);
+        const staleDirectory = path.join(root, 'npmAuthenticate-v0');
+        fs.mkdirSync(staleDirectory);
+        fs.writeFileSync(path.join(staleDirectory, '.job'), 'stale job marker');
+
+        const tr = await TestHelpers.runTestWithEnv({
+            [TestEnvVars.npmrcPath]: workingFile,
+            [TestEnvVars.useTempUserConfig]: 'false',
+            [TestEnvVars.tempUserConfigTestRoot]: root,
+            [TestEnvVars.workloadIdentityServiceConnection]: TestData.wifServiceConnection,
+            [TestEnvVars.wifRegistryUrl]: registry,
+            [TestEnvVars.wifToken]: TestData.wifToken
+        });
+
+        TestHelpers.assertSuccess(tr);
+        TestHelpers.assertNpmrcContains(workingFile, `:_authToken=${TestData.wifToken}`);
+        assert.deepStrictEqual(publishedUserConfig(tr.stdout), []);
+        assert.deepStrictEqual(publishedVariable(tr.stdout, TestEnvVars.tempUserConfigEnabled), []);
     });
 
     it('warns when switching from project mode and preserves cleanup for the project step', async function () {
@@ -164,7 +258,12 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
         assert.deepStrictEqual(publishedUserConfig(explicit.stdout), [generatedPath]);
         assert(fs.readFileSync(generatedPath, 'utf8').includes(`:_authToken=${tempToken}`));
 
-        const implicit = await TestHelpers.runTestWithEnv({ ...env, [TestEnvVars.useTempUserConfig]: 'false' });
+        assert.deepStrictEqual(publishedVariable(explicit.stdout, TestEnvVars.tempUserConfigEnabled), ['true']);
+        const implicit = await TestHelpers.runTestWithEnv({
+            ...env,
+            [TestEnvVars.useTempUserConfig]: 'false',
+            [TestEnvVars.tempUserConfigEnabled]: 'true'
+        });
         TestHelpers.assertSuccess(implicit);
         assert.deepStrictEqual(publishedUserConfig(implicit.stdout), [generatedPath]);
         assert.strictEqual(fs.readFileSync(workingFile, 'utf8'), injected);

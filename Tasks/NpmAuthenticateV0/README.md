@@ -25,9 +25,11 @@ to add user settings, including registry mappings. Later runs of the task in the
 same job attempt replace authentication only for the registry scopes they
 authenticate, preserving other settings and credentials.
 
-After a step enables temporary user configuration, later `npmAuthenticate`
-steps in the same job attempt use it even if `useTempUserConfig` is omitted or
-set to `false`. If a project-mode step ran first, the task warns: credentials
+After a step enables temporary user configuration, the task sets a non-secret
+job variable so later `npmAuthenticate` steps in the same job attempt keep using
+it even if `useTempUserConfig` is omitted or set to `false`, or the temporary
+directory is deleted. A leftover directory alone does not enable temporary
+mode. If a project-mode step ran first, the task warns: credentials
 already written to a project `.npmrc` can take precedence over temporary user
 credentials until post-job cleanup restores the project file. To avoid mixing
 modes, set `useTempUserConfig: true` on the first `npmAuthenticate` step (or on
@@ -37,8 +39,8 @@ job attempt; to return to default mode, authenticate in a separate job.
 The task records the job attempt and the identity of the `.npmrc` it creates in
 a `.job` file in the same directory. Later runs edit that file in place and fail
 if it was replaced, linked, or redirected, or if the directory belongs to another
-job attempt. If the file was deleted and only `.job` remains, the task recreates
-the directory and file as on first use.
+job attempt. If the directory was deleted, or the file was deleted and only
+`.job` remains, the task recreates the directory and file as on first use.
 
 On Linux and macOS, the task uses owner-only permissions (`0700` for the
 directory and `0600` for the file). On Windows, the task does not set or verify

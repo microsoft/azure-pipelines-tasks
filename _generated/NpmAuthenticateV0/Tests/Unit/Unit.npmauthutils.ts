@@ -2,15 +2,19 @@ import assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import * as tl from 'azure-pipelines-task-lib/task';
 import {
 	validateAndFilterRegistryUrls,
 	normalizeRegistry,
 	toNerfDart,
 	tryResolveFromEndpoints,
 	tryResolveFromLocalRegistries,
-	initializeBackupDirectory
+	initializeBackupDirectory,
+	getRegistriesFromNpmrc
 } from '../../npmauthutils';
-import { NpmrcCredential } from '../../npmrcCredential';
+import type { NpmrcCredential } from '../../npmrcCredential';
+
+tl.setResourcePath(path.join(__dirname, '..', '..', 'task.json'));
 
 describe('NpmAuthenticateV0 Unit - npmauthutils', function () {
 	describe('validateAndFilterRegistryUrls', function () {
@@ -52,6 +56,23 @@ describe('NpmAuthenticateV0 Unit - npmauthutils', function () {
 			const normalized = normalizeRegistry(input);
 
 			assert.strictEqual(normalized, input);
+		});
+	});
+
+	describe('getRegistriesFromNpmrc', function () {
+		it('skips registry settings with non-string values', function () {
+			const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-auth-registry-test-'));
+			const file = path.join(directory, '.npmrc');
+			try {
+				fs.writeFileSync(file, [
+					'registry[]=https://first.example/',
+					'registry[]=https://second.example/'
+				].join(os.EOL));
+
+				assert.deepStrictEqual(getRegistriesFromNpmrc(file, 'readOnly'), []);
+			} finally {
+				fs.rmSync(directory, { recursive: true, force: true });
+			}
 		});
 	});
 
