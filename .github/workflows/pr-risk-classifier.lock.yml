@@ -1,5 +1,5 @@
-# gh-aw-metadata: {"schema_version":"v4","frontmatter_hash":"31da25dfe19382c909b9fac2200cf46d64d2b52453bdd7f70599e7f6fe57d7cb","body_hash":"bb28b936305e157df2c94edb496cadf43ae83eadba84bdb5354e596047565d61","compiler_version":"v0.81.6","strict":true,"agent_id":"copilot","engine_versions":{"copilot":"1.0.65"}}
-# gh-aw-manifest: {"version":1,"secrets":["GH_AW_GITHUB_MCP_SERVER_TOKEN","GH_AW_GITHUB_TOKEN","GITHUB_TOKEN"],"actions":[{"repo":"actions/cache/restore","sha":"27d5ce7f107fe9357f9df03efb73ab90386fccae","version":"v5.0.5"},{"repo":"actions/cache/save","sha":"27d5ce7f107fe9357f9df03efb73ab90386fccae","version":"v5.0.5"},{"repo":"actions/checkout","sha":"11d5960a326750d5838078e36cf38b85af677262","version":"11d5960a326750d5838078e36cf38b85af677262"},{"repo":"actions/checkout","sha":"9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0","version":"v7.0.0"},{"repo":"actions/download-artifact","sha":"3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c","version":"v8.0.1"},{"repo":"actions/github-script","sha":"3a2844b7e9c422d3c10d287c895573f7108da1b3","version":"v9.0.0"},{"repo":"actions/github-script","sha":"f28e40c7f34bde8b3046d885e986cb6290c5673b","version":"f28e40c7f34bde8b3046d885e986cb6290c5673b"},{"repo":"actions/setup-node","sha":"48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e","version":"v6.4.0"},{"repo":"actions/upload-artifact","sha":"043fb46d1a93c77aae656e7c1c64a875d1fc6a0a","version":"v7.0.1"},{"repo":"github/gh-aw-actions/setup","sha":"ba6380cc6e5be5d21677bebe04d52fb48e3abec7","version":"v0.81.6"}],"containers":[{"image":"ghcr.io/github/gh-aw-firewall/agent:0.27.11","digest":"sha256:979723c628182da7729333f2208bb249fd25ddee579645cf9a3892d681a929c7","pinned_image":"ghcr.io/github/gh-aw-firewall/agent:0.27.11@sha256:979723c628182da7729333f2208bb249fd25ddee579645cf9a3892d681a929c7"},{"image":"ghcr.io/github/gh-aw-firewall/api-proxy:0.27.11","digest":"sha256:807e4831999b44513b0a66e5859d478dc4da7ae74ab1918cec967d513f95bf9d","pinned_image":"ghcr.io/github/gh-aw-firewall/api-proxy:0.27.11@sha256:807e4831999b44513b0a66e5859d478dc4da7ae74ab1918cec967d513f95bf9d"},{"image":"ghcr.io/github/gh-aw-firewall/cli-proxy:0.27.11"},{"image":"ghcr.io/github/gh-aw-firewall/squid:0.27.11","digest":"sha256:ff27ea0525ad953a6adee28a5fbe9d2e22be47dbec755c15767af4ea3f91df7d","pinned_image":"ghcr.io/github/gh-aw-firewall/squid:0.27.11@sha256:ff27ea0525ad953a6adee28a5fbe9d2e22be47dbec755c15767af4ea3f91df7d"},{"image":"ghcr.io/github/gh-aw-mcpg:v0.3.30","digest":"sha256:35625d1a2269b1238606078c879f59a91cffc4ac33eb54bf39c6418822c1a8be","pinned_image":"ghcr.io/github/gh-aw-mcpg:v0.3.30@sha256:35625d1a2269b1238606078c879f59a91cffc4ac33eb54bf39c6418822c1a8be"},{"image":"ghcr.io/github/gh-aw-node","digest":"sha256:529d02eb970b1161aa25c593a9c3df57fdfad5a8add328cb3b6eccef66f3183b","pinned_image":"ghcr.io/github/gh-aw-node@sha256:529d02eb970b1161aa25c593a9c3df57fdfad5a8add328cb3b6eccef66f3183b"},{"image":"ghcr.io/github/github-mcp-server:v1.4.0","digest":"sha256:2afb26356481d1a350e14544a6e160f7f7ec1561a1ea309b823665abf0309036","pinned_image":"ghcr.io/github/github-mcp-server:v1.4.0@sha256:2afb26356481d1a350e14544a6e160f7f7ec1561a1ea309b823665abf0309036"}]}
+# gh-aw-metadata: {"schema_version":"v4","frontmatter_hash":"47458423f8632e8fc9e222a724cd0151306fc6111a5ae3827410abf01760566f","body_hash":"bb28b936305e157df2c94edb496cadf43ae83eadba84bdb5354e596047565d61","compiler_version":"v0.81.6","strict":true,"agent_id":"copilot","engine_versions":{"copilot":"1.0.65"}}
+# gh-aw-manifest: {"version":1,"secrets":["GH_AW_GITHUB_MCP_SERVER_TOKEN","GH_AW_GITHUB_TOKEN","GITHUB_TOKEN"],"actions":[{"repo":"actions/cache/restore","sha":"27d5ce7f107fe9357f9df03efb73ab90386fccae","version":"v5.0.5"},{"repo":"actions/cache/save","sha":"27d5ce7f107fe9357f9df03efb73ab90386fccae","version":"v5.0.5"},{"repo":"actions/checkout","sha":"9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0","version":"v7.0.0"},{"repo":"actions/download-artifact","sha":"3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c","version":"v8.0.1"},{"repo":"actions/github-script","sha":"3a2844b7e9c422d3c10d287c895573f7108da1b3","version":"v9.0.0"},{"repo":"actions/github-script","sha":"f28e40c7f34bde8b3046d885e986cb6290c5673b","version":"f28e40c7f34bde8b3046d885e986cb6290c5673b"},{"repo":"actions/setup-node","sha":"48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e","version":"v6.4.0"},{"repo":"actions/upload-artifact","sha":"043fb46d1a93c77aae656e7c1c64a875d1fc6a0a","version":"v7.0.1"},{"repo":"github/gh-aw-actions/setup","sha":"ba6380cc6e5be5d21677bebe04d52fb48e3abec7","version":"v0.81.6"}],"containers":[{"image":"ghcr.io/github/gh-aw-firewall/agent:0.27.11","digest":"sha256:979723c628182da7729333f2208bb249fd25ddee579645cf9a3892d681a929c7","pinned_image":"ghcr.io/github/gh-aw-firewall/agent:0.27.11@sha256:979723c628182da7729333f2208bb249fd25ddee579645cf9a3892d681a929c7"},{"image":"ghcr.io/github/gh-aw-firewall/api-proxy:0.27.11","digest":"sha256:807e4831999b44513b0a66e5859d478dc4da7ae74ab1918cec967d513f95bf9d","pinned_image":"ghcr.io/github/gh-aw-firewall/api-proxy:0.27.11@sha256:807e4831999b44513b0a66e5859d478dc4da7ae74ab1918cec967d513f95bf9d"},{"image":"ghcr.io/github/gh-aw-firewall/cli-proxy:0.27.11"},{"image":"ghcr.io/github/gh-aw-firewall/squid:0.27.11","digest":"sha256:ff27ea0525ad953a6adee28a5fbe9d2e22be47dbec755c15767af4ea3f91df7d","pinned_image":"ghcr.io/github/gh-aw-firewall/squid:0.27.11@sha256:ff27ea0525ad953a6adee28a5fbe9d2e22be47dbec755c15767af4ea3f91df7d"},{"image":"ghcr.io/github/gh-aw-mcpg:v0.3.30","digest":"sha256:35625d1a2269b1238606078c879f59a91cffc4ac33eb54bf39c6418822c1a8be","pinned_image":"ghcr.io/github/gh-aw-mcpg:v0.3.30@sha256:35625d1a2269b1238606078c879f59a91cffc4ac33eb54bf39c6418822c1a8be"},{"image":"ghcr.io/github/gh-aw-node","digest":"sha256:529d02eb970b1161aa25c593a9c3df57fdfad5a8add328cb3b6eccef66f3183b","pinned_image":"ghcr.io/github/gh-aw-node@sha256:529d02eb970b1161aa25c593a9c3df57fdfad5a8add328cb3b6eccef66f3183b"},{"image":"ghcr.io/github/github-mcp-server:v1.4.0","digest":"sha256:2afb26356481d1a350e14544a6e160f7f7ec1561a1ea309b823665abf0309036","pinned_image":"ghcr.io/github/github-mcp-server:v1.4.0@sha256:2afb26356481d1a350e14544a6e160f7f7ec1561a1ea309b823665abf0309036"}]}
 # This file was automatically generated by gh-aw (v0.81.6). DO NOT EDIT. To debug this workflow, load the skill at https://github.com/github/gh-aw/blob/main/debug.md
 #
 #    ___                   _   _      
@@ -33,7 +33,6 @@
 # Custom actions used:
 #   - actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
 #   - actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-#   - actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # 11d5960a326750d5838078e36cf38b85af677262
 #   - actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 #   - actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
 #   - actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -67,19 +66,47 @@ on:
     - synchronize
     - ready_for_review
   # steps: # Steps injected into pre-activation job
-  # - name: Checkout trusted base revision
-    # uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-    # with:
-      # persist-credentials: false
-      # ref: ${{ github.event.pull_request.base.sha }}
-      # sparse-checkout: .github/workflows/prRisk.cjs
-      # sparse-checkout-cone-mode: false
   # - id: classify
     # name: Classify pull request
     # uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
     # with:
       # script: |
-        # const { classifyPullRequest } = require(`${process.env.GITHUB_WORKSPACE}/.github/workflows/prRisk.cjs`);
+        # const MAX_FILES = 5;
+        # const MAX_CHANGED_LINES = 200;
+        # // Keep this allowlist narrow; every other path requires human review.
+        # function isAllowedPath(file) {
+          # const name = file.filename;
+          # return (file.status === 'added' || file.status === 'modified') &&
+            # (/^README\.md$/i.test(name) ||
+              # /^docs\/.+\.md$/i.test(name) ||
+              # /^Tasks\/[^/]+\/Tests\/.+$/i.test(name));
+        # }
+        # // PR metadata and changed-file names come from GitHub's API; no PR code is run.
+        # function classifyPullRequest({ files, changedFiles, additions, deletions, draft, authorType, authorLogin }) {
+          # const reasons = [];
+          # if (draft) reasons.push('PR is a draft');
+          # if (authorType === 'Bot' || (authorLogin || '').endsWith('[bot]')) {
+            # reasons.push('PR is bot-authored');
+          # }
+          # if (!Array.isArray(files) || files.length === 0 || files.length !== changedFiles) {
+            # reasons.push('changed-file list is empty or incomplete');
+          # } else {
+            # if (files.length > MAX_FILES) reasons.push(`changes more than ${MAX_FILES} files`);
+            # if (files.some((file) => !isAllowedPath(file))) {
+              # reasons.push('changes files outside the documentation/test allowlist or deletes/renames files');
+            # }
+          # }
+          # const changedLines = additions + deletions;
+          # if (!Number.isInteger(additions) || !Number.isInteger(deletions) || changedLines > MAX_CHANGED_LINES) {
+            # reasons.push(`changes more than ${MAX_CHANGED_LINES} lines or has incomplete size data`);
+          # }
+          # return {
+            # candidate: reasons.length === 0,
+            # changedLines,
+            # reasons
+          # };
+        # }
+        # // Populate agent-facing outputs only after the fixed decision is computed.
         # const pr = context.payload.pull_request;
         # const { owner, repo } = context.repo;
         # const out = { has_work: 'false', decision: '', changed_lines: '0', reasons: '', files: '', copilot_review: '' };
@@ -1598,19 +1625,47 @@ jobs:
             setupGlobals(core, github, context, exec, io, getOctokit);
             const { main } = require('${{ runner.temp }}/gh-aw/actions/check_membership.cjs');
             await main();
-      - name: Checkout trusted base revision
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # 11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.base.sha }}
-          sparse-checkout: .github/workflows/prRisk.cjs
-          sparse-checkout-cone-mode: false
       - name: Classify pull request
         id: classify
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # f28e40c7f34bde8b3046d885e986cb6290c5673b
         with:
           script: |
-            const { classifyPullRequest } = require(`${process.env.GITHUB_WORKSPACE}/.github/workflows/prRisk.cjs`);
+            const MAX_FILES = 5;
+            const MAX_CHANGED_LINES = 200;
+            // Keep this allowlist narrow; every other path requires human review.
+            function isAllowedPath(file) {
+              const name = file.filename;
+              return (file.status === 'added' || file.status === 'modified') &&
+                (/^README\.md$/i.test(name) ||
+                  /^docs\/.+\.md$/i.test(name) ||
+                  /^Tasks\/[^/]+\/Tests\/.+$/i.test(name));
+            }
+            // PR metadata and changed-file names come from GitHub's API; no PR code is run.
+            function classifyPullRequest({ files, changedFiles, additions, deletions, draft, authorType, authorLogin }) {
+              const reasons = [];
+              if (draft) reasons.push('PR is a draft');
+              if (authorType === 'Bot' || (authorLogin || '').endsWith('[bot]')) {
+                reasons.push('PR is bot-authored');
+              }
+              if (!Array.isArray(files) || files.length === 0 || files.length !== changedFiles) {
+                reasons.push('changed-file list is empty or incomplete');
+              } else {
+                if (files.length > MAX_FILES) reasons.push(`changes more than ${MAX_FILES} files`);
+                if (files.some((file) => !isAllowedPath(file))) {
+                  reasons.push('changes files outside the documentation/test allowlist or deletes/renames files');
+                }
+              }
+              const changedLines = additions + deletions;
+              if (!Number.isInteger(additions) || !Number.isInteger(deletions) || changedLines > MAX_CHANGED_LINES) {
+                reasons.push(`changes more than ${MAX_CHANGED_LINES} lines or has incomplete size data`);
+              }
+              return {
+                candidate: reasons.length === 0,
+                changedLines,
+                reasons
+              };
+            }
+            // Populate agent-facing outputs only after the fixed decision is computed.
             const pr = context.payload.pull_request;
             const { owner, repo } = context.repo;
             const out = { has_work: 'false', decision: '', changed_lines: '0', reasons: '', files: '', copilot_review: '' };

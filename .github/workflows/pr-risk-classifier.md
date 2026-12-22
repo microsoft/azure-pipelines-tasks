@@ -16,9 +16,9 @@ description: >-
 # edit this .md and recompile after changes.
 #
 # SAFETY MODEL:
-#   * The DECISION is made by deterministic rules in prRisk.cjs (unit-tested in
-#     prRisk.test.cjs), in a read-only pre-activation step that checks out the
-#     trusted BASE revision. PR code is never checked out or executed.
+#   * The DECISION is made by deterministic rules embedded in this workflow
+#     (unit-tested by prRisk.test.cjs). The pre-activation step reads PR metadata
+#     only; it never checks out or executes PR code.
 #   * The agent only EXPLAINS the decision. It cannot change it, and its only
 #     write capability is one PR comment per run (older ones are hidden). There is no
 #     approve, label, or merge output, so an injected PR description or diff
@@ -38,20 +38,47 @@ on:
 
   # Read-only pre-activation: classify the PR and publish the result as outputs.
   steps:
-    - name: Checkout trusted base revision
-      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      with:
-        ref: ${{ github.event.pull_request.base.sha }}
-        persist-credentials: false
-        sparse-checkout: .github/workflows/prRisk.cjs
-        sparse-checkout-cone-mode: false
-
     - name: Classify pull request
       id: classify
       uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
       with:
         script: |
-          const { classifyPullRequest } = require(`${process.env.GITHUB_WORKSPACE}/.github/workflows/prRisk.cjs`);
+          const MAX_FILES = 5;
+          const MAX_CHANGED_LINES = 200;
+          // Keep this allowlist narrow; every other path requires human review.
+          function isAllowedPath(file) {
+            const name = file.filename;
+            return (file.status === 'added' || file.status === 'modified') &&
+              (/^README\.md$/i.test(name) ||
+                /^docs\/.+\.md$/i.test(name) ||
+                /^Tasks\/[^/]+\/Tests\/.+$/i.test(name));
+          }
+          // PR metadata and changed-file names come from GitHub's API; no PR code is run.
+          function classifyPullRequest({ files, changedFiles, additions, deletions, draft, authorType, authorLogin }) {
+            const reasons = [];
+            if (draft) reasons.push('PR is a draft');
+            if (authorType === 'Bot' || (authorLogin || '').endsWith('[bot]')) {
+              reasons.push('PR is bot-authored');
+            }
+            if (!Array.isArray(files) || files.length === 0 || files.length !== changedFiles) {
+              reasons.push('changed-file list is empty or incomplete');
+            } else {
+              if (files.length > MAX_FILES) reasons.push(`changes more than ${MAX_FILES} files`);
+              if (files.some((file) => !isAllowedPath(file))) {
+                reasons.push('changes files outside the documentation/test allowlist or deletes/renames files');
+              }
+            }
+            const changedLines = additions + deletions;
+            if (!Number.isInteger(additions) || !Number.isInteger(deletions) || changedLines > MAX_CHANGED_LINES) {
+              reasons.push(`changes more than ${MAX_CHANGED_LINES} lines or has incomplete size data`);
+            }
+            return {
+              candidate: reasons.length === 0,
+              changedLines,
+              reasons
+            };
+          }
+          // Populate agent-facing outputs only after the fixed decision is computed.
           const pr = context.payload.pull_request;
           const { owner, repo } = context.repo;
           const out = { has_work: 'false', decision: '', changed_lines: '0', reasons: '', files: '', copilot_review: '' };

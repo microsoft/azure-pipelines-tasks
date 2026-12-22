@@ -2,7 +2,32 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyPullRequest } = require('./prRisk.cjs');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const workflow = fs.readFileSync(path.join(__dirname, 'pr-risk-classifier.md'), 'utf8').replace(/\r\n/g, '\n');
+const scriptMarker = '        script: |\n';
+const scriptStart = workflow.indexOf(scriptMarker);
+assert.notEqual(scriptStart, -1, 'workflow should have a pre-activation script');
+const scriptLines = workflow.slice(scriptStart + scriptMarker.length).split(/\r?\n/);
+const script = [];
+for (const line of scriptLines) {
+    if (line.startsWith('          ')) {
+        script.push(line.slice(10));
+    } else if (line === '') {
+        script.push('');
+    } else {
+        break;
+    }
+}
+
+const source = script.join('\n');
+const classifierStart = source.indexOf('const MAX_FILES = 5;');
+const classifierEnd = source.indexOf('\nconst pr = context.payload.pull_request;', classifierStart);
+assert.ok(classifierStart >= 0 && classifierEnd > classifierStart, 'workflow should contain the tested classifier');
+const classifyPullRequest = new Function(
+    `${source.slice(classifierStart, classifierEnd)}\nreturn classifyPullRequest;`
+)();
 
 function classify(overrides = {}) {
     return classifyPullRequest({
