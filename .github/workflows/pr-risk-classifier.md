@@ -27,6 +27,10 @@ description: >-
 #     approval and does not affect the decision.
 # ---------------------------------------------------------------------------
 
+# Embed the prompt in the lock file so activation doesn't need this .md on the
+# base branch (it can't be there yet on the PR that adds or changes it).
+inlined-imports: true
+
 on:
   pull_request:
     branches: [master]
