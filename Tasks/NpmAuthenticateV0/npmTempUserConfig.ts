@@ -8,11 +8,6 @@ import { toNerfDart } from './npmauthutils';
 import { isFileIdentity } from './npmrcBackupManager';
 import type { FileIdentity } from './npmrcBackupManager';
 
-export interface TempUserConfigTelemetry {
-    // Set when the operating system denied a file operation.
-    accessDenied?: boolean;
-}
-
 export const tempUserConfigDirectoryName = 'npmAuthenticate-v0';
 const selectionVariable = 'NPM_CONFIG_USERCONFIG';
 const directoryMode = 0o700;
@@ -33,20 +28,32 @@ interface CheckedTempUserConfigFile {
 const authKeyNames = ['_auth', '_authToken', 'username', '_password', 'email', 'always-auth'];
 const authLinePattern = new RegExp(`^(//[^\\s=;#]+):(?:${authKeyNames.join('|')})=[^\\r\\n]*$`);
 
-function isAccessDenied(error: unknown): boolean {
-    return error instanceof Error && 'code' in error && (error.code === 'EACCES' || error.code === 'EPERM');
-}
-
-// TODO(Node10): Remove this compatibility helper after dropping the Node10 execution handlers.
-function lstatIfExists(file: string): fs.BigIntStats | undefined {
-    try {
-        return fs.lstatSync(file, { bigint: true });
-    } catch (error) {
-        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-            return undefined;
+// Create or update the temporary user config and select it for subsequent job steps.
+export function saveAndActivateTempUserConfig(credentials: NpmrcCredential[]): void {
+    const root = getAgentTempDirectory();
+    const jobKey = getJobKey();
+    // Validate generated credentials before changing the filesystem.
+    const initialContents = mergeTempUserConfig('', credentials);
+    // Resolve the agent-supplied root first, then reject redirection of the task-owned child.
+    const directory = path.join(fs.realpathSync(root), tempUserConfigDirectoryName);
+    const configPath = path.join(directory, configFileName);
+    let created = createTempUserConfigDirectory(directory, jobKey);
+    if (!created) {
+        verifyTempUserConfigDirectory(directory);
+        const marker = readJobMarker(directory, jobKey);
+        if (lstatIfExists(configPath)) {
+            updateTempUserConfig(configPath, credentials, marker.config);
+        } else {
+            resetTempUserConfigDirectory(directory, jobKey, configPath);
+            created = true;
         }
-        throw error;
     }
+    if (created) {
+        const identity = createTempUserConfig(configPath, initialContents);
+        writeJobMarker(directory, { job: jobKey, config: identity });
+    }
+    tl.setVariable(selectionVariable, path.join(root, tempUserConfigDirectoryName, configFileName));
+    tl.warning(tl.loc('Warning_TempUserConfigPrecedence'));
 }
 
 function getAgentTempDirectory(): string {
@@ -64,11 +71,6 @@ function getJobKey(): string {
         throw new Error(tl.loc('Error_TempUserConfigInvalidJob'));
     }
     return `${id.toLowerCase()}-${attempt}`;
-}
-
-function isOwnedByCurrentUser(stats: fs.Stats | fs.BigIntStats): boolean {
-    const uid = process.geteuid?.();
-    return uid === undefined || Number(stats.uid) === uid;
 }
 
 function verifyTempUserConfigDirectory(directory: string): void {
@@ -108,17 +110,17 @@ function readJobMarker(directory: string, jobKey: string): TempUserConfigMarker 
     if (file === undefined) {
         throw new Error(tl.loc('Error_TempUserConfigUnrecognizedDirectory', directory));
     }
-    let contents: string;
-    try {
-        contents = fs.readFileSync(file.handle, 'utf8');
-    } finally {
-        fs.closeSync(file.handle);
-    }
     let marker: unknown;
     try {
+        const contents = fs.readFileSync(file.handle, 'utf8');
         marker = JSON.parse(contents);
-    } catch {
-        marker = undefined;
+    } catch (error) {
+        if (error instanceof SyntaxError) {
+            throw new Error(tl.loc('Error_TempUserConfigUnrecognizedDirectory', directory));
+        }
+        throw error;
+    } finally {
+        fs.closeSync(file.handle);
     }
     if (!isTempUserConfigMarker(marker) || marker.job !== jobKey) {
         throw new Error(tl.loc('Error_TempUserConfigUnrecognizedDirectory', directory));
@@ -189,6 +191,39 @@ export function mergeTempUserConfig(contents: string, credentials: NpmrcCredenti
     return lines.join(os.EOL) + os.EOL;
 }
 
+function createTempUserConfig(configPath: string, contents: string): FileIdentity {
+    const handle = fs.openSync(configPath, 'wx', fileMode);
+    try {
+        if (process.platform !== 'win32') {
+            fs.fchmodSync(handle, fileMode);
+        }
+        writeThroughHandle(handle, Buffer.from(contents), configPath);
+        const stats = fs.fstatSync(handle, { bigint: true });
+        return { device: stats.dev.toString(), inode: stats.ino.toString() };
+    } finally {
+        fs.closeSync(handle);
+    }
+}
+
+function updateTempUserConfig(configPath: string, credentials: NpmrcCredential[], expected: FileIdentity | undefined): void {
+    const file = openTempUserConfigFile(configPath, fs.constants.O_RDWR);
+    if (file === undefined) {
+        throw new Error(tl.loc('Error_TempUserConfigReplacedFile', configPath));
+    }
+    try {
+        if (!expected || file.stats.dev.toString() !== expected.device || file.stats.ino.toString() !== expected.inode) {
+            throw new Error(tl.loc('Error_TempUserConfigReplacedFile', configPath));
+        }
+        const contents = Buffer.from(mergeTempUserConfig(fs.readFileSync(file.handle, 'utf8'), credentials));
+        if (process.platform !== 'win32') {
+            fs.fchmodSync(file.handle, fileMode);
+        }
+        writeThroughHandle(file.handle, contents, configPath);
+    } finally {
+        fs.closeSync(file.handle);
+    }
+}
+
 function openTempUserConfigFile(file: string, flags: number): CheckedTempUserConfigFile | undefined {
     const stats = lstatIfExists(file);
     if (!stats) {
@@ -225,71 +260,19 @@ function writeThroughHandle(handle: number, contents: Buffer, file: string): voi
     fs.ftruncateSync(handle, contents.length);
 }
 
-function createTempUserConfig(configPath: string, contents: string): FileIdentity {
-    const handle = fs.openSync(configPath, 'wx', fileMode);
+// TODO(Node10): Remove this compatibility helper after dropping the Node10 execution handlers.
+function lstatIfExists(file: string): fs.BigIntStats | undefined {
     try {
-        if (process.platform !== 'win32') {
-            fs.fchmodSync(handle, fileMode);
-        }
-        writeThroughHandle(handle, Buffer.from(contents), configPath);
-        const stats = fs.fstatSync(handle, { bigint: true });
-        return { device: stats.dev.toString(), inode: stats.ino.toString() };
-    } finally {
-        fs.closeSync(handle);
-    }
-}
-
-function updateTempUserConfig(configPath: string, credentials: NpmrcCredential[], expected: FileIdentity | undefined): void {
-    const file = openTempUserConfigFile(configPath, fs.constants.O_RDWR);
-    if (file === undefined) {
-        throw new Error(tl.loc('Error_TempUserConfigReplacedFile', configPath));
-    }
-    try {
-        if (!expected || file.stats.dev.toString() !== expected.device || file.stats.ino.toString() !== expected.inode) {
-            throw new Error(tl.loc('Error_TempUserConfigReplacedFile', configPath));
-        }
-        const contents = Buffer.from(mergeTempUserConfig(fs.readFileSync(file.handle, 'utf8'), credentials));
-        if (process.platform !== 'win32') {
-            fs.fchmodSync(file.handle, fileMode);
-        }
-        writeThroughHandle(file.handle, contents, configPath);
-    } finally {
-        fs.closeSync(file.handle);
-    }
-}
-
-// Create or update the temporary user config and select it for subsequent job steps.
-// Records operating system access denials in the telemetry object before rethrowing them.
-export function saveAndActivateTempUserConfig(credentials: NpmrcCredential[], telemetry: TempUserConfigTelemetry = {}): void {
-    const root = getAgentTempDirectory();
-    const jobKey = getJobKey();
-    // Validate generated credentials before changing the filesystem.
-    const initialContents = mergeTempUserConfig('', credentials);
-    try {
-        // Resolve the agent-supplied root first, then reject redirection of the task-owned child.
-        const directory = path.join(fs.realpathSync(root), tempUserConfigDirectoryName);
-        const configPath = path.join(directory, configFileName);
-        let created = createTempUserConfigDirectory(directory, jobKey);
-        if (!created) {
-            verifyTempUserConfigDirectory(directory);
-            const marker = readJobMarker(directory, jobKey);
-            if (lstatIfExists(configPath)) {
-                updateTempUserConfig(configPath, credentials, marker.config);
-            } else {
-                resetTempUserConfigDirectory(directory, jobKey, configPath);
-                created = true;
-            }
-        }
-        if (created) {
-            const identity = createTempUserConfig(configPath, initialContents);
-            writeJobMarker(directory, { job: jobKey, config: identity });
-        }
+        return fs.lstatSync(file, { bigint: true });
     } catch (error) {
-        if (isAccessDenied(error)) {
-            telemetry.accessDenied = true;
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+            return undefined;
         }
         throw error;
     }
-    tl.setVariable(selectionVariable, path.join(root, tempUserConfigDirectoryName, configFileName));
-    tl.warning(tl.loc('Warning_TempUserConfigPrecedence'));
+}
+
+function isOwnedByCurrentUser(stats: fs.Stats | fs.BigIntStats): boolean {
+    const uid = process.geteuid?.();
+    return uid === undefined || Number(stats.uid) === uid;
 }

@@ -14,23 +14,33 @@ import {
     TempUserConfigEnabledVariable
 } from './constants';
 import { saveAndActivateTempUserConfig } from './npmTempUserConfig';
-import type { TempUserConfigTelemetry } from './npmTempUserConfig';
 
-let internalFeedSuccessCount = 0;
-let externalFeedSuccessCount = 0;
-let federatedFeedAuthSuccessCount = 0;
-const tempUserConfigTelemetry: TempUserConfigTelemetry = {};
+interface NpmAuthenticateTelemetry {
+    internalFeedAuthCount: number;
+    externalFeedAuthCount: number;
+    federatedFeedAuthCount: number;
+    tempUserConfigAccessDenied?: true;
+    tempUserConfigAutoEnabled: boolean;
+    tempUserConfigMixedModes: boolean;
+}
+
+const telemetry: NpmAuthenticateTelemetry = {
+    internalFeedAuthCount: 0,
+    externalFeedAuthCount: 0,
+    federatedFeedAuthCount: 0,
+    tempUserConfigAutoEnabled: false,
+    tempUserConfigMixedModes: false
+};
 let useTempUserConfig = false;
-let tempUserConfigInheritedFromJob = false;
-let mixedModesDetected = false;
 
 async function main(): Promise<void> {
     npmauthutils.emitNpmConfigTelemetry(NpmConfigTelemetryPhase.Main);
     tl.setResourcePath(path.join(__dirname, 'task.json'));
     // Persist temp mode before other work so failures cannot make a later step fall back to project mode.
     const tempUserConfigRequestedByInput = tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig);
-    tempUserConfigInheritedFromJob = !tempUserConfigRequestedByInput
+    const tempUserConfigInheritedFromJob = !tempUserConfigRequestedByInput
         && tl.getVariable(TempUserConfigEnabledVariable) === 'true';
+    telemetry.tempUserConfigAutoEnabled = tempUserConfigInheritedFromJob;
     useTempUserConfig = tempUserConfigRequestedByInput || tempUserConfigInheritedFromJob;
     if (useTempUserConfig) {
         tl.setVariable(TempUserConfigEnabledVariable, 'true');
@@ -38,8 +48,8 @@ async function main(): Promise<void> {
     }
     // Path to user provided npmrc
     const npmrc = npmauthutils.validateNpmrcPath();
-    mixedModesDetected = useTempUserConfig && !!tl.getVariable('SAVE_NPMRC_PATH');
-    if (mixedModesDetected) {
+    telemetry.tempUserConfigMixedModes = useTempUserConfig && !!tl.getVariable('SAVE_NPMRC_PATH');
+    if (telemetry.tempUserConfigMixedModes) {
         tl.warning(tl.loc('Warning_TempUserConfigMixedModes'));
     }
     const previouslyAuthenticatedUrls = npmauthutils.getPreviouslyAuthenticatedUrls();
@@ -94,7 +104,7 @@ async function main(): Promise<void> {
             if (npmrcEntry) {
                 npmauthutils.writeRepositoryOutput(tl.loc("AddingEndpointCredentials", registryURL.host));
                 recordCredential(npmrcEntry);
-                externalFeedSuccessCount++;
+                telemetry.externalFeedAuthCount++;
                 continue;
             }
         }
@@ -108,14 +118,21 @@ async function main(): Promise<void> {
         if (npmrcEntry) {
             npmauthutils.writeRepositoryOutput(tl.loc("AddingLocalCredentials"));
             recordCredential(npmrcEntry);
-            internalFeedSuccessCount++;
+            telemetry.internalFeedAuthCount++;
             continue;
         }
 
         npmauthutils.writeRepositoryOutput(tl.loc("IgnoringRegistry", registryURL.host));
     }
     if (useTempUserConfig) {
-        saveAndActivateTempUserConfig(tempUserConfigCredentials, tempUserConfigTelemetry);
+        try {
+            saveAndActivateTempUserConfig(tempUserConfigCredentials);
+        } catch (error) {
+            if (error instanceof Error && 'code' in error && (error.code === 'EACCES' || error.code === 'EPERM')) {
+                telemetry.tempUserConfigAccessDenied = true;
+            }
+            throw error;
+        }
     }
 }
 
@@ -145,11 +162,11 @@ main().catch(error => {
     tl.setResult(tl.TaskResult.Failed, error);
 }).finally(() => {
     emitTelemetry("Packaging", "NpmAuthenticateV0", {
-        "InternalFeedAuthCount": internalFeedSuccessCount,
-        "ExternalFeedAuthCount": externalFeedSuccessCount,
-        "FederatedFeedAuthCount": federatedFeedAuthSuccessCount,
-        "TempUserConfigAccessDenied": tempUserConfigTelemetry.accessDenied,
-        "TempUserConfigAutoEnabled": tempUserConfigInheritedFromJob,
-        "TempUserConfigMixedModes": mixedModesDetected
+        "InternalFeedAuthCount": telemetry.internalFeedAuthCount,
+        "ExternalFeedAuthCount": telemetry.externalFeedAuthCount,
+        "FederatedFeedAuthCount": telemetry.federatedFeedAuthCount,
+        "TempUserConfigAccessDenied": telemetry.tempUserConfigAccessDenied,
+        "TempUserConfigAutoEnabled": telemetry.tempUserConfigAutoEnabled,
+        "TempUserConfigMixedModes": telemetry.tempUserConfigMixedModes
     });
 });

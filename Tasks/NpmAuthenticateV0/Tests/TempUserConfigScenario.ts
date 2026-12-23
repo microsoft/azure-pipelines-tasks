@@ -3,7 +3,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as tl from 'azure-pipelines-task-lib/task';
 import { saveAndActivateTempUserConfig, tempUserConfigDirectoryName } from '../npmTempUserConfig';
-import type { TempUserConfigTelemetry } from '../npmTempUserConfig';
 import { TestEnvVars } from './TestConstants';
 
 tl.setResourcePath(path.join(__dirname, '..', 'task.json'));
@@ -92,7 +91,6 @@ try {
             assert.strictEqual(fs.readFileSync(file, 'utf8').trim(), '//registry.example/feed/:_authToken=after-reset');
         } else {
             let expectedError: RegExp;
-            let expectedTelemetry: TempUserConfigTelemetry | undefined;
             switch (scenario) {
                 case 'sections':
                     fs.writeFileSync(file, '[section]\nkey=value\n');
@@ -139,7 +137,6 @@ try {
                     // Windows denies opening a read-only file for writing.
                     makeReadOnly(file);
                     expectedError = /EPERM|EACCES/;
-                    expectedTelemetry = { accessDenied: true };
                     break;
                 default:
                     throw new Error(`Unknown scenario: ${scenario}`);
@@ -149,11 +146,7 @@ try {
             const markerContents = fs.readFileSync(marker, 'utf8');
             process.env.NPM_CONFIG_USERCONFIG = originalPath;
             const updated = { url, auth: '//registry.example/feed/:_authToken=updated' };
-            const telemetry: TempUserConfigTelemetry = {};
-            assert.throws(() => saveAndActivateTempUserConfig([updated], telemetry), expectedError);
-            if (expectedTelemetry) {
-                assert.deepStrictEqual(telemetry, expectedTelemetry);
-            }
+            assert.throws(() => saveAndActivateTempUserConfig([updated]), expectedError);
             assert.strictEqual(readOptional(file), contents);
             assert.deepStrictEqual(fs.readdirSync(directory).sort(), entries);
             assert.strictEqual(fs.readFileSync(marker, 'utf8'), markerContents);

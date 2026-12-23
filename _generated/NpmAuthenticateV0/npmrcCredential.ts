@@ -1,5 +1,6 @@
 import * as os from 'os';
-import type { Agent, RequestOptions } from 'http';
+import * as http from 'http';
+import * as https from 'https';
 import * as tl from 'azure-pipelines-task-lib/task';
 import createHttpsProxyAgent from 'https-proxy-agent';
 
@@ -127,11 +128,11 @@ function buildEndpointCredentials(
 // Probes the endpoint with an HTTP GET to check for x-tfs/x-vss response
 // headers, which indicate an Azure DevOps service.
 async function isEndpointInternal(endpointUrl: string): Promise<boolean> {
-    const httpModule = new URL(endpointUrl).protocol === 'https:' ? await import('https') : await import('http');
+    const httpModule = new URL(endpointUrl).protocol === 'https:' ? https : http;
     const TIMEOUT_MS = 10000;
 
     return new Promise<boolean>((resolve) => {
-        const options: RequestOptions = {
+        const options: http.RequestOptions = {
             headers: { 'X-TFS-FedAuthRedirect': 'Suppress' },
             timeout: TIMEOUT_MS
         };
@@ -140,7 +141,7 @@ async function isEndpointInternal(endpointUrl: string): Promise<boolean> {
         if (proxy) {
             const proxyAgent = createHttpsProxyAgent(proxy.proxyUrl);
             // Node accepts agents with addRequest even if they don't extend http.Agent.
-            options.agent = proxyAgent as typeof proxyAgent & Agent;
+            options.agent = proxyAgent as typeof proxyAgent & http.Agent;
         }
 
         const req = httpModule.get(endpointUrl, options, (resp) => {

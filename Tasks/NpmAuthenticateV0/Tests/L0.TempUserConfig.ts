@@ -43,6 +43,32 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
         });
     }
 
+    if (process.platform === 'win32') {
+        it('reports access denied in task telemetry when the temp config cannot be updated', async function () {
+            const root = TestHelpers.createTempDir('npm-user-denied-');
+            const registry = `${TestData.collectionUri}_packaging/TempUserConfigFeed/npm/registry/`;
+            const env = {
+                [TestEnvVars.npmrcPath]: TestHelpers.createTempNpmrc(`registry=${registry}\n`),
+                [TestEnvVars.useTempUserConfig]: 'true',
+                [TestEnvVars.tempUserConfigTestRoot]: root
+            };
+            const config = path.join(root, 'npmAuthenticate-v0', '.npmrc');
+            const first = await TestHelpers.runTestWithEnv(env);
+            TestHelpers.assertSuccess(first);
+            TestHelpers.assertOutputNotContains(first, '"TempUserConfigAccessDenied"');
+
+            fs.chmodSync(config, 0o444);
+            try {
+                const denied = await TestHelpers.runTestWithEnv(env);
+                TestHelpers.assertFailure(denied);
+                assert(denied.errorIssues.some(issue => /EPERM|EACCES/.test(issue)));
+                TestHelpers.assertOutputContains(denied, '"TempUserConfigAccessDenied":true');
+            } finally {
+                fs.chmodSync(config, 0o600);
+            }
+        });
+    }
+
     for (const mode of ['opt-in success', 'opt-in failure', 'automatic failure']) {
         it(`keeps workingFile unchanged on ${mode}`, async function () {
             const failure = mode !== 'opt-in success';
