@@ -6,8 +6,6 @@ import createHttpsProxyAgent from 'https-proxy-agent';
 export interface NpmrcCredential {
     url: string;
     auth: string;
-    // Unencoded values inserted into auth, checked for line breaks before writing the temporary user config.
-    rawValues: readonly string[];
 }
 
 interface EndpointCredentials {
@@ -23,7 +21,6 @@ export async function resolveServiceEndpointCredential(
 ): Promise<NpmrcCredential> {
     const endpointAuth = getEndpointAuth(endpointId);
     const endpointUrl = getEndpointUrl(endpointId, normalizeRegistry);
-    const nerfed = toNerfDart(endpointUrl);
 
     // For Token auth, probe whether this is an Azure DevOps registry (basic auth)
     // or an external registry (bearer token).
@@ -32,13 +29,60 @@ export async function resolveServiceEndpointCredential(
         : false;
 
     const credentials = buildEndpointCredentials(endpointAuth, isInternalEndpoint);
-    const { auth, rawValues } = formatNpmrcAuthLines(nerfed, credentials);
 
-    if (credentials.password) {
-        tl.setSecret(credentials.password);
+    if (!credentials.username && credentials.password) {
+        return createTokenCredential(endpointUrl, credentials.password, toNerfDart, true);
     }
+    return createBasicCredential(endpointUrl, credentials.username, credentials.password, credentials.email, toNerfDart);
+}
 
-    return { url: endpointUrl, auth, rawValues };
+// Validate raw values in these factories before formatting so line breaks cannot inject .npmrc entries.
+export function createTokenCredential(
+    url: string,
+    token: string,
+    toNerfDart: (url: string) => string,
+    includeAlwaysAuth = false
+): NpmrcCredential {
+    const normalizedToken = normalizeSingleLineValue(token);
+    tl.setSecret(normalizedToken);
+    const nerfed = toNerfDart(url);
+    const auth = `${nerfed}:_authToken=${normalizedToken}`;
+    return { url, auth: includeAlwaysAuth ? `${auth}${os.EOL}${nerfed}:always-auth=true` : auth };
+}
+
+function createBasicCredential(
+    url: string,
+    username: string,
+    password: string,
+    email: string,
+    toNerfDart: (url: string) => string
+): NpmrcCredential {
+    const normalizedUsername = normalizeSingleLineValue(username);
+    const normalizedEmail = normalizeSingleLineValue(email);
+    const nerfed = toNerfDart(url);
+    const password64 = Buffer.from(password).toString('base64');
+    // The task library rejects multiline secrets. Mask each line without changing the encoded password.
+    for (const line of password.split(/[\r\n]+/)) {
+        if (line.trim()) {
+            tl.setSecret(line);
+        }
+    }
+    tl.setSecret(password64);
+    return {
+        url,
+        auth: `${nerfed}:username=${normalizedUsername}${os.EOL}`
+            + `${nerfed}:_password=${password64}${os.EOL}`
+            + `${nerfed}:email=${normalizedEmail}${os.EOL}`
+            + `${nerfed}:always-auth=true`
+    };
+}
+
+function normalizeSingleLineValue(value: string): string {
+    const normalizedValue = value.trimEnd();
+    if (/[\r\n]/.test(normalizedValue)) {
+        throw new Error(tl.loc('Error_InvalidNpmrcCredential'));
+    }
+    return normalizedValue;
 }
 
 function getEndpointAuth(endpointId: string): tl.EndpointAuthorization {
@@ -70,7 +114,6 @@ function buildEndpointCredentials(
         }
         case 'Token': {
             const apiToken = endpointAuth.parameters['apitoken'];
-            tl.setSecret(apiToken);
             if (!isInternalEndpoint) {
                 return { username: '', password: apiToken, email: '' };
             }
@@ -79,32 +122,6 @@ function buildEndpointCredentials(
         default:
             throw new Error(tl.loc('Error_UnsupportedAuthScheme', endpointAuth.scheme));
     }
-}
-
-function formatNpmrcAuthLines(nerfed: string, credentials: EndpointCredentials): Omit<NpmrcCredential, 'url'> {
-    const lineEnd = os.EOL;
-
-    // Bearer-style (external token)
-    if (!credentials.username && credentials.password) {
-        return {
-            auth: `${nerfed}:_authToken=${credentials.password}${lineEnd}`
-                + `${nerfed}:always-auth=true`,
-            rawValues: [credentials.password]
-        };
-    }
-
-    // Basic-style (username + base64 password)
-    const password64 = Buffer.from(credentials.password).toString('base64');
-    tl.setSecret(password64);
-
-    return {
-        auth: `${nerfed}:username=${credentials.username}${lineEnd}`
-            + `${nerfed}:_password=${password64}${lineEnd}`
-            + `${nerfed}:email=${credentials.email}${lineEnd}`
-            + `${nerfed}:always-auth=true`,
-        // The base64-encoded password cannot contain line breaks.
-        rawValues: [credentials.username, credentials.email]
-    };
 }
 
 // Probes the endpoint with an HTTP GET to check for x-tfs/x-vss response

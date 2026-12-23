@@ -3,7 +3,10 @@
 By default, `npmAuthenticate@0` adds credentials to `workingFile` and restores
 the original file post-job. Existing pipelines retain this behavior.
 
-Both modes share credential selection. Default mode retains its legacy
+Both modes share credential selection. The task trims trailing whitespace from
+tokens written as `_authToken`, usernames, and email values, and rejects any
+remaining line breaks in those values. Passwords are encoded without trimming.
+Default mode retains its legacy
 host/path substring matching and override warnings; temporary user config
 mode replaces only authentication settings at the exact normalized registry
 scope, preserving other scopes and non-authentication settings.
@@ -58,8 +61,9 @@ whether mixed modes were detected.
 
 The agent deletes the file when it cleans `Agent.TempDirectory` after the job's
 steps, including post-job steps, and again before the next job on that agent
-starts. The task therefore performs no post-job cleanup in this mode. If the
-agent is terminated abruptly, the file remains until the next job starts.
+starts. Steps that used temp mode skip post-job restoration of the project
+`.npmrc`; earlier project-mode steps still restore their backups. If the agent
+is terminated abruptly, the temporary file remains until the next job starts.
 
 On a Windows agent, with registry mappings in the project's `.npmrc`:
 

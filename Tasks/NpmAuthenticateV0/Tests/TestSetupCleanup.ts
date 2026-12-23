@@ -12,10 +12,6 @@ const npmrcPath = process.env[TestEnvVars.cleanupNpmrcPath] || '';
 if (npmrcPath) {
     tr.setInput('workingFile', npmrcPath);
 }
-if (process.env[TestEnvVars.useTempUserConfig] !== undefined) {
-    tr.setInput('useTempUserConfig', process.env[TestEnvVars.useTempUserConfig]);
-}
-
 const saveNpmrcPath = process.env[TestEnvVars.cleanupSaveNpmrcPath] || '';
 if (saveNpmrcPath) {
     process.env['SAVE_NPMRC_PATH'] = saveNpmrcPath;

@@ -4,7 +4,7 @@ import assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import { commandFromString } from 'azure-pipelines-task-lib/taskcommand';
-import { AutoEnabledTempUserConfigTaskVariable } from '../constants';
+import { SkipProjectNpmrcRestoreTaskVariable } from '../constants';
 import { NpmrcFileIdentityTaskVariable } from '../npmrcBackupManager';
 
 function publishedVariable(stdout: string, name: string): string[] {
@@ -204,6 +204,7 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
 
     it('does not enable temp mode from a leftover directory without the job flag', async function () {
         const root = TestHelpers.createTempDir('npm-user-leftover-');
+        const backup = TestHelpers.createTempDir('npm-user-backup-');
         const registry = TestData.wifRegistryUrl;
         const original = `registry=${registry}\n`;
         const workingFile = TestHelpers.createTempNpmrc(original);
@@ -215,6 +216,7 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
             [TestEnvVars.npmrcPath]: workingFile,
             [TestEnvVars.useTempUserConfig]: 'false',
             [TestEnvVars.tempUserConfigTestRoot]: root,
+            [TestEnvVars.saveNpmrcPath]: backup,
             [TestEnvVars.workloadIdentityServiceConnection]: TestData.wifServiceConnection,
             [TestEnvVars.wifRegistryUrl]: registry,
             [TestEnvVars.wifToken]: TestData.wifToken
@@ -273,21 +275,22 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
             .map(commandFromString)
             .find(command => command.properties.variable === name)?.message || '';
         const cleanupEnv = {
-            [TestEnvVars.useTempUserConfig]: 'false',
             [TestEnvVars.cleanupNpmrcPath]: workingFile,
             [TestEnvVars.cleanupSaveNpmrcPath]: backup
         };
-        const implicitCleanup = await TestHelpers.runTestWithEnv({
-            ...cleanupEnv,
-            [TestEnvVars.cleanupAutoEnabled]: taskVariable(implicit.stdout, AutoEnabledTempUserConfigTaskVariable)
-        }, 'TestSetupCleanup.js');
-        TestHelpers.assertSuccess(implicitCleanup);
-        TestHelpers.assertOutputNotContains(implicitCleanup, 'loc_mock_Warning_NpmrcIdentityUnavailable');
-        assert.strictEqual(fs.readFileSync(workingFile, 'utf8'), injected);
+        for (const tempRun of [explicit, implicit]) {
+            const tempCleanup = await TestHelpers.runTestWithEnv({
+                ...cleanupEnv,
+                [TestEnvVars.skipProjectNpmrcRestore]: taskVariable(tempRun.stdout, SkipProjectNpmrcRestoreTaskVariable)
+            }, 'TestSetupCleanup.js');
+            TestHelpers.assertSuccess(tempCleanup);
+            TestHelpers.assertOutputNotContains(tempCleanup, 'loc_mock_Warning_NpmrcIdentityUnavailable');
+            assert.strictEqual(fs.readFileSync(workingFile, 'utf8'), injected);
+        }
 
         const projectCleanup = await TestHelpers.runTestWithEnv({
             ...cleanupEnv,
-            [TestEnvVars.cleanupAutoEnabled]: '',
+            [TestEnvVars.skipProjectNpmrcRestore]: '',
             [`VSTS_TASKVARIABLE_${NpmrcFileIdentityTaskVariable}`]: taskVariable(project.stdout, NpmrcFileIdentityTaskVariable)
         }, 'TestSetupCleanup.js');
         TestHelpers.assertSuccess(projectCleanup);

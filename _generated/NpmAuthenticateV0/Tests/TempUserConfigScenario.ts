@@ -14,7 +14,7 @@ const file = path.join(directory, '.npmrc');
 const marker = path.join(directory, '.job');
 const scenario = process.env[TestEnvVars.tempUserConfigScenario];
 const url = 'https://registry.example/feed/';
-const first = { url, auth: '//registry.example/feed/:_authToken=first', rawValues: ['first'] };
+const first = { url, auth: '//registry.example/feed/:_authToken=first' };
 const invalidEntry = /single, valid npm setting/i;
 const originalUserContents = 'proxy=https://proxy.example/\n';
 
@@ -61,8 +61,8 @@ try {
             // Simulate a later editor changing the file in place.
             fs.appendFileSync(file, 'cache=/tmp/npm-cache\n');
             saveAndActivateTempUserConfig([
-                { url: 'https://second.example/', auth: '//second.example/:_authToken=second', rawValues: ['second'] },
-                { url, auth: '//registry.example/feed/:_authToken=latest', rawValues: ['latest'] }
+                { url: 'https://second.example/', auth: '//second.example/:_authToken=second' },
+                { url, auth: '//registry.example/feed/:_authToken=latest' }
             ]);
             const content = fs.readFileSync(file, 'utf8');
             assert.deepStrictEqual(content.trimEnd().split(/\r?\n/), [
@@ -75,7 +75,7 @@ try {
             }
 
             const invalidAuth = '//other.example/:_authToken=x';
-            assert.throws(() => saveAndActivateTempUserConfig([{ url, auth: invalidAuth, rawValues: ['x'] }]), invalidEntry);
+            assert.throws(() => saveAndActivateTempUserConfig([{ url, auth: invalidAuth }]), invalidEntry);
             assert.strictEqual(fs.readFileSync(file, 'utf8'), content);
 
             // A deleted file resets the directory as on first use.
@@ -88,7 +88,7 @@ try {
                 assert.strictEqual(fs.statSync(directory).mode & 0o777, 0o700);
                 assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
             }
-            saveAndActivateTempUserConfig([{ url, auth: '//registry.example/feed/:_authToken=after-reset', rawValues: ['after-reset'] }]);
+            saveAndActivateTempUserConfig([{ url, auth: '//registry.example/feed/:_authToken=after-reset' }]);
             assert.strictEqual(fs.readFileSync(file, 'utf8').trim(), '//registry.example/feed/:_authToken=after-reset');
         } else {
             let expectedError: RegExp;
@@ -148,7 +148,7 @@ try {
             const entries = fs.readdirSync(directory).sort();
             const markerContents = fs.readFileSync(marker, 'utf8');
             process.env.NPM_CONFIG_USERCONFIG = originalPath;
-            const updated = { url, auth: '//registry.example/feed/:_authToken=updated', rawValues: ['updated'] };
+            const updated = { url, auth: '//registry.example/feed/:_authToken=updated' };
             const telemetry: TempUserConfigTelemetry = {};
             assert.throws(() => saveAndActivateTempUserConfig([updated], telemetry), expectedError);
             if (expectedTelemetry) {

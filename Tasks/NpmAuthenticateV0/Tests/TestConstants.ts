@@ -1,4 +1,4 @@
-import { AutoEnabledTempUserConfigTaskVariable } from '../constants';
+import { SkipProjectNpmrcRestoreTaskVariable } from '../constants';
 
 // Test environment variable keys
 export const TestEnvVars = {
@@ -30,7 +30,7 @@ export const TestEnvVars = {
     cleanupNpmrcShouldExist: '__npmcleanup_npmrcShouldExist__',
     cleanupTempDirectory: '__npmcleanup_tempDirectory__',
     cleanupTempDirExists: '__npmcleanup_tempDirExists__',
-    cleanupAutoEnabled: `VSTS_TASKVARIABLE_${AutoEnabledTempUserConfigTaskVariable}`,
+    skipProjectNpmrcRestore: `VSTS_TASKVARIABLE_${SkipProjectNpmrcRestoreTaskVariable}`,
 
     // Endpoint credential tests
     endpointAuthScheme: '__npmauth_endpointAuthScheme__',    // 'Token' or 'UsernamePassword'

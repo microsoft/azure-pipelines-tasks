@@ -303,7 +303,7 @@ describe('NpmAuthenticate L0 - Cleanup', function () {
             [TestEnvVars.cleanupSaveNpmrcPath]: saveDir,
             [TestEnvVars.cleanupTempDirectory]: saveDir,
             [TestEnvVars.cleanupTempDirExists]: 'true',
-            [TestEnvVars.useTempUserConfig]: 'true'
+            [TestEnvVars.skipProjectNpmrcRestore]: 'true'
         }, 'TestSetupCleanup.js');
 
         TestHelpers.assertSuccess(tr);

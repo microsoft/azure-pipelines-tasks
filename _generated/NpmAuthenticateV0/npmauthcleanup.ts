@@ -8,8 +8,7 @@ async function run(): Promise<void> {
     emitNpmConfigTelemetry(constants.NpmConfigTelemetryPhase.PostJob);
     tl.setResourcePath(path.join(__dirname, 'task.json'));
     // Temporary-mode steps leave the checkout untouched; the agent deletes Agent.TempDirectory after the job.
-    if (tl.getBoolInput(constants.NpmAuthenticateTaskInput.UseTempUserConfig)
-        || tl.getTaskVariable(constants.AutoEnabledTempUserConfigTaskVariable) === 'true') {
+    if (tl.getTaskVariable(constants.SkipProjectNpmrcRestoreTaskVariable) === 'true') {
         return;
     }
     const backupDirectory = tl.getVariable('SAVE_NPMRC_PATH');

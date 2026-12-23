@@ -4,7 +4,7 @@ export const NpmAuthenticateTaskInput = {
     CustomEndpoint: 'customEndpoint'
 } as const;
 
-export const AutoEnabledTempUserConfigTaskVariable = 'NPM_AUTHENTICATE_AUTO_ENABLED_TEMP_USER_CONFIG';
+export const SkipProjectNpmrcRestoreTaskVariable = 'NPM_AUTHENTICATE_SKIP_PROJECT_NPMRC_RESTORE';
 export const TempUserConfigEnabledVariable = 'NPM_AUTHENTICATE_TEMP_USER_CONFIG';
 
 export enum NpmConfigState {

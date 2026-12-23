@@ -9,14 +9,15 @@ import { requireHttpsUrl } from "azure-pipelines-tasks-artifacts-common/webapi";
 import { verifyAzureArtifactsFeedUrl } from "azure-pipelines-tasks-artifacts-common/feedUrlUtils";
 import { getFederatedWorkloadIdentityCredentialsForFeed } from "azure-pipelines-tasks-artifacts-common/EntraWifUserServiceConnectionUtils";
 import { ProtocolType } from "azure-pipelines-tasks-artifacts-common/protocols";
+import { createTokenCredential } from './npmrcCredential';
 #endif
 import * as npmauthutils from './npmauthutils';
 import type { NpmrcCredential } from './npmrcCredential';
 import { NpmrcBackupManager, NpmrcFileIdentityTaskVariable } from './npmrcBackupManager';
 import {
-    AutoEnabledTempUserConfigTaskVariable,
     NpmAuthenticateTaskInput,
     NpmConfigTelemetryPhase,
+    SkipProjectNpmrcRestoreTaskVariable,
     TempUserConfigEnabledVariable
 } from './constants';
 import { saveAndActivateTempUserConfig } from './npmTempUserConfig';
@@ -27,22 +28,20 @@ let externalFeedSuccessCount = 0;
 let federatedFeedAuthSuccessCount = 0;
 const tempUserConfigTelemetry: TempUserConfigTelemetry = {};
 let useTempUserConfig = false;
-let autoEnabledTempUserConfig = false;
+let tempUserConfigInheritedFromJob = false;
 let mixedModesDetected = false;
 
 async function main(): Promise<void> {
     npmauthutils.emitNpmConfigTelemetry(NpmConfigTelemetryPhase.Main);
     tl.setResourcePath(path.join(__dirname, 'task.json'));
     // Persist temp mode before other work so failures cannot make a later step fall back to project mode.
-    const explicitlyEnabledTempUserConfig = tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig);
-    autoEnabledTempUserConfig = !explicitlyEnabledTempUserConfig
+    const tempUserConfigRequestedByInput = tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig);
+    tempUserConfigInheritedFromJob = !tempUserConfigRequestedByInput
         && tl.getVariable(TempUserConfigEnabledVariable) === 'true';
-    useTempUserConfig = explicitlyEnabledTempUserConfig || autoEnabledTempUserConfig;
+    useTempUserConfig = tempUserConfigRequestedByInput || tempUserConfigInheritedFromJob;
     if (useTempUserConfig) {
         tl.setVariable(TempUserConfigEnabledVariable, 'true');
-        if (autoEnabledTempUserConfig) {
-            tl.setTaskVariable(AutoEnabledTempUserConfigTaskVariable, 'true');
-        }
+        tl.setTaskVariable(SkipProjectNpmrcRestoreTaskVariable, 'true');
     }
     // Path to user provided npmrc
     const npmrc = npmauthutils.validateNpmrcPath();
@@ -74,14 +73,14 @@ async function main(): Promise<void> {
     const endpointRegistries = await npmauthutils.resolveEndpointRegistries(previouslyAuthenticatedUrls);
 
     const tempUserConfigCredentials: NpmrcCredential[] = [];
-    let recordCredential: (entry: NpmrcCredential, registryURL: URL) => void;
+    let recordCredential: (entry: NpmrcCredential) => void;
     if (useTempUserConfig) {
         recordCredential = entry => tempUserConfigCredentials.push(entry);
     } else {
         // Read the target .npmrc into memory for credential line replacement
         const npmrcFile = fs.readFileSync(npmrc, 'utf8').split(os.EOL);
         const addedRegistries: URL[] = [];
-        recordCredential = (entry, registryURL) => writeCredentialEntry(npmrc, npmrcFile, entry, registryURL, addedRegistries);
+        recordCredential = entry => writeCredentialEntry(npmrc, npmrcFile, entry, addedRegistries);
     }
 
 #if WIF
@@ -143,12 +142,8 @@ async function main(): Promise<void> {
             const registryDisplay = `${registryURL.origin}${registryURL.pathname}`;
             npmauthutils.writeRepositoryOutput(tl.loc("Info_AddingFederatedFeedAuth", entraWifServiceConnectionName, registryDisplay));
             npmauthutils.writeRepositoryOutput(tl.loc("AddingEndpointCredentials", entraWifServiceConnectionName));
-            const npmrcEntry: NpmrcCredential = {
-                url: registryUrlString,
-                auth: `${npmauthutils.toNerfDart(registryUrlString)}:_authToken=${accessToken}`,
-                rawValues: [accessToken]
-            };
-            recordCredential(npmrcEntry, registryURL);
+            const npmrcEntry = createTokenCredential(registryUrlString, accessToken, npmauthutils.toNerfDart);
+            recordCredential(npmrcEntry);
             federatedFeedAuthSuccessCount++;
             npmauthutils.writeRepositoryOutput(tl.loc("Info_SuccessAddingFederatedFeedAuth", registryDisplay));
             continue;
@@ -159,7 +154,7 @@ async function main(): Promise<void> {
             const npmrcEntry = npmauthutils.tryResolveFromEndpoints(registryUrlString, endpointRegistries);
             if (npmrcEntry) {
                 npmauthutils.writeRepositoryOutput(tl.loc("AddingEndpointCredentials", registryURL.host));
-                recordCredential(npmrcEntry, new URL(npmrcEntry.url));
+                recordCredential(npmrcEntry);
                 externalFeedSuccessCount++;
                 continue;
             }
@@ -173,7 +168,7 @@ async function main(): Promise<void> {
         );
         if (npmrcEntry) {
             npmauthutils.writeRepositoryOutput(tl.loc("AddingLocalCredentials"));
-            recordCredential(npmrcEntry, new URL(npmrcEntry.url));
+            recordCredential(npmrcEntry);
             internalFeedSuccessCount++;
             continue;
         }
@@ -190,9 +185,9 @@ function writeCredentialEntry(
     npmrcPath: string,
     npmrcFile: string[],
     entry: NpmrcCredential,
-    registryURL: URL,
     addedRegistries: URL[]
 ): void {
+    const registryURL = new URL(entry.url);
     addedRegistries.push(registryURL);
     npmauthutils.removeExistingCredentialEntries(npmrcPath, npmrcFile, registryURL, addedRegistries);
     tl.debug(tl.loc('AddingAuthRegistry', entry.url));
@@ -258,7 +253,7 @@ main().catch(error => {
         "ExternalFeedAuthCount": externalFeedSuccessCount,
         "FederatedFeedAuthCount": federatedFeedAuthSuccessCount,
         "TempUserConfigAccessDenied": tempUserConfigTelemetry.accessDenied,
-        "TempUserConfigAutoEnabled": autoEnabledTempUserConfig,
+        "TempUserConfigAutoEnabled": tempUserConfigInheritedFromJob,
         "TempUserConfigMixedModes": mixedModesDetected
     });
 });

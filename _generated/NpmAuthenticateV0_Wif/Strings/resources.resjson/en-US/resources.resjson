@@ -21,7 +21,7 @@
   "loc.messages.Error_TempUserConfigReplacedFile": "The temporary user npm config file %s is not the file this task created in the current job attempt. Edit the file in place, or delete it so the task can recreate it.",
   "loc.messages.Error_TempUserConfigResetBlocked": "The temporary user npm config file %s is missing, but directory %s contains other entries. Remove them, or start a new job.",
   "loc.messages.Error_TempUserConfigSections": "The temporary user npm config contains INI sections, which are not supported. Use `npm config set` to change user settings.",
-  "loc.messages.Error_TempUserConfigInvalidEntry": "Refusing to write an authentication entry that is not a single, valid npm setting for the authenticated registry.",
+  "loc.messages.Error_InvalidNpmrcCredential": "Refusing to write an authentication entry that is not a single, valid npm setting for the authenticated registry.",
   "loc.messages.Warning_TempUserConfigPrecedence": "Temporary user npm configuration is enabled. Project credentials take precedence, including expired credentials. Do not override NPM_CONFIG_USERCONFIG in later steps.",
   "loc.messages.Warning_TempUserConfigMixedModes": "An earlier npmAuthenticate step used project mode in this job. Any credentials it wrote to a project .npmrc can take precedence over temporary user credentials until post-job cleanup. Set useTempUserConfig: true on the first npmAuthenticate step (or all npmAuthenticate steps) to avoid mixing modes.",
   "loc.messages.FoundBuildCredentials": "Found build credentials",

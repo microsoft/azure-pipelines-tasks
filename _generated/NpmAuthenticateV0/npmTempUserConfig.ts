@@ -153,14 +153,10 @@ function resetTempUserConfigDirectory(directory: string, jobKey: string, configP
 }
 
 // Limit generated authentication to single-line auth settings scoped to the credential's registry.
-// Raw values are checked separately because a line break inside one can serialize to another valid same-scope line.
-function validateCredentialLines(lines: string[], rawValues: readonly string[], expectedScope: string): void {
-    if (rawValues.some(value => /[\r\n]/.test(value))) {
-        throw new Error(tl.loc('Error_TempUserConfigInvalidEntry'));
-    }
+function validateCredentialLines(lines: string[], expectedScope: string): void {
     const entries = lines.filter(line => line !== '');
     if (entries.length === 0 || entries.some(line => authLinePattern.exec(line)?.[1] !== expectedScope)) {
-        throw new Error(tl.loc('Error_TempUserConfigInvalidEntry'));
+        throw new Error(tl.loc('Error_InvalidNpmrcCredential'));
     }
 }
 
@@ -186,7 +182,7 @@ export function mergeTempUserConfig(contents: string, credentials: NpmrcCredenti
             expectedKeys.add(`${scopeWithoutTrailingSlash}:${authKey}`);
         }
         const authLines = credential.auth.split(/\r?\n/);
-        validateCredentialLines(authLines, credential.rawValues, scope);
+        validateCredentialLines(authLines, scope);
         lines = lines.filter(line => !isCredentialLineForScope(line, expectedKeys));
         lines.push(...authLines);
     }

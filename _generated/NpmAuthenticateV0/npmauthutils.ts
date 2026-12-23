@@ -10,7 +10,7 @@ import {
 } from './constants';
 import * as ini from 'ini';
 import * as pkgLocationUtils from 'azure-pipelines-tasks-packaging-common/locationUtilities';
-import { resolveServiceEndpointCredential } from './npmrcCredential';
+import { createTokenCredential, resolveServiceEndpointCredential } from './npmrcCredential';
 import type { NpmrcCredential } from './npmrcCredential';
 import { emitTelemetry } from 'azure-pipelines-tasks-artifacts-common/telemetry';
 
@@ -228,16 +228,10 @@ export function resolveInternalFeedCredentials(
     tl.debug(tl.loc('FoundLocalRegistries', localRegistries.length));
 
     return localRegistries.map(registryUrl => {
-        const nerfed = toNerfDart(registryUrl);
         // SYSTEMVSSCONNECTION is always OAuth — throws if missing.
         const accessToken = tl.getEndpointAuthorizationParameter('SYSTEMVSSCONNECTION', 'AccessToken', false);
-        tl.setSecret(accessToken);
         tl.debug(tl.loc('FoundBuildCredentials'));
-        return {
-            url: registryUrl,
-            auth: `${nerfed}:_authToken=${accessToken}`,
-            rawValues: [accessToken]
-        };
+        return createTokenCredential(registryUrl, accessToken, toNerfDart);
     });
 }
 

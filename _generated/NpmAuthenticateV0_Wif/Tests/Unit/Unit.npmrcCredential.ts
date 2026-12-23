@@ -1,7 +1,8 @@
 import assert from 'assert';
+import * as os from 'os';
 import * as path from 'path';
 import * as tl from 'azure-pipelines-task-lib/task';
-import { resolveServiceEndpointCredential } from '../../npmrcCredential';
+import { createTokenCredential, resolveServiceEndpointCredential } from '../../npmrcCredential';
 import { normalizeRegistry, toNerfDart } from '../../npmauthutils';
 
 describe('NpmAuthenticateV0 Unit - npmrcCredential', function () {
@@ -16,6 +17,13 @@ describe('NpmAuthenticateV0 Unit - npmrcCredential', function () {
     afterEach(function () {
         (tl as any).getEndpointAuthorization = originalGetEndpointAuthorization;
         (tl as any).getEndpointUrl = originalGetEndpointUrl;
+    });
+
+    it('rejects leading and embedded line breaks in a token', function () {
+        const url = 'https://registry.example.com/npm/';
+        for (const token of ['\ntoken', 'to\rken', 'to\nken']) {
+            assert.throws(() => createTokenCredential(url, token, toNerfDart), /single, valid npm setting/i);
+        }
     });
 
     it('throws when endpoint auth is missing', async () => {
@@ -66,12 +74,13 @@ describe('NpmAuthenticateV0 Unit - npmrcCredential', function () {
         }
     });
 
-    it('formats UsernamePassword credentials as basic auth lines', async () => {
+    it('trims the username and email but preserves every password byte in basic auth', async () => {
+        const password = 'mypassword \r\n';
         (tl as any).getEndpointAuthorization = () => ({
             scheme: 'UsernamePassword',
             parameters: {
-                username: 'myuser',
-                password: 'mypassword'
+                username: 'myuser \r\n',
+                password
             }
         });
         (tl as any).getEndpointUrl = () => 'https://registry.example.com/npm';
@@ -79,9 +88,23 @@ describe('NpmAuthenticateV0 Unit - npmrcCredential', function () {
         const credential = await resolveServiceEndpointCredential(endpointId, normalizeRegistry, toNerfDart);
 
         assert.strictEqual(credential.url, 'https://registry.example.com/npm/');
-        assert(credential.auth.includes('username=myuser'));
-        assert(credential.auth.includes(':_password='));
-        assert(credential.auth.includes('email=myuser'));
-        assert(credential.auth.includes('always-auth=true'));
+        const scope = '//registry.example.com/npm/';
+        assert.deepStrictEqual(credential.auth.split(os.EOL), [
+            `${scope}:username=myuser`,
+            `${scope}:_password=${Buffer.from(password).toString('base64')}`,
+            `${scope}:email=myuser`,
+            `${scope}:always-auth=true`
+        ]);
+    });
+
+    it('rejects embedded line breaks in a basic-auth username', async () => {
+        (tl as any).getEndpointAuthorization = () => ({
+            scheme: 'UsernamePassword',
+            parameters: { username: 'my\nuser', password: 'mypassword' }
+        });
+        (tl as any).getEndpointUrl = () => 'https://registry.example.com/npm';
+
+        await assert.rejects(resolveServiceEndpointCredential(endpointId, normalizeRegistry, toNerfDart),
+            /single, valid npm setting/i);
     });
 });

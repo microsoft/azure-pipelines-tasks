@@ -135,13 +135,14 @@ const extToken = process.env[TestEnvVars.externalRegistryToken] || '';
 const customEndpoint = process.env[TestEnvVars.customEndpoint] || '';
 
 if (customEndpoint) {
+    const credentials: typeof import('../npmrcCredential') = require('../npmrcCredential');
     tr.registerMock('./npmrcCredential', {
+        ...credentials,
         resolveServiceEndpointCredential: async function () {
             const nerfDart = extUrl.replace(/^https?:/, '');
             return {
                 url: extUrl,
-                auth: `${nerfDart}:_authToken=${extToken}`,
-                rawValues: [extToken]
+                auth: `${nerfDart}:_authToken=${extToken}`
             };
         }
     });
