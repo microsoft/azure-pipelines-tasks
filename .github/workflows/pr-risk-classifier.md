@@ -4,8 +4,9 @@ name: PR Risk Classifier (shadow mode)
 description: >-
   Classifies each pull request into "low-risk candidate" or "normal human
   review" with deterministic rules, then posts one comment that states the
-  decision and explains why. Shadow mode only: it never approves, labels, or
-  merges pull requests.
+  decision and explains why. Each PR gets a matching risk:low-candidate or
+  risk:normal-review label. Shadow mode only: it never approves or merges pull
+  requests.
 
 # ---------------------------------------------------------------------------
 # NOTES
@@ -19,10 +20,13 @@ description: >-
 #   * The DECISION is made by deterministic rules embedded in this workflow
 #     (unit-tested by prRisk.test.cjs). The pre-activation step reads PR metadata
 #     only; it never checks out or executes PR code.
+#   * The risk label is applied by the deterministic apply-risk-label job from
+#     the pre-activation decision, never by the agent. It only adds or removes
+#     the two risk:* labels.
 #   * The agent only EXPLAINS the decision. It cannot change it, and its only
 #     write capability is one PR comment per run (older ones are hidden). There is no
 #     approve, label, or merge output, so an injected PR description or diff
-#     cannot approve or merge anything.
+#     cannot approve, relabel, or merge anything.
 #   * Copilot code review status is reported for information only; it is not an
 #     approval and does not affect the decision.
 # ---------------------------------------------------------------------------
@@ -160,6 +164,49 @@ jobs:
       files: ${{ steps.classify.outputs.files }}
       copilot_review: ${{ steps.classify.outputs.copilot_review }}
 
+  # Deterministic labeling: maps the pre-activation decision to exactly one
+  # risk label and removes the other. Never reads agent output.
+  apply-risk-label:
+    needs: pre_activation
+    if: needs.pre_activation.outputs.has_work == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+    outputs:
+      output: ${{ steps.label.outputs.label }}
+    steps:
+      - name: Apply risk label
+        id: label
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          DECISION: ${{ needs.pre_activation.outputs.decision }}
+        with:
+          script: |
+            const LABELS = {
+              'Low-risk candidate': { name: 'risk:low-candidate', color: '0e8a16', description: 'PR risk classifier (shadow): small docs/test-only change' },
+              'Normal human review': { name: 'risk:normal-review', color: 'fbca04', description: 'PR risk classifier (shadow): needs normal human review' },
+            };
+            const wanted = LABELS[process.env.DECISION];
+            if (!wanted) {
+              core.setFailed(`Unexpected decision: ${process.env.DECISION}`);
+              return;
+            }
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const ignore404 = (error) => { if (error.status !== 404) throw error; };
+            for (const label of Object.values(LABELS)) {
+              if (label === wanted) continue;
+              await github.rest.issues.removeLabel({ owner, repo, issue_number, name: label.name }).catch(ignore404);
+            }
+            await github.rest.issues.getLabel({ owner, repo, name: wanted.name }).catch(async (error) => {
+              ignore404(error);
+              await github.rest.issues.createLabel({ owner, repo, ...wanted });
+            });
+            await github.rest.issues.addLabels({ owner, repo, issue_number, labels: [wanted.name] });
+            core.setOutput('label', wanted.name);
+            core.info(`PR #${issue_number}: ${wanted.name}`);
+
 safe-outputs:
   # The agent's ONLY capability is one explanatory comment on the triggering
   # PR; earlier comments from this workflow are hidden as outdated. No
@@ -233,8 +280,8 @@ Anything else goes to **Normal human review**.
    based on which files triggered human review.>
 
    _Copilot review: <the Copilot review line above>._
-   _Shadow mode: this comment does not approve, label, or merge the PR. Copilot
-   review is not an approval._
+   _Shadow mode: the risk label is informational; nothing is approved or
+   merged automatically. Copilot review is not an approval._
    ```
 
 ## Rules for you
