@@ -33,6 +33,11 @@ export const goodAnswers: TaskLibAnswers = {
       'stderr': '',
       'code': 0
     },
+    [`powershell.exe -NoLogo -Sta -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -Command & \'${path.resolve(__dirname, '..', 'Invoke-Robocopy.ps1')}\' -Source \'C:\\bin\\release\' -Target \'\\\\UNCShare\\subdir\\nested\\drop\' -ParallelCount 1`]: {
+      'stdout': 'test stdout from robocopy (nested target)',
+      'stderr': '',
+      'code': 0
+    },
     [`powershell.exe -NoLogo -Sta -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -Command & \'${path.resolve(__dirname, '..', 'Invoke-Robocopy.ps1')}\' -Source \'C:\\bin\\release\\.\' -Target \'\\\\UNCShare\\subdir\\drop\' -ParallelCount 1`]: {
       'stdout': 'test stdout from robocopy (source with trailing slash)',
       'stderr': '',

@@ -49,6 +49,37 @@ let pathToRobocopyPSString = (filePath: string) => {
     return `'${result}'`;
 }
 
+const emptyOrDotsAndSpaces = /^[. ]*$/;
+const forbiddenArtifactNameChars = /[<>:"\/\\|?*\x00-\x1f]/g;
+
+function isValidArtifactName(artifactName: string): boolean {
+    return !emptyOrDotsAndSpaces.test(artifactName) && !artifactName.match(forbiddenArtifactNameChars);
+}
+
+// Reports each offending character once: the whole name when it is empty or only dots/spaces, otherwise only forbidden characters.
+function getInvalidCharacters(artifactName: string): string {
+    const invalid = emptyOrDotsAndSpaces.test(artifactName)
+        ? artifactName
+        : (artifactName.match(forbiddenArtifactNameChars) || []).join('');
+    return Array.from(new Set(invalid)).join('');
+}
+
+// Uses the same area, feature and properties as the agent's artifact name validation telemetry so both can be queried together.
+function publishArtifactNameValidationTelemetry(artifactName: string, enforcementEnabled: boolean): void {
+    try {
+        tl.command('telemetry.publish', { area: 'AzurePipelinesAgent', feature: 'ArtifactNameValidation' }, JSON.stringify({
+            TaskName: 'PublishBuildArtifacts@1',
+            Outcome: 'Invalid',
+            InvalidCharacters: getInvalidCharacters(artifactName),
+            EnforcementEnabled: enforcementEnabled ? 'True' : 'False',
+            PlanId: tl.getVariable('System.PlanId') || '',
+            JobId: tl.getVariable('System.JobId') || ''
+        }));
+    } catch (err) {
+        tl.debug(`Unable to publish artifact name validation telemetry: ${err}`);
+    }
+}
+
 /**
  * Creates plain (not compressed) tar archive from files located in `filesPath`.
  * `filesPath` input may contain a file or a folder with files.
@@ -123,9 +154,6 @@ async function run() {
         if (enableBuildArtifactsPlusSignWorkaround)
             artifactName = artifactName.replace(/\+/g, ' ');
 
-        // pathToUpload is an actual folder or file that will get uploaded
-        const pathToUpload: string = getPathToUploadAndCreateTarIfNeeded(pathToPublish, shouldStoreAsTar, artifactName);
-
         let artifactType: string = tl.getInput('ArtifactType', true);
 
 
@@ -137,6 +165,23 @@ async function run() {
 
 
         artifactType = artifactType.toLowerCase();
+        if (artifactType === 'filepath' || shouldStoreAsTar) {
+            const enableArtifactNameValidation = tl.getPipelineFeature('EnableArtifactNameValidation');
+            const enableArtifactNameValidationTelemetry = tl.getPipelineFeature('EnableArtifactNameValidationTelemetry');
+            if ((enableArtifactNameValidation || enableArtifactNameValidationTelemetry) && !isValidArtifactName(artifactName)) {
+                if (enableArtifactNameValidationTelemetry) {
+                    publishArtifactNameValidationTelemetry(artifactName, enableArtifactNameValidation);
+                }
+
+                if (enableArtifactNameValidation) {
+                    throw new Error(`Invalid artifact name '${artifactName}'.`);
+                }
+            }
+        }
+
+        // pathToUpload is an actual folder or file that will get uploaded
+        const pathToUpload: string = getPathToUploadAndCreateTarIfNeeded(pathToPublish, shouldStoreAsTar, artifactName);
+
         let data = {
             artifacttype: artifactType,
             artifactname: artifactName
@@ -160,7 +205,7 @@ async function run() {
         }
         else if (artifactType === "filepath") {
             let targetPath: string = tl.getInput('TargetPath', true);
-            let artifactPath: string = path.join(targetPath, artifactName);
+            const artifactPath = path.join(targetPath, artifactName);
             data['artifactlocation'] = targetPath; // artifactlocation for back compat with old xplat agent
 
             if (os.platform() == 'win32') {
