@@ -205,25 +205,23 @@ extends:
         - template: /ci/courtesy-push-steps.yml@self
       
       # GitHub Release
-      - job: github_release
-        displayName: Create GitHub Release
-        timeoutInMinutes: 60
-        pool:
-          name: 1ES-ABTT-Shared-Pool
-          image: abtt-windows-2025
-          os: windows
-        dependsOn:
-        - courtesy_push
-        variables:
-          courtesy_push_pr_id: $[dependencies.courtesy_push.outputs['createCourtesyPushPR.PR_ID']]
-          courtesy_push_pr_link: $[dependencies.courtesy_push.outputs['createCourtesyPushPR.PR_LINK']]
-        condition: |
-          and(
-            succeeded(),
-            eq(variables['build.reason'], 'Manual'),
-            eq(variables['tasksSkipPublish'], 'false')
-          )
-        templateContext:
-          outputs: []
-        steps:
-        - template: /ci/github-release.yml@self
+      # Excluded runs must not resolve the variable group or the service connection.
+      - ${{ if and(eq(variables['Build.Reason'], 'Manual'), eq(variables['Build.SourceBranch'], 'refs/heads/master'), not(parameters.skip_publish)) }}:
+        - job: github_release
+          displayName: Create GitHub Release
+          timeoutInMinutes: 60
+          pool:
+            name: 1ES-ABTT-Shared-Pool
+            image: abtt-windows-2025
+            os: windows
+          dependsOn:
+          - courtesy_push
+          variables:
+          - group: ADOTA-GitHub-Release-App
+          condition: and(succeeded(), eq(variables['COURTESY_PUSH'], 'true'))
+          templateContext:
+            outputs: []
+          steps:
+          - template: /ci/github-release.yml@self
+            parameters:
+              dryRun: ${{ parameters.dryRun }}
