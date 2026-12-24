@@ -1,3 +1,4 @@
+import './L0Retry';
 import assert = require('assert');
 import path = require('path');
 import * as ttm from 'azure-pipelines-task-lib/mock-test';
