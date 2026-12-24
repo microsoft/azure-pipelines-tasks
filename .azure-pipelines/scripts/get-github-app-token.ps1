@@ -33,14 +33,24 @@ if ($LASTEXITCODE -ne 0 -or -not $vaultToken) {
     throw 'Could not get an Azure Key Vault access token for the release service connection.'
 }
 Write-Host "##vso[task.setsecret]$vaultToken"
+
+# Resolve the current key once so the sign request targets that exact version.
+$vaultHeaders = @{ Authorization = "Bearer $vaultToken" }
+$keyUri = "https://$vaultName.vault.azure.net/keys/$keyName"
+$key = Invoke-RestMethod -Method Get -Uri "${keyUri}?api-version=7.4" -Headers $vaultHeaders
+$keyVersion = ($key.key.kid -split '/')[-1]
+if (-not $keyVersion -or $key.attributes.enabled -eq $false) {
+    throw 'The Key Vault signing key has no enabled current version.'
+}
 $signature = Invoke-RestMethod -Method Post `
-    -Uri "https://$vaultName.vault.azure.net/keys/$keyName/sign?api-version=7.4" `
-    -Headers @{ Authorization = "Bearer $vaultToken" } `
+    -Uri "$keyUri/$keyVersion/sign?api-version=7.4" `
+    -Headers $vaultHeaders `
     -ContentType 'application/json' `
     -Body (@{ alg = 'RS256'; value = (ConvertTo-Base64Url $digest) } | ConvertTo-Json)
 if (-not $signature.value) {
     throw 'Key Vault returned no signature for the GitHub App JWT.'
 }
+Write-Host "Signed the GitHub App JWT with Key Vault key version $keyVersion."
 $jwt = "$header.$payload.$($signature.value)"
 Write-Host "##vso[task.setsecret]$jwt"
 
