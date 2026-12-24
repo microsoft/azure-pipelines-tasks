@@ -20,7 +20,7 @@
   "version": {
     "Major": 3,
     "Minor": 285,
-    "Patch": 0
+    "Patch": 3
   },
   "minimumAgentVersion": "2.0.0",
   "instanceNameFormat": "Azure CLI $(scriptPath)",
@@ -225,15 +225,15 @@
     }
   ],
   "execution": {
-    "Node10": {
-      "target": "azureclitask.js",
-      "argumentFormat": ""
-    },
     "Node16": {
       "target": "azureclitask.js",
       "argumentFormat": ""
     },
     "Node20_1": {
+      "target": "azureclitask.js",
+      "argumentFormat": ""
+    },
+    "Node24": {
       "target": "azureclitask.js",
       "argumentFormat": ""
     }
