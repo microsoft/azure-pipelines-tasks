@@ -1,6 +1,14 @@
 {
   "inputs": [
     {
+      "name": "useTempUserConfig",
+      "label": "ms-resource:loc.input.label.useTempUserConfig",
+      "helpMarkDown": "ms-resource:loc.input.help.useTempUserConfig",
+      "type": "boolean",
+      "defaultValue": "false",
+      "required": false
+    },
+    {
       "name": "workloadIdentityServiceConnection",
       "aliases": ["azureDevOpsServiceConnection"],
       "label": "ms-resource:loc.input.label.workloadIdentityServiceConnection",
