@@ -1,5 +1,6 @@
 $featureFlags = @{
     enableUserOutputPath = Get-VstsPipelineFeature -FeatureName 'SqlAzureDacpac.EnableUserOutputPath'
+    enableLegacyBacpacLogUpload = Get-VstsPipelineFeature -FeatureName 'SqlAzureDacpac.EnableLegacyBacpacLogUpload'
 }
 
 function Get-EffectiveOutputPath {
@@ -72,8 +73,14 @@ function Export-Bacpac {
 
     Execute-SqlPackage -sqlpackageArguments $sqlpackageArguments -sqlpackageArgumentsToBeLogged $sqlpackageArgumentsToBeLogged
 
-    Write-Host (Get-VstsLocString -Key "SAD_GeneratedFile" -ArgumentList "$targetBacpacFilePath")
-    Write-Host "##vso[task.uploadfile]$targetBacpacFilePath"
+    # A BACPAC contains table data, so by default it is not attached to the build logs. The legacy feature flag restores the old upload.
+    if ($featureFlags.enableLegacyBacpacLogUpload) {
+        Write-Host (Get-VstsLocString -Key "SAD_GeneratedFile" -ArgumentList "$targetBacpacFilePath")
+        Write-Host "##vso[task.uploadfile]$targetBacpacFilePath"
+    }
+    else {
+        Write-Host (Get-VstsLocString -Key "SAD_GeneratedFileNotUploaded" -ArgumentList "$targetBacpacFilePath")
+    }
     Write-Host (Get-VstsLocString -Key "SAD_SetOutputVariable" -ArgumentList "SqlDeploymentOutputFile", $targetBacpacFilePath)
     Write-Host "##vso[task.setVariable variable=SqlDeploymentOutputFile]$targetBacpacFilePath"
 }

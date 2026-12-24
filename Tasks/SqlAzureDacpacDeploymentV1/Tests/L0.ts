@@ -71,6 +71,10 @@ describe('SqlAzureDacpacDeployment - SqlAzureActions Suite', function () {
         it ('Validate Extract-Dacpac and Export-Bacpac generate unique output file paths', (done) => {
             psr.run(path.join(__dirname, 'L0UniqueOutputFilenames.ps1'), done);
         });
+
+        it ('Validate Export-Bacpac does not upload the exported file to the logs', (done) => {
+            psr.run(path.join(__dirname, 'L0ExportBacpacNoLogUpload.ps1'), done);
+        });
     }
 });
 
