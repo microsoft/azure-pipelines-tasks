@@ -9,10 +9,12 @@ const testCase: {
     cached: boolean;
     platform: string;
     featureValue?: string;
-    failure?: 'download' | 'verify' | 'telemetry';
+    failure?: 'download' | 'verify' | 'telemetry' | 'index';
+    latest?: { listing: string; architecture?: string };
 } = JSON.parse(process.env['DOCKER_INSTALLER_TEST_CASE']);
 const tr = new tmrm.TaskMockRunner(path.join(__dirname, '..', 'src', 'dockertoolinstaller.js'));
-tr.setInput('dockerVersion', '28.5.2');
+tr.setInput('dockerVersion', testCase.latest ? 'latest' : '28.5.2');
+const indexPath = path.join(__dirname, 'docker-index.html');
 tr.setInput('releaseType', testCase.releaseType);
 const featureVariable = 'DISTRIBUTEDTASK_TASKS_DOCKERINSTALLERV0RELEASETYPEVALIDATIONFIXENABLED';
 if (testCase.featureValue === undefined) {
@@ -47,6 +49,9 @@ tr.registerMock('os', {
     ...os,
     type: function() {
         return testCase.platform;
+    },
+    arch: function() {
+        return testCase.latest?.architecture || os.arch();
     }
 });
 
@@ -56,6 +61,13 @@ tr.registerMock('azure-pipelines-tool-lib/tool', {
         return testCase.cached ? cachedToolPath : '';
     },
     downloadTool: async function(url: string) {
+        if (url.endsWith('/')) {
+            console.log(`downloadIndex: ${url}`);
+            if (testCase.failure === 'index') {
+                throw new Error('Mock index download failure');
+            }
+            return indexPath;
+        }
         console.log(`downloadTool: ${url}`);
         if (testCase.failure === 'download') {
             throw new Error('Mock download failure');
@@ -79,6 +91,19 @@ tr.registerMock('azure-pipelines-tool-lib/tool', {
 
 tr.registerMock('fs', {
     ...fs,
+    readFileSync: function(filePath: any, options?: any) {
+        if (filePath === indexPath) {
+            return testCase.latest.listing;
+        }
+        return fs.readFileSync(filePath, options);
+    },
+    unlinkSync: function(filePath: any) {
+        if (filePath === indexPath) {
+            console.log('removeIndex: ' + filePath);
+            return;
+        }
+        return fs.unlinkSync(filePath);
+    },
     chmodSync: function(filePath: string, mode: string) {
         console.log(`chmodSync: ${filePath}`);
     }
