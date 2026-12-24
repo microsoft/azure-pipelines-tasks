@@ -20,15 +20,22 @@ if (!packageEndpoint) {
   process.exit(1);
 }
 
-const { RestClient } = require('typed-rest-client/RestClient');
-const client = new RestClient('azure-pipelines-tasks-ci', '');
-
 const argv = require('minimist')(process.argv.slice(2));
 
 if (!argv.task) {
   console.log(`$(task_pattern) variable is empty or not set. Aborting...`);
   process.exit(0);
 };
+
+const packageToken = process.env['PACKAGE_TOKEN'];
+if (!packageToken) {
+  logToPipeline('error', 'Failed to authenticate to the package feed because PACKAGE_TOKEN is not set.');
+  process.exit(1);
+}
+
+const { RestClient } = require('typed-rest-client/RestClient');
+const { BearerCredentialHandler } = require('typed-rest-client/Handlers');
+const client = new RestClient('azure-pipelines-tasks-ci', '', [new BearerCredentialHandler(packageToken)], { allowRedirects: false });
 
 // We need to escape # on Unix platforms since that turns the rest of the string into a comment
 const escapeHash = str => platform() == 'win32' ? str : str.replace(/#/gi, '\\#');
