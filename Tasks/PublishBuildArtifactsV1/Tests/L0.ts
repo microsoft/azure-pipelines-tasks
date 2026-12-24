@@ -263,7 +263,7 @@ describe('PublishBuildArtifactsV1 Suite', function () {
         { title: 'keeps tar creation enabled with both flags disabled', name: 'nested/drop', storeAsTar: true, validation: false, telemetry: false, plusWorkaround: false, rejected: false, events: 0 },
         { title: 'validates the name after the plus-sign workaround', name: '+++', storeAsTar: true, validation: true, telemetry: true, plusWorkaround: true, rejected: true, events: 1 },
         { title: 'allows valid names with tar validation enabled', name: 'drop', storeAsTar: true, validation: true, telemetry: true, plusWorkaround: false, rejected: false, events: 0 },
-        { title: 'leaves non-tar Container name validation to the agent', name: 'nested/drop', storeAsTar: false, validation: true, telemetry: true, plusWorkaround: false, rejected: false, events: 0 }
+        { title: 'does not apply task-side name validation to non-tar Container uploads', name: 'nested/drop', storeAsTar: false, validation: true, telemetry: true, plusWorkaround: false, rejected: false, events: 0 }
     ];
 
     for (const scenario of containerValidationScenarios) {
