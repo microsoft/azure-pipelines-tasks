@@ -203,6 +203,40 @@ describe("DockerV2 Suite", function () {
     console.log(tr.stderr);
   });
 
+  it('Docker login masks the registry credentials without setting a pipeline variable', async () => {
+    let tp = path.join(__dirname, 'TestSetup.js');
+    process.env[shared.TestEnvVars.containerRegistry] = 'dockerhubendpoint';
+    process.env[shared.TestEnvVars.command] = shared.CommandTypes.login;
+    let tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+    await tr.runAsync();
+
+    const encodedCredentials = Buffer.from('testuser:regpassword').toString('base64');
+    const secretCommand = `##vso[task.setsecret]${encodedCredentials}`;
+    assert(tr.succeeded, 'task should have succeeded');
+    assert(tr.stdout.indexOf(secretCommand) != -1, 'the registry credentials should be masked');
+    assert(tr.stdout.indexOf(encodedCredentials) == tr.stdout.indexOf(secretCommand) + '##vso[task.setsecret]'.length,
+      'the registry credentials should be masked before they appear in any other output');
+    assert(tr.stdout.indexOf('CONTAINER_AUTHENTICATIONTOKEN') == -1, 'the registry credentials should not be set as a pipeline variable');
+  });
+
+  it('Docker build with an ACR service principal masks the credentials without setting a pipeline variable', async () => {
+    let tp = path.join(__dirname, 'TestSetup.js');
+    process.env[shared.TestEnvVars.containerRegistry] = 'acrendpoint';
+    process.env[shared.TestEnvVars.repository] = 'testrepo';
+    process.env[shared.TestEnvVars.command] = shared.CommandTypes.build;
+    process.env[shared.TestEnvVars.addBaseImageData] = 'false';
+    let tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+    await tr.runAsync();
+
+    const encodedCredentials = Buffer.from('testspn:acrspnkey').toString('base64');
+    const secretCommand = `##vso[task.setsecret]${encodedCredentials}`;
+    assert(tr.succeeded, 'task should have succeeded');
+    assert(tr.stdout.indexOf(secretCommand) != -1, 'the service principal credentials should be masked');
+    assert(tr.stdout.indexOf(encodedCredentials) == tr.stdout.indexOf(secretCommand) + '##vso[task.setsecret]'.length,
+      'the service principal credentials should be masked before they appear in any other output');
+    assert(tr.stdout.indexOf('CONTAINER_AUTHENTICATIONTOKEN') == -1, 'the service principal credentials should not be set as a pipeline variable');
+  });
+
   it('Runs successfully for docker build with repository input but without containerRegistry input', async () => {
     let tp = path.join(__dirname, 'TestSetup.js');
     process.env[shared.TestEnvVars.command] = shared.CommandTypes.build;

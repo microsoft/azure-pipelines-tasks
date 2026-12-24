@@ -88,10 +88,11 @@ export default class DockerComposeConnection extends ContainerConnection {
             output += data;
         });
         // Compose command output can contain attacker-controlled content (e.g. from a
-        // Dockerfile or docker-compose.yml in a pull request), so route it through the
-        // sanitizer by default to prevent ##vso[] logging-command injection. Options
-        // passed by the caller take precedence only for fields other than the sanitizer
-        // streams, so callers cannot accidentally disable sanitization.
+        // Dockerfile or docker-compose.yml in a pull request), so route it through
+        // docker-common's output policy, which neutralizes ##vso[] logging commands (other
+        // than task-lib's allowlisted task.debug and task.setprogress) when the
+        // EnableDockerErrlineVsoCommandSanitization pipeline feature is enabled. The
+        // policy is applied last, so options passed by the caller cannot replace it.
         await this.execCommand(command, { ...options, ...createSanitizedExecOptions() });
         return output || '\n';
     }
@@ -134,8 +135,8 @@ export default class DockerComposeConnection extends ContainerConnection {
         });
         command.on("errline", line => {
             // errline is emitted from the raw child-process stderr regardless of the
-            // "silent" exec option, so it must be sanitized explicitly here - the
-            // sanitized outStream/errStream below are not consulted for this event.
+            // "silent" exec option, and exec output policies do not apply to it, so it is
+            // passed through sanitizeDockerOutput() (same pipeline feature) explicitly here.
             tl.error(sanitizeDockerOutput(line));
         });
         // The resolved compose config can echo attacker-controlled content from the
