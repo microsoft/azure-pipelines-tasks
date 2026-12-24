@@ -31,6 +31,7 @@ steps:
   name: prepareReleaseNotes
   displayName: Install release-notes dependencies
 
+# Installation tokens expire after one hour; mint immediately before the GitHub steps and keep slow work above.
 - template: /.azure-pipelines/get-github-token.yml@self
   parameters:
     contentsPermission: ${{ iif(parameters.dryRun, 'read', 'write') }}
