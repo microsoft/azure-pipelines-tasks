@@ -62,6 +62,25 @@ function Get-NewPSSessionOption {
     }
 }
 
+function Get-ScriptArgumentsNewlineValidationStatus {
+    if (-not (Get-SanitizerActivateStatus)) {
+        return $false
+    }
+
+    if (-not (Get-Command -Name 'Get-VstsPipelineFeature' -ErrorAction SilentlyContinue)) {
+        Write-Verbose "Get-VstsPipelineFeature cmdlet unavailable (older agent). Newline validation remains disabled."
+        return $false
+    }
+
+    try {
+        return [bool](Get-VstsPipelineFeature -FeatureName 'EnableScriptArgumentsNewlineValidation' -ErrorAction Stop)
+    }
+    catch {
+        Write-Verbose "Failed to check EnableScriptArgumentsNewlineValidation feature flag: $_. Defaulting to disabled."
+        return $false
+    }
+}
+
 function Get-RemoteScriptJobArguments {
     Trace-VstsEnteringInvocation $MyInvocation
     try {
@@ -84,6 +103,19 @@ function Get-RemoteScriptJobArguments {
             $input_ScriptPath = Get-VstsInput -Name "ScriptPath" -ErrorAction "Stop"
             $input_ScriptArguments = Get-VstsInput -Name "ScriptArguments"
 
+            $enforceNewlineValidation = Get-ScriptArgumentsNewlineValidationStatus
+
+            # Reject embedded line breaks in ScriptPath/ScriptArguments: a line break changes
+            # how the script and its arguments get invoked on the target machine.
+            if ($enforceNewlineValidation) {
+                if ($input_ScriptPath -match '[\r\n]') {
+                    throw (Get-VstsLocString -Key InvalidScriptPath0 -ArgumentList $input_ScriptPath)
+                }
+                if ($input_ScriptArguments -match '[\r\n]') {
+                    throw (Get-VstsLocString -Key InvalidScriptArguments0 -ArgumentList $input_ScriptArguments)
+                }
+            }
+
             $useSanitizerCall = Get-SanitizerCallStatus
             $useSanitizerActivate = Get-SanitizerActivateStatus
 
@@ -96,6 +128,10 @@ function Get-RemoteScriptJobArguments {
                     # shared with AzureFileCopy and WindowsMachineFileCopy tasks.
                     $input_ScriptArguments = $sanitizedArguments -join " "
                 }
+            }
+
+            if ($enforceNewlineValidation -and ($input_ScriptArguments -match '[\r\n]')) {
+                throw (Get-VstsLocString -Key InvalidScriptArguments0 -ArgumentList $input_ScriptArguments)
             }
 
             $input_initializationScriptPath = Get-VstsInput -Name "InitializationScript"

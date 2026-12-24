@@ -41,5 +41,17 @@ describe('PowerShellOnTargetMachineV3 Suite', function () {
         it('Wires Invoke-ScriptArgumentSanitization onto NewPsSessionOptionArguments (MSRC 115118 Bug 1)', (done) => {
             psr.run(path.join(__dirname, 'L0NewPsSessionOptionArgumentsSanitizerWiring.ps1'), done);
         });
+        it('Throws on a line break in ScriptArguments when newline validation is enforced', (done) => {
+            psr.run(path.join(__dirname, 'L0ThrowsOnScriptArgumentsLineBreak.ps1'), done);
+        });
+        it('Throws on a line break in ScriptPath when newline validation is enforced', (done) => {
+            psr.run(path.join(__dirname, 'L0ThrowsOnScriptPathLineBreak.ps1'), done);
+        });
+        it('Skips newline validation when not rung in (activation or pipeline feature off)', (done) => {
+            psr.run(path.join(__dirname, 'L0SkipsNewlineValidationWhenNotRungIn.ps1'), done);
+        });
+        it('Throws on a line break introduced by Protect-ScriptArguments env-expansion', (done) => {
+            psr.run(path.join(__dirname, 'L0ThrowsOnPostExpansionLineBreak.ps1'), done);
+        });
     }
 });

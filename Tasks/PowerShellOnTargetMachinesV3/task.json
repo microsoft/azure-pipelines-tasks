@@ -13,7 +13,7 @@
     "author": "Microsoft Corporation",
     "version": {
         "Major": 3,
-        "Minor": 283,
+        "Minor": 285,
         "Patch": 0
     },
     "groups": [
@@ -229,6 +229,8 @@
         "PS_TM_InvalidSessionVariablesInputFormat": "Parsing operation failed. Check format of input",
         "PS_TM_TaskFailed": "Task failed with error: '{0}'",
         "PS_TM_SessionConfigurationNameCannotBeNull": "Session configuration name cannot be null",
-        "PS_TM_UnableToParseSessionVariables": "Unable to parse session variables input. Verify that it is a valid script. Error: '{0}'"
+        "PS_TM_UnableToParseSessionVariables": "Unable to parse session variables input. Verify that it is a valid script. Error: '{0}'",
+        "InvalidScriptArguments0": "Invalid script arguments '{0}'. Line breaks are not allowed.",
+        "InvalidScriptPath0": "Invalid script path '{0}'. Line breaks are not allowed."
     }
 }
