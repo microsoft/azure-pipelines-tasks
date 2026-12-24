@@ -5,7 +5,7 @@ import tr = require('azure-pipelines-task-lib/toolrunner');
 import { emitTelemetry } from 'azure-pipelines-tasks-utility-common/telemetry';
 import { ArgsSanitizingError } from './utils/errors';
 import { validateFileArgs } from './helpers';
-var uuidV4 = require('uuid/v4');
+import { v4 as uuidV4 } from 'uuid';
 
 async function runBashPwd(bashPath: string, directoryPath: string): Promise<string> {
     let pwdOutput = '';

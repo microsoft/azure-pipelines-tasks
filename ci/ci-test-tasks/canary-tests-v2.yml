@@ -24,7 +24,7 @@ jobs:
 - job: detect_changes
   displayName: Detect changes
   pool:
-    vmImage: ubuntu-22.04
+    vmImage: ubuntu-latest
   steps:
   - script: |
       git fetch origin master
@@ -48,10 +48,10 @@ jobs:
   pool:
     vmImage: ubuntu-latest
   steps:
-  - task: NodeTool@0
+  - task: UseNode@1
     displayName: Use Node 24.x
     inputs:
-      versionSpec: 24.x
+      version: 24.x
 
   - script: |
       cd ./ci/ci-test-tasks/test-and-verify-v2
