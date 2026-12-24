@@ -14,7 +14,7 @@
   "version": {
     "Major": 0,
     "Minor": 281,
-    "Patch": 0
+    "Patch": 1
   },
   "satisfies": [
     "Java",
@@ -162,10 +162,6 @@
     }
   ],
   "execution": {
-    "Node10": {
-      "target": "javatoolinstaller.js",
-      "argumentFormat": ""
-    },
     "Node16": {
       "target": "javatoolinstaller.js",
       "argumentFormat": ""
