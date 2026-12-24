@@ -13,8 +13,8 @@
   "preview": false,
   "version": {
     "Major": 2,
-    "Minor": 283,
-    "Patch": 1
+    "Minor": 285,
+    "Patch": 0
   },
   "minimumAgentVersion": "2.144.0",
   "groups": [
@@ -195,9 +195,6 @@
   ],
   "instanceNameFormat": "Publish symbols path",
   "prejobexecution": {
-    "Node10": {
-      "target": "PreJobExecutionPublishSymbols.js"
-    },
     "Node16": {
       "target": "PreJobExecutionPublishSymbols.js",
       "argumentFormat": ""
@@ -217,9 +214,6 @@
       "platforms": [
         "windows"
       ]
-    },
-    "Node10": {
-      "target": "clienttoolmain.js"
     },
     "Node16": {
       "target": "clienttoolmain.js",
