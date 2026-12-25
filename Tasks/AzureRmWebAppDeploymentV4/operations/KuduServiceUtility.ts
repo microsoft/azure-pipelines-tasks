@@ -12,6 +12,10 @@ import webClient = require('azure-pipelines-tasks-azure-arm-rest/webClient');
 
 var deployUtility = require('azure-pipelines-tasks-webdeployment-common/utility.js');
 var zipUtility = require('azure-pipelines-tasks-webdeployment-common/ziputility.js');
+// Kudu reports a failed delete (for example on a locked file) as 404, which deleteFile treats as success
+const appOfflineDeleteAttempts: number = 5;
+const appOfflineRetryIntervalInSeconds: number = 5;
+
 const physicalRootPath: string = '/site/wwwroot';
 const deploymentFolder: string = 'site/deployments';
 const manifestFileName: string = 'manifest';
@@ -410,9 +414,31 @@ export class KuduServiceUtility {
         }
         else {
             tl.debug('Trying to disable app offline mode.');
-            await this._appServiceKuduService.deleteFile(physicalPath, 'app_offline.htm');
+            await this._deleteAppOfflineFile(physicalPath);
             tl.debug('App Offline mode disabled.');
         }
+    }
+
+    private async _deleteAppOfflineFile(physicalPath: string): Promise<void> {
+        for(let attempt = 1; attempt <= appOfflineDeleteAttempts; attempt++) {
+            try {
+                await this._appServiceKuduService.deleteFile(physicalPath, 'app_offline.htm');
+                if(await this._appServiceKuduService.getFileContent(physicalPath, 'app_offline.htm') == null) {
+                    return;
+                }
+
+                tl.debug(`app_offline.htm is still present after delete attempt ${attempt} of ${appOfflineDeleteAttempts}.`);
+            }
+            catch(error) {
+                tl.debug(`Delete attempt ${attempt} of ${appOfflineDeleteAttempts} for app_offline.htm failed: ${error}`);
+            }
+
+            if(attempt < appOfflineDeleteAttempts) {
+                await webClient.sleepFor(appOfflineRetryIntervalInSeconds);
+            }
+        }
+
+        throw new Error(tl.loc('FailedToRemoveAppOfflineFile', physicalPath));
     }
 
     private async _pollForFile(physicalPath: string, fileName: string, timeOutInMinutes: number): Promise<void> {

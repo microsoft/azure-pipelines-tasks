@@ -546,6 +546,7 @@
     "Failedtoenableappofflinemode": "ms-resource:loc.messages.Failedtoenableappofflinemode",
     "AppOflineModedisabled": "ms-resource:loc.messages.AppOflineModedisabled",
     "FailedtodisableAppOfflineMode": "ms-resource:loc.messages.FailedtodisableAppOfflineMode",
+    "FailedToRemoveAppOfflineFile": "ms-resource:loc.messages.FailedToRemoveAppOfflineFile",
     "CannotPerformXdtTransformationOnNonWindowsPlatform": "ms-resource:loc.messages.CannotPerformXdtTransformationOnNonWindowsPlatform",
     "XdtTransformationErrorWhileTransforming": "ms-resource:loc.messages.XdtTransformationErrorWhileTransforming",
     "PublishusingwebdeployoptionsaresupportedonlywhenusingWindowsagent": "ms-resource:loc.messages.PublishusingwebdeployoptionsaresupportedonlywhenusingWindowsagent",
