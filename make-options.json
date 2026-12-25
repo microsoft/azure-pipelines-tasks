@@ -140,6 +140,7 @@
         "NpmAuthenticateV0",
         "NuGetAuthenticateV0",
         "NuGetAuthenticateV1",
+        "NuGetTrustedPublishingV0",
         "NuGetCommandV2",
         "NuGetToolInstallerV0",
         "NuGetToolInstallerV1",
