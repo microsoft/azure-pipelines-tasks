@@ -61,6 +61,6 @@ export class AzureRmWebAppDeploymentProvider implements IWebAppDeploymentProvide
             await this.appServiceUtility.updateAndMonitorAppSettings(customApplicationSettings);
         }
 
-        await this.appServiceUtilityExt.updateScmTypeAndConfigurationDetails();
+        await this.appServiceUtilityExt.updateScmTypeAndConfigurationDetails(this.taskParams.isFlexConsumption);
     }
 }
