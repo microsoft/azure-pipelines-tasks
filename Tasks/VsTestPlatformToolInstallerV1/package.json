@@ -29,9 +29,9 @@
     "@types/mocha": "^5.2.7",
     "@types/node": "^24.10.0",
     "@types/q": "^1.5.0",
-    "@types/uuid": "^8.3.0",
-    "azure-pipelines-task-lib": "^5.2.10",
-    "azure-pipelines-tool-lib": "^2.0.12",
+    "uuid": "11.1.1",
+    "azure-pipelines-task-lib": "^5.283.3",
+    "azure-pipelines-tool-lib": "^2.284.0",
     "performance-now": "0.2.0"
   },
   "devDependencies": {
@@ -40,6 +40,6 @@
   "overrides": {
     "form-data": "^4.0.6",
     "minimatch": "3.1.5",
-    "qs": "6.15.2"
+    "qs": "6.17.2"
   }
 }

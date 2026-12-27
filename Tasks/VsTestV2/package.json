@@ -19,11 +19,11 @@
   "dependencies": {
     "is-unc-path": "^1.0.0",
     "performance-now": "0.2.0",
-    "request": "2.87.0",
+    "request": "2.88.2",
     "string": "3.3.1",
-    "uuid": "3.1.0",
+    "uuid": "11.1.1",
     "vso-node-api": "6.0.4-preview",
-    "azure-pipelines-task-lib": "^5.279.0",
+    "azure-pipelines-task-lib": "^5.283.3",
     "xml2js": "0.4.23",
     "@types/node": "^24.10.0",
     "@types/mocha": "^5.2.7",
@@ -36,7 +36,8 @@
     "typescript": "^5.7.2"
   },
   "overrides": {
-    "qs": "^6.15.3",
+    "qs": "^6.17.2",
+    "uuid": "11.1.1",
     "form-data": "^2.5.6",
     "picomatch": "^2.3.2",
     "underscore": "^1.13.8"

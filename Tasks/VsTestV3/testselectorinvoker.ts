@@ -3,7 +3,6 @@ import tl = require('azure-pipelines-task-lib/task');
 import tr = require('azure-pipelines-task-lib/toolrunner');
 import path = require('path');
 import { Helper } from './helpers';
-const uuid = require('uuid');
 let perf = require('performance-now');
 
 export class TestSelectorInvoker {
