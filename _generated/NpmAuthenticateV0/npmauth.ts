@@ -20,6 +20,7 @@ interface NpmAuthenticateTelemetry {
     externalFeedAuthCount: number;
     federatedFeedAuthCount: number;
     tempUserConfigAccessDenied?: true;
+    tempUserConfigInputSet: boolean;
     tempUserConfigAutoEnabled: boolean;
     tempUserConfigMixedModes: boolean;
 }
@@ -28,6 +29,7 @@ const telemetry: NpmAuthenticateTelemetry = {
     internalFeedAuthCount: 0,
     externalFeedAuthCount: 0,
     federatedFeedAuthCount: 0,
+    tempUserConfigInputSet: false,
     tempUserConfigAutoEnabled: false,
     tempUserConfigMixedModes: false
 };
@@ -38,6 +40,7 @@ async function main(): Promise<void> {
     tl.setResourcePath(path.join(__dirname, 'task.json'));
     // Persist temp mode before other work so failures cannot make a later step fall back to project mode.
     const tempUserConfigRequestedByInput = tl.getBoolInput(NpmAuthenticateTaskInput.UseTempUserConfig);
+    telemetry.tempUserConfigInputSet = tempUserConfigRequestedByInput;
     const tempUserConfigInheritedFromJob = !tempUserConfigRequestedByInput
         && tl.getVariable(TempUserConfigEnabledVariable) === 'true';
     telemetry.tempUserConfigAutoEnabled = tempUserConfigInheritedFromJob;
@@ -166,6 +169,7 @@ main().catch(error => {
         "ExternalFeedAuthCount": telemetry.externalFeedAuthCount,
         "FederatedFeedAuthCount": telemetry.federatedFeedAuthCount,
         "TempUserConfigAccessDenied": telemetry.tempUserConfigAccessDenied,
+        "TempUserConfigInputSet": telemetry.tempUserConfigInputSet,
         "TempUserConfigAutoEnabled": telemetry.tempUserConfigAutoEnabled,
         "TempUserConfigMixedModes": telemetry.tempUserConfigMixedModes
     });

@@ -270,6 +270,7 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
         };
         const project = await TestHelpers.runTestWithEnv({ ...env, [TestEnvVars.useTempUserConfig]: 'false' });
         TestHelpers.assertSuccess(project);
+        TestHelpers.assertOutputContains(project, '"TempUserConfigInputSet":false');
         const injected = fs.readFileSync(workingFile, 'utf8');
         assert(injected.includes(`:_authToken=${TestData.wifToken}`));
 
@@ -282,6 +283,7 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
         TestHelpers.assertSuccess(explicit);
         TestHelpers.assertWarningIssue(explicit, 'loc_mock_Warning_TempUserConfigMixedModes');
         TestHelpers.assertOutputContains(explicit, '"TempUserConfigMixedModes":true');
+        TestHelpers.assertOutputContains(explicit, '"TempUserConfigInputSet":true');
         const generatedPath = path.join(root, 'npmAuthenticate-v0', '.npmrc');
         assert.deepStrictEqual(publishedUserConfig(explicit.stdout), [generatedPath]);
         assert(fs.readFileSync(generatedPath, 'utf8').includes(`:_authToken=${tempToken}`));
@@ -293,6 +295,8 @@ describe('NpmAuthenticate L0 - Temporary user configuration lifecycle', function
             [TestEnvVars.tempUserConfigEnabled]: 'true'
         });
         TestHelpers.assertSuccess(implicit);
+        TestHelpers.assertOutputContains(implicit, '"TempUserConfigInputSet":false');
+        TestHelpers.assertOutputContains(implicit, '"TempUserConfigAutoEnabled":true');
         assert.deepStrictEqual(publishedUserConfig(implicit.stdout), [generatedPath]);
         assert.strictEqual(fs.readFileSync(workingFile, 'utf8'), injected);
 
