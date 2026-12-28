@@ -89,18 +89,11 @@ function checkCredentialFile(env: { [key: string]: string }): string {
 }
 
 tmr.registerMock('./lib/runner', {
-    notationRunner: async (artifactRefs: string[], runCommand: (notation: any, artifactRef: string, execOptions: any) => Promise<number>) => {
-        const notation: any = {
-            arg: () => notation,
-            argIf: () => notation,
-            exec: async (execOptions: any) => {
-                const problem = checkCredentialFile(execOptions.env);
-                console.log(problem ? `CREDENTIAL_FILE_INVALID: ${problem}` : 'CREDENTIAL_FILE_VALID');
-                return 0;
-            }
-        };
+    notationRunner: async (artifactRefs: string[], argsForArtifact: (artifactRef: string) => string[], execOptions: any) => {
         for (const artifactRef of artifactRefs) {
-            await runCommand(notation, artifactRef, {});
+            argsForArtifact(artifactRef);
+            const problem = checkCredentialFile(execOptions.env);
+            console.log(problem ? `CREDENTIAL_FILE_INVALID: ${problem}` : 'CREDENTIAL_FILE_VALID');
         }
         if (signFails) {
             throw new Error('synthetic signing failure');

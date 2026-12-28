@@ -1,6 +1,7 @@
 import * as ttm from 'azure-pipelines-task-lib/mock-test';
 import * as fs from 'fs';
 import * as path from 'path';
+import { execFileSync } from 'child_process';
 import assert = require('assert');
 import { runCredentialFileTests } from './L0CredentialFile';
 import { getPinnedNotationEnv } from '../src/lib/env';
@@ -8,6 +9,20 @@ import * as os from 'os';
 
 describe('NotationV0 Suite', function () {
     runCredentialFileTests();
+
+    it('runs Notation subprocesses with consistent output handling', function () {
+        this.timeout(30000);
+        const output = execFileSync(process.execPath, [path.join(__dirname, 'L0ExternalOutputFixture.js')], {
+            encoding: 'utf8',
+            env: { ...process.env }
+        });
+        for (const stage of ['policy-import', 'policy-show', 'cert-add', 'cert-list', 'verify', 'sign', 'version-async', 'version-sync', 'plugin-list']) {
+            assert(output.includes(`ordinary output ${stage}`), `missing normal output for ${stage}:\n${output}`);
+            assert(output.includes(`ordinary error output ${stage}`), `missing error output for ${stage}:\n${output}`);
+        }
+        assert(/certificate [^\r\n]*test\.crt/.test(output), 'certificate filename should remain visible');
+        assert(output.includes('Warning: Always sign the artifact using digest'), 'warning should remain visible');
+    });
 
     for (const platform of ['linux', 'win32', 'darwin'] as const) {
         it(`isolates the default Notation 1.0.x plugin directory on ${platform}`, () => {
@@ -42,6 +57,7 @@ describe('NotationV0 Suite', function () {
         await tr.runAsync()
 
         assert(tr.succeeded, 'should have succeeded');
+        assert(tr.stdout.includes('plugin output'), 'ordinary plugin output should remain visible');
     })
 
     const credentialCases = [

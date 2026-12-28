@@ -1,8 +1,8 @@
 import * as taskLib from 'azure-pipelines-task-lib/task';
-import { IExecOptions, ToolRunner } from 'azure-pipelines-task-lib/toolrunner';
 import * as path from 'path';
-import { NOTATION_BINARY, TRUST_STORE, X509 } from './lib/constants';
+import { TRUST_STORE, X509 } from './lib/constants';
 import { getNotationConfigDir } from './lib/fs';
+import { execNotation } from './lib/notation';
 import { notationRunner } from './lib/runner';
 import { getArtifactReferences } from './lib/variables';
 
@@ -26,28 +26,22 @@ export async function verify(): Promise<void> {
     }
 
     // run notation verify for each artifact
-    await notationRunner(artifactRefs, async (notation: ToolRunner, artifactRef: string, execOptions: IExecOptions) => {
-        execOptions.env = env;
-        return notation
-            .arg(['verify', artifactRef, '--verbose'])
-            .argIf(allowReferrerAPI, '--allow-referrers-api')
-            .argIf(debug && debug.toLowerCase() === 'true', '--debug')
-            .exec(execOptions);
-    })
+    await notationRunner(artifactRefs, (artifactRef: string) => {
+        const args = ['verify', artifactRef, '--verbose'];
+        if (allowReferrerAPI) args.push('--allow-referrers-api');
+        if (debug && debug.toLowerCase() === 'true') args.push('--debug');
+        return args;
+    }, { env });
 }
 
 async function configTrustPolicy(trustPolicy: string): Promise<void> {
     // run notation command to install trust policy
-    let code = await taskLib.tool(NOTATION_BINARY)
-        .arg(['policy', 'import', '--force', trustPolicy])
-        .exec();
+    let code = await execNotation(['policy', 'import', '--force', trustPolicy]);
     if (code !== 0) {
         throw new Error(taskLib.loc('FailedToImportTrustPolicy', trustPolicy));
     }
 
-    code = await taskLib.tool(NOTATION_BINARY)
-        .arg(['policy', 'show'])
-        .exec();
+    code = await execNotation(['policy', 'show']);
     if (code !== 0) {
         throw new Error(taskLib.loc('FailedToShowTrustPolicy'));
     }
@@ -73,9 +67,7 @@ async function configTrustStore(dir: string): Promise<void> {
             const certs = getFilesFromDir(trustStorePath); // [.github/truststore/x509/ca/<my_store1>/<my_cert1>, .github/truststore/x509/ca/<my_store1>/<my_cert2>, ...]
 
             // run notation command to add cert to trust store
-            const code = await taskLib.tool(NOTATION_BINARY)
-                .arg(['cert', 'add', '--type', trustStoreType, '--store', trustStore, ...certs])
-                .exec();
+            const code = await execNotation(['cert', 'add', '--type', trustStoreType, '--store', trustStore, ...certs]);
             if (code !== 0) {
                 throw new Error(taskLib.loc('FailedToAddCertToTrustStore', trustStore));
             }
@@ -83,9 +75,7 @@ async function configTrustStore(dir: string): Promise<void> {
     }
 
     // list trust store
-    const code = await taskLib.tool(NOTATION_BINARY)
-        .arg(['cert', 'list'])
-        .exec();
+    const code = await execNotation(['cert', 'list']);
     if (code !== 0) {
         throw new Error(taskLib.loc('FailedToListTrustStore'));
     }
