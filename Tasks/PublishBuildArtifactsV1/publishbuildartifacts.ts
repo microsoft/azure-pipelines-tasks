@@ -69,7 +69,6 @@ function publishArtifactNameValidationTelemetry(artifactName: string, enforcemen
     try {
         tl.command('telemetry.publish', { area: 'AzurePipelinesAgent', feature: 'ArtifactNameValidation' }, JSON.stringify({
             TaskName: 'PublishBuildArtifacts@1',
-            Outcome: 'Invalid',
             InvalidCharacters: getInvalidCharacters(artifactName),
             EnforcementEnabled: enforcementEnabled ? 'True' : 'False',
             PlanId: tl.getVariable('System.PlanId') || '',
