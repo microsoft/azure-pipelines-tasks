@@ -126,6 +126,21 @@ The parameters of the task are described in details, including examples, to show
 - The task does not put in a demand for SQL Server PowerShell and that is needed for running the SQL Server Scripts against the Azure SQL Database. Install the [Microsoft SQL Server 2016 Feature Pack ](https://www.microsoft.com/en-us/download/details.aspx?id=52676) as described above, else the task will fail to deploy the SQL Server Scripts.
 - The Azure SQL Database Deployment task does not support BACPAC. Please send us feedback for the task and for the support for BACPAC and SQL scripts at RM\_Customer\_Queries at microsoft dot com.
 
+### Output of the Export action :
+
+The exported `.bacpac` file contains table data, so the task does not attach it to the pipeline run logs. The file remains on the agent and its path is available in the `SqlDeploymentOutputFile` output variable. To keep the file, publish it in a later step, for example:
+
+```yaml
+- task: PublishPipelineArtifact@1
+  inputs:
+    targetPath: $(SqlDeploymentOutputFile)
+    artifact: bacpac
+```
+
+On self-hosted agents the file stays in `$(System.DefaultWorkingDirectory)\GeneratedOutputFiles`. Delete it after publishing, or clean the workspace, if you do not want database data left on the machine.
+
+The Extract, DeployReport, DriftReport and Script actions are unchanged.
+
 ### Supported Azure and AzureRM module versions:
 Recommended:
 [Azure PowerShell Installer v1.3.0](https://github.com/Azure/azure-powershell/releases/tag/v1.3.0-March2016)

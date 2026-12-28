@@ -51,7 +51,8 @@ export class KeyVault {
             this.taskParameters.vaultCredentials,
             this.taskParameters.subscriptionId,
             this.taskParameters.keyVaultName,
-            this.taskParameters.keyVaultUrl);
+            this.taskParameters.keyVaultUrl,
+            this.taskParameters.isAzureStack);
 
         let scriptContentFormat;
         if (this.taskParameters.scheme === "ManagedServiceIdentity") {
