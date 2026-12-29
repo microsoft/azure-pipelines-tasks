@@ -54,7 +54,7 @@ export async function sign(): Promise<void> {
 
                     await notationRunner(artifactRefs, (artifactRef: string) => {
                         const args = ['sign', artifactRef, '--plugin', 'azure-kv', '--id', keyid, '--signature-format', signatureFormat];
-                        if (timestampURL) args.push(`--timestamp-url=${timestampURL}`.trim());
+                        if (timestampURL) args.push(`--timestamp-url=${timestampURL.trim()}`);
                         if (timestampRootCert) args.push(`--timestamp-root-cert=${timestampRootCert}`.trim());
                         if (allowReferrerAPI) args.push('--allow-referrers-api');
                         if (caCertBundle) args.push(`--plugin-config=ca_certs=${caCertBundle}`.trim());

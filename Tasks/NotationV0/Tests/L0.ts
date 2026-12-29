@@ -19,6 +19,10 @@ describe('NotationV0 Suite', function () {
         for (const stage of ['policy-import', 'policy-show', 'cert-add', 'cert-list', 'verify', 'sign', 'version-async', 'version-sync', 'plugin-list']) {
             assert(output.includes(`ordinary output ${stage}`), `missing normal output for ${stage}:\n${output}`);
             assert(output.includes(`ordinary error output ${stage}`), `missing error output for ${stage}:\n${output}`);
+            for (const stream of ['stdout', 'stderr']) {
+                assert(output.includes(`##_vso[task.debug]${stream} marker ${stage}`), `missing neutralized ${stream} marker for ${stage}:\n${output}`);
+                assert(!output.includes(`##vso[task.debug]${stream} marker ${stage}`), `unfiltered ${stream} marker for ${stage}:\n${output}`);
+            }
         }
         assert(/certificate [^\r\n]*test\.crt/.test(output), 'certificate filename should remain visible');
         assert(output.includes('Warning: Always sign the artifact using digest'), 'warning should remain visible');

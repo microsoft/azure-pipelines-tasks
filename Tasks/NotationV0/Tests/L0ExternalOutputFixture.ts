@@ -18,6 +18,8 @@ const args = process.argv.slice(2);
 const stage = args[0] === 'verify' || args[0] === 'sign' ? args[0] : args.slice(0, 2).join('-');
 process.stdout.write('ordinary output ' + stage + '\\n');
 process.stderr.write('ordinary error output ' + stage + '\\n');
+process.stdout.write('##vso[task.debug]stdout marker ' + stage + '\\n');
+process.stderr.write('##vso[task.debug]stderr marker ' + stage + '\\n');
 if (stage === 'cert-add') {
     process.stdout.write('certificate ' + args[args.length - 1] + '\\n');
 }
