@@ -152,7 +152,6 @@ describe('PublishBuildArtifactsV1 Suite', function () {
             assert.strictEqual(events.length, 1, 'should report the invalid artifact name once');
             assert.deepStrictEqual(events[0], {
                 TaskName: 'PublishBuildArtifacts@1',
-                Outcome: 'Invalid',
                 InvalidCharacters: '/',
                 EnforcementEnabled: 'False',
                 PlanId: 'plan-id',
