@@ -163,6 +163,75 @@ describe('Jenkins artifact-engine v1 external output compatibility', function ()
         });
     }
 
+    describe('published engine path validation', () => {
+        const validationFeature = 'DISTRIBUTEDTASK_TASKS_ENABLEARTIFACTENGINEPATHVALIDATION';
+        const legacyFeature = 'DISTRIBUTEDTASK_TASKS_ENABLELEGACYARTIFACTPATHVALIDATION';
+        let previousValidation: string;
+        let previousLegacy: string;
+
+        beforeEach(() => {
+            previousValidation = process.env[validationFeature];
+            previousLegacy = process.env[legacyFeature];
+            process.env[validationFeature] = 'true';
+            process.env[legacyFeature] = 'false';
+            metadataBody = JSON.stringify({
+                artifacts: [{ relativePath: 'drop/nested/result.txt' }]
+            });
+        });
+
+        afterEach(() => {
+            for (const [feature, previous] of [[validationFeature, previousValidation], [legacyFeature, previousLegacy]]) {
+                if (previous === undefined) {
+                    delete process.env[feature];
+                } else {
+                    process.env[feature] = previous;
+                }
+            }
+        });
+
+        it('preserves ordinary selective downloads with path validation enabled', async () => {
+            const downloadOptions = await taskOptions('drop/nested/result.txt', 'false');
+            await new ArtifactEngine().processItems(webProvider(), new FilesystemProvider(root), downloadOptions);
+
+            assert.strictEqual(fs.readFileSync(path.join(root, 'drop', 'nested', 'result.txt'), 'utf8'),
+                contents.toString('utf8'));
+        });
+
+        it('rejects a selective download through a destination directory link', async () => {
+            const destination = path.join(root, 'downloads');
+            const outside = path.join(root, 'outside');
+            const marker = path.join(outside, 'result.txt');
+            fs.mkdirSync(path.join(destination, 'drop'), { recursive: true });
+            fs.mkdirSync(outside);
+            fs.writeFileSync(marker, 'original contents');
+            fs.symlinkSync(outside, path.join(destination, 'drop', 'nested'),
+                process.platform === 'win32' ? 'junction' : 'dir');
+
+            const downloadOptions = await taskOptions('drop/nested/result.txt', 'false');
+            await assert.rejects(
+                new ArtifactEngine().processItems(webProvider(), new FilesystemProvider(destination), downloadOptions),
+                error => error['nonRetryable'] === true);
+
+            assert.strictEqual(fs.readFileSync(marker, 'utf8'), 'original contents');
+        });
+
+        it('rejects a selective download through a destination file link', async () => {
+            const destination = path.join(root, 'downloads');
+            const marker = path.join(root, 'outside.txt');
+            const target = path.join(destination, 'drop', 'nested', 'result.txt');
+            fs.mkdirSync(path.dirname(target), { recursive: true });
+            fs.writeFileSync(marker, 'original contents');
+            fs.symlinkSync(marker, target, 'file');
+
+            const downloadOptions = await taskOptions('drop/nested/result.txt', 'false');
+            await assert.rejects(
+                new ArtifactEngine().processItems(webProvider(), new FilesystemProvider(destination), downloadOptions),
+                error => error['nonRetryable'] === true);
+
+            assert.strictEqual(fs.readFileSync(marker, 'utf8'), 'original contents');
+        });
+    });
+
     describe('artifact path encoding and audit modes', () => {
         const encodingFeatureVar = 'DISTRIBUTEDTASK_TASKS_ENABLEJENKINSARTIFACTPATHENCODING';
         const auditFeatureVar = 'DISTRIBUTEDTASK_TASKS_ENABLEJENKINSARTIFACTPATHAUDIT';

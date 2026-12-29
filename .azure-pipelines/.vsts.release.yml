@@ -182,6 +182,13 @@ extends:
             eq(variables['build.reason'], 'Manual'),
             eq(variables['FORCE_COURTESY_PUSH'], 'true')
           )
+        variables:
+          # Makes the 1ES nuget output push with VSS_NUGET_EXTERNAL_FEED_ENDPOINTS instead of the build identity.
+          PUBLISH_VIA_SERVICE_CONNECTION: 'true'
+          ${{ if eq(parameters.dryRun, true) }}:
+            publishFeedId: '9d34d871-8032-4e10-a34a-c7a01e125865'
+          ${{ else }}:
+            publishFeedId: 'e10d0795-57cd-4d7f-904e-5f39703cb096'
         templateContext:
           outputParentDirectory: $(Build.SourcesDirectory)/_package
           outputs:
@@ -203,6 +210,27 @@ extends:
             allowPackageConflicts: $(COURTESY_PUSH)
         steps:
         - template: /ci/courtesy-push-steps.yml@self
+
+        # The feeds live in the private PipelineTools project, which this project's build identity cannot access,
+        # so publish as the azure-pipelines-tasks-feed-publisher managed identity.
+        - task: NuGetAuthenticate@1
+          displayName: Get feed publisher token
+          condition: and(succeeded(), eq(variables['tasksSkipPublish'], 'false'))
+          inputs:
+            azureDevOpsServiceConnection: azure-pipelines-tasks-feed-publish
+
+        - pwsh: |
+            $token = $env:VSS_NUGET_ACCESSTOKEN
+            if (-not $token) {
+              Write-Host "##vso[task.logissue type=error]NuGetAuthenticate did not produce an access token."
+              exit 1
+            }
+            Write-Host "##vso[task.setsecret]$token"
+            $feedUrl = "https://pkgs.dev.azure.com/mseng/PipelineTools/_packaging/$(publishFeedId)/nuget/v3/index.json"
+            $endpoints = @{ endpointCredentials = @(@{ endpoint = $feedUrl; username = 'feed-publisher'; password = $token }) } | ConvertTo-Json -Compress -Depth 5
+            Write-Host "##vso[task.setvariable variable=VSS_NUGET_EXTERNAL_FEED_ENDPOINTS]$endpoints"
+          displayName: Configure feed publisher credentials
+          condition: and(succeeded(), eq(variables['tasksSkipPublish'], 'false'))
       
       # GitHub Release
       # Excluded runs must not resolve the variable group or the service connection.

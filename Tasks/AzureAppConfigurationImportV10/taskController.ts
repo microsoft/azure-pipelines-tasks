@@ -1,4 +1,5 @@
 import * as tl from 'azure-pipelines-task-lib/task';
+import * as util from "util";
 import { TaskParameters } from "./taskParameters";
 import { 
     AppConfigurationImporter, 
@@ -40,18 +41,18 @@ export class TaskController {
         const format: string = this._taskParameters.useFilePathExtension ? this._taskParameters.filePath.split('.').pop().toLowerCase() : this._taskParameters.fileFormat;
 
         console.log(tl.loc("AzureAppConfigurationImportTaskStartingUp"));
-        console.log(tl.loc("AzureSubscriptionTitle"), this._taskParameters.endpoint.subscriptionName);
-        console.log(tl.loc("AppConfigurationEndpointTitle"), this._taskParameters.configStoreUrl);
+        tl.writeExternalOutput(`${tl.loc("AzureSubscriptionTitle")} ${this._taskParameters.endpoint.subscriptionName}\n`, { source: "remote" });
+        tl.writeExternalOutput(`${tl.loc("AppConfigurationEndpointTitle")} ${this._taskParameters.configStoreUrl}\n`, { source: "repository" });
         console.log(tl.loc("StrictTitle"), this._taskParameters.strict);
-        console.log(tl.loc("FileFormatTitle"), format);
+        tl.writeExternalOutput(`${tl.loc("FileFormatTitle")} ${format}\n`, { source: "repository" });
         console.log(tl.loc("FileContentProfileTitle"), this._taskParameters.profile);
         console.log(tl.loc("DryRunTitle"), this._taskParameters.dryRun);
         console.log(tl.loc("ImportModeTitle"), ImportMode[this._taskParameters.importMode]);
 
         if (this._taskParameters.profile == FileContentProfileConstants.Default) {
 
-            console.log(tl.loc("SeparatorTitle"), this._taskParameters.separator ? `"${this._taskParameters.separator}"` : "None");
-            console.log(tl.loc("LabelTitle"), this._taskParameters.label ? `"${this._taskParameters.label}"` : "(No label)");
+            tl.writeExternalOutput(`${tl.loc("SeparatorTitle")} ${this._taskParameters.separator ? `"${this._taskParameters.separator}"` : "None"}\n`, { source: "repository" });
+            tl.writeExternalOutput(`${tl.loc("LabelTitle")} ${this._taskParameters.label ? `"${this._taskParameters.label}"` : "(No label)"}\n`, { source: "repository" });
         }
 
         const appConfigurationImporterClient: AppConfigurationImporter = new AppConfigurationImporter(this._client);
@@ -93,6 +94,13 @@ export class TaskController {
             successCount = progressResults.successCount;
         };
 
+        // AppConfigurationImporter prints dry-run results with console.log; route them through writeExternalOutput.
+        const consoleLog: typeof console.log = console.log;
+
+        if (this._taskParameters.dryRun) {
+            console.log = (...data: unknown[]): void => tl.writeExternalOutput(`${util.format(...data)}\n`, { source: "repository" });
+        }
+
         try {
             await appConfigurationImporterClient.Import(
                 new FileConfigurationSettingsSource(fileConfigOptions),
@@ -119,6 +127,9 @@ export class TaskController {
                 }
             }
             throw error;
+        }
+        finally {
+            console.log = consoleLog;
         }
         
         console.log(tl.loc("SuccessfullyUploadedConfigurations", successCount));
