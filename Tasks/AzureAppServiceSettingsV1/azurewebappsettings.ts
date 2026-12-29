@@ -5,7 +5,7 @@ import { AzureAppService } from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-
 import { Resources } from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-resource';
 import { AzureAppServiceUtility } from 'azure-pipelines-tasks-azure-arm-rest/azureAppServiceUtility';
 import { AzureEndpoint } from 'azure-pipelines-tasks-azure-arm-rest/azureModels';
-import { sanitizeInputForLog } from './sanitize';
+import { logExternalOutput } from './ExternalOutput';
 
 export class AzureResourceFilterUtils {
     public static async getResourceGroupName(endpoint: AzureEndpoint, resourceType: string, resourceName: string): Promise<string> {
@@ -44,8 +44,7 @@ async function main() {
         }
         
         var azureEndpoint: AzureEndpoint = await new AzureRMEndpoint(connectedServiceName).getEndpoint();
-        // appName can be supplied at queue time, so it is untrusted and may carry a "##vso[...]" logging command.
-        console.log(tl.loc('GotconnectiondetailsforazureRMWebApp0', sanitizeInputForLog(webAppName)));
+        logExternalOutput(tl.loc('GotconnectiondetailsforazureRMWebApp0', webAppName));
         if (!resourceGroupName) {
             resourceGroupName = await AzureResourceFilterUtils.getResourceGroupName(azureEndpoint, 'Microsoft.Web/Sites', webAppName);
         }
