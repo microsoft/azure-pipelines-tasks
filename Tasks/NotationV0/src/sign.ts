@@ -55,11 +55,11 @@ export async function sign(): Promise<void> {
                     await notationRunner(artifactRefs, (artifactRef: string) => {
                         const args = ['sign', artifactRef, '--plugin', 'azure-kv', '--id', keyid, '--signature-format', signatureFormat];
                         if (timestampURL) args.push(`--timestamp-url=${timestampURL.trim()}`);
-                        if (timestampRootCert) args.push(`--timestamp-root-cert=${timestampRootCert}`.trim());
+                        if (timestampRootCert) args.push(`--timestamp-root-cert=${timestampRootCert.trim()}`);
                         if (allowReferrerAPI) args.push('--allow-referrers-api');
-                        if (caCertBundle) args.push(`--plugin-config=ca_certs=${caCertBundle}`.trim());
+                        if (caCertBundle) args.push(`--plugin-config=ca_certs=${caCertBundle.trim()}`);
                         if (selfSignedCert) args.push('--plugin-config=self_signed=true');
-                        if (isSupportCredentialType(installedVersion)) args.push(`--plugin-config=credential_type=${credentials.credentialType}`.trim());
+                        if (isSupportCredentialType(installedVersion)) args.push(`--plugin-config=credential_type=${credentials.credentialType}`);
                         if (debug && debug.toLowerCase() === 'true') args.push('--debug');
                         return args;
                     }, { env: keyVaultPluginEnv });
