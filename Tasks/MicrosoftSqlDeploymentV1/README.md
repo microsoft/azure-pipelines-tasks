@@ -49,33 +49,35 @@ The task discovers and installs the tools it needs automatically:
 
 ## Authentication
 
+By default, the task requires encryption and validates the server certificate for firewall checks and SQL scripts, even when `Encrypt` is omitted. For SQL Server instances with a private certificate authority, install its root certificate on the agent and use a server name that matches the certificate.
+
 The task authenticates to the database using the `connectionString` input. Set the `Authentication` keyword in the connection string to select the auth method:
 
 ### SQL Authentication
 ```
-Server=myserver.database.windows.net;Database=mydb;User ID=myuser;Password=$(SqlPassword);
+Server=myserver.database.windows.net;Database=mydb;Encrypt=True;User ID=myuser;Password=$(SqlPassword);
 ```
 
 ### Active Directory Default (Managed Identity / Workload Identity)
 Connects using the agent's ambient identity (managed identity, workload identity, Azure CLI login). When `azureSubscription` is also set, the task acquires a token from the service connection and uses it for the deployment.
 ```
-Server=myserver.database.windows.net;Database=mydb;Authentication=Active Directory Default;
+Server=myserver.database.windows.net;Database=mydb;Encrypt=True;Authentication=Active Directory Default;
 ```
 
 ### Active Directory Service Principal
 ```
-Server=myserver.database.windows.net;Database=mydb;Authentication=Active Directory Service Principal;User ID=<clientId>;Password=$(ClientSecret);
+Server=myserver.database.windows.net;Database=mydb;Encrypt=True;Authentication=Active Directory Service Principal;User ID=<clientId>;Password=$(ClientSecret);
 ```
 > **Note for SQL script execution (`.sql` files)**: When using SP auth without `azureSubscription`, the `User ID` field must include the tenant ID in `clientId@tenantId` format so go-sqlcmd can resolve the tenant. When `azureSubscription` is set, the tenant is resolved automatically.
 
 ### Active Directory Password
 ```
-Server=myserver.database.windows.net;Database=mydb;Authentication=Active Directory Password;User ID=user@domain.com;Password=$(Password);
+Server=myserver.database.windows.net;Database=mydb;Encrypt=True;Authentication=Active Directory Password;User ID=user@domain.com;Password=$(Password);
 ```
 
 ### Active Directory Integrated
 ```
-Server=myserver.database.windows.net;Database=mydb;Authentication=Active Directory Integrated;
+Server=myserver.database.windows.net;Database=mydb;Encrypt=True;Authentication=Active Directory Integrated;
 ```
 
 > Supported for `.dacpac` and `.sqlproj` deployments, which SqlPackage authenticates using the
@@ -94,7 +96,7 @@ Server=myserver.database.windows.net;Database=mydb;Authentication=Active Directo
 ### Active Directory Managed Identity
 For user-assigned managed identity, include the client ID:
 ```
-Server=myserver.database.windows.net;Database=mydb;Authentication=Active Directory Managed Identity;User ID=<clientId>;
+Server=myserver.database.windows.net;Database=mydb;Encrypt=True;Authentication=Active Directory Managed Identity;User ID=<clientId>;
 ```
 
 ---
@@ -116,7 +118,7 @@ Server=myserver.database.windows.net;Database=mydb;Authentication=Active Directo
   inputs:
     action: publish
     path: $(Build.ArtifactStagingDirectory)/MyDatabase.dacpac
-    connectionString: 'Server=myserver.database.windows.net;Database=mydb;Authentication=Active Directory Default;'
+    connectionString: 'Server=myserver.database.windows.net;Database=mydb;Encrypt=True;Authentication=Active Directory Default;'
     azureSubscription: my-azure-service-connection
 ```
 

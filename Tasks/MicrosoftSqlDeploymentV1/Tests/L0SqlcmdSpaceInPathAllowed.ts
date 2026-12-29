@@ -29,7 +29,7 @@ const a: ma.TaskLibAnswers = {
 };
 
 // Unquoted: quoting this path is what breaks it.
-(a.exec as any)[`/usr/bin/sqlcmd -S localhost -d testdb -U sa -l 30 -b -i ${scriptPath}`] = {
+(a.exec as any)[`/usr/bin/sqlcmd -S localhost -d testdb -U sa -N true -l 30 -b -i ${scriptPath}`] = {
     code: 0,
     stdout: 'Changed database context to testdb.'
 };

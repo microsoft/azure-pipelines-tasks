@@ -240,14 +240,9 @@ export class SqlcmdExecutor {
                 break;
         }
 
-        // Transport security. sqlcmd neither encrypts nor validates the server certificate unless
-        // it is told to, so a connection string that explicitly asks for encryption must be
-        // translated into switches. Dropping them would quietly downgrade the connection.
-        const encrypt = connectionConfig.Encrypt;
-        if (encrypt) {
-            args.push('-N');
-            args.push(encrypt);
-        }
+        // Match SqlClient's default: go-sqlcmd needs an explicit -N to require TLS and
+        // validate the server certificate for both firewall probes and script execution.
+        args.push('-N', connectionConfig.Encrypt ?? 'true');
 
         if (connectionConfig.TrustServerCertificate) {
             args.push('-C');

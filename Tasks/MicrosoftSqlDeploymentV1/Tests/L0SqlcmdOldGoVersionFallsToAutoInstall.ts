@@ -40,7 +40,7 @@ const answers: ma.TaskLibAnswers = {
             code: 0,
             stdout: 'sqlcmd - the Microsoft SQL Server command line utility (go-sqlcmd)\nVersion: 1.9.0'
         },
-        [`${installedSqlcmdPath} -S localhost -d testdb -U sa -l 30 -b -i test.sql`]: {
+        [`${installedSqlcmdPath} -S localhost -d testdb -U sa -N true -l 30 -b -i test.sql`]: {
             code: 0,
             stdout: 'Changed database context to testdb.'
         }

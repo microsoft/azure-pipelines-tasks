@@ -395,13 +395,18 @@ describe('MicrosoftSqlDeployment Suite', function () {
         const taskLib = require('azure-pipelines-task-lib/task');
         let originals: any;
         let errorMessage: string;
+        let probeArgs: string[][];
 
         beforeEach(() => {
+            probeArgs = [];
             originals = { tool: taskLib.tool, loc: taskLib.loc };
             taskLib.loc = (key: string, detail?: string) => `${key} ${detail || ''}`;
             taskLib.tool = () => {
                 const runner: any = new EventEmitter();
-                runner.arg = () => runner;
+                runner.arg = (args: string[]) => {
+                    probeArgs.push(args);
+                    return runner;
+                };
                 runner.exec = async () => {
                     runner.emit('stderr', Buffer.from(errorMessage));
                     return 1;
@@ -419,6 +424,20 @@ describe('MicrosoftSqlDeployment Suite', function () {
             const config = new SqlConnectionConfig('Server=server;Database=db;User ID=sa;Password=test;');
             return SqlUtils.detectIPAddress(config, 'sqlcmd');
         }
+
+        it('requires TLS and certificate validation by default on both firewall probe attempts', async () => {
+            errorMessage = 'server does not support encryption';
+            const config = new SqlConnectionConfig('Server=server;Database=db;Authentication=Active Directory Default;');
+            await assert.rejects(() => SqlUtils.detectIPAddress(config, 'sqlcmd', {
+                authMethodOverride: 'ActiveDirectoryAzurePipelines'
+            }), /FailedToDetectIPAddress/);
+
+            assert.deepStrictEqual(probeArgs.map(args => args[args.indexOf('-d') + 1]), ['master', 'db']);
+            for (const args of probeArgs) {
+                assert.strictEqual(args[args.indexOf('-N') + 1], 'true');
+                assert(!args.includes('-C'));
+            }
+        });
 
         it('selects the blocked client address rather than an earlier server address', async () => {
             errorMessage = "Connection to 10.0.0.4 failed: Client with IP address '203.0.113.10' "
@@ -502,6 +521,8 @@ describe('MicrosoftSqlDeployment Suite', function () {
             it(description, function() {
                 const config = new SqlConnectionConfig(`Server=s.database.windows.net;Database=d;User Id=sa;Password=p;Encrypt=${value}`);
                 assert.strictEqual(config.Encrypt, expected);
+                const args = SqlcmdExecutor.buildConnectionArguments(config);
+                assert.strictEqual(args[args.indexOf('-N') + 1], expected);
             });
         });
 

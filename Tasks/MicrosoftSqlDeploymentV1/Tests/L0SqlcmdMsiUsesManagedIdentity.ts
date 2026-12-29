@@ -56,7 +56,7 @@ const a: ma.TaskLibAnswers = {
 
 // Only the pinned method carrying the client id is answered. Leaving ActiveDirectoryDefault in
 // place, or dropping the client id, leaves the command line unmatched and fails the test.
-(a.exec as any)[`/usr/bin/sqlcmd -S myserver.database.windows.net -d db --authentication-method ActiveDirectoryManagedIdentity -U ${msiClientId} -l 30 -b -i script.sql`] = {
+(a.exec as any)[`/usr/bin/sqlcmd -S myserver.database.windows.net -d db --authentication-method ActiveDirectoryManagedIdentity -U ${msiClientId} -N true -l 30 -b -i script.sql`] = {
     code: 0,
     stdout: 'Changed database context to db.'
 };

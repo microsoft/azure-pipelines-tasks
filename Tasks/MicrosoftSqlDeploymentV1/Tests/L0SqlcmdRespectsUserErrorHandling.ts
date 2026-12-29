@@ -24,7 +24,7 @@ const a: ma.TaskLibAnswers = {
     which: { '/usr/bin/sqlcmd': '/usr/bin/sqlcmd' },
     exec: {
         // No task-injected -b; the user's own flag is passed through instead
-        '/usr/bin/sqlcmd -S localhost -d testdb -U sa -l 30 -i test.sql --exit-on-error=false': {
+        '/usr/bin/sqlcmd -S localhost -d testdb -U sa -N true -l 30 -i test.sql --exit-on-error=false': {
             code: 0,
             stdout: 'Changed database context to testdb.'
         }

@@ -63,7 +63,7 @@ tmr.registerMock('./src/AzureSqlResourceManager', {
 });
 
 const probeQuery = `SELECT 'Validating connection from Azure Pipelines SQL Deployment Task'`;
-const probeCmd = `/usr/bin/sqlcmd -S myserver.database.windows.net -d master --authentication-method ActiveDirectoryServicePrincipal -U my-client-id@my-tenant-id -l 15 -Q ${probeQuery}`;
+const probeCmd = `/usr/bin/sqlcmd -S myserver.database.windows.net -d master --authentication-method ActiveDirectoryServicePrincipal -U my-client-id@my-tenant-id -N true -l 15 -Q ${probeQuery}`;
 
 const a: ma.TaskLibAnswers = {
     checkPath: { 'test.sql': true, '/usr/bin/sqlcmd': true },
@@ -81,7 +81,7 @@ const a: ma.TaskLibAnswers = {
 };
 
 // Deployment proceeds once the rule exists.
-(a.exec as any)['/usr/bin/sqlcmd -S myserver.database.windows.net -d testdb --authentication-method ActiveDirectoryServicePrincipal -U my-client-id@my-tenant-id -l 30 -b -i test.sql'] = {
+(a.exec as any)['/usr/bin/sqlcmd -S myserver.database.windows.net -d testdb --authentication-method ActiveDirectoryServicePrincipal -U my-client-id@my-tenant-id -N true -l 30 -b -i test.sql'] = {
     code: 0,
     stdout: 'Changed database context to testdb.'
 };

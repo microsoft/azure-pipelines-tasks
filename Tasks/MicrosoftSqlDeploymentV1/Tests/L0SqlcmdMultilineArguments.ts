@@ -31,7 +31,7 @@ const a: ma.TaskLibAnswers = {
 };
 
 // Quoted whitespace still holds a value together, so only the unquoted separators split.
-(a.exec as any)[`/usr/bin/sqlcmd -S myserver.database.windows.net -d db -U sa -l 30 -b -i ${scriptPath} -v First=1 -v Second=two words`] = {
+(a.exec as any)[`/usr/bin/sqlcmd -S myserver.database.windows.net -d db -U sa -N true -l 30 -b -i ${scriptPath} -v First=1 -v Second=two words`] = {
     code: 0,
     stdout: 'Changed database context to db.'
 };

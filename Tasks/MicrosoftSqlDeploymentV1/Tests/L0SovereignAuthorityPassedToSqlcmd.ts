@@ -59,7 +59,7 @@ const a: ma.TaskLibAnswers = {
     exec: {}
 };
 
-(a.exec as any)['/usr/bin/sqlcmd -S myserver.database.usgovcloudapi.net -d db --authentication-method ActiveDirectoryEnvironment -l 30 -b -i script.sql'] = {
+(a.exec as any)['/usr/bin/sqlcmd -S myserver.database.usgovcloudapi.net -d db --authentication-method ActiveDirectoryEnvironment -N true -l 30 -b -i script.sql'] = {
     code: 0,
     stdout: 'Changed database context to db.'
 };
