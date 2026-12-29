@@ -40,7 +40,7 @@ describe('AzureAppServiceSettingsV1 Suite', function () {
     this.timeout(60000);
 
     const appName = `app\n${marker}${command}`;
-    const liveMarker = new RegExp(`^${marker.replace('[', '\\[')}task\\.setvariable variable=SYNTHETIC_TEST_MARKER`, 'm');
+    const liveMarker = /^#{2}vso\[task\.setvariable variable=SYNTHETIC_TEST_MARKER/m;
 
     for (const fallback of [undefined, 'false']) {
         it(`filters the app name in task output with fallback=${fallback}`, async () => {
