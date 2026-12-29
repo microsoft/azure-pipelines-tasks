@@ -4,8 +4,8 @@
   "friendlyName": "NuGet trusted publishing",
   "description": "Exchange the pipeline identity for a short-lived NuGet API key using NuGet trusted publishing",
   "author": "Microsoft Corporation",
-  "helpUrl": "https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing",
-  "helpMarkDown": "[Learn more about this task](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)",
+  "helpUrl": "https://learn.microsoft.com/nuget/nuget-org/trusted-publishing",
+  "helpMarkDown": "[Learn more about this task](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)",
   "category": "Package",
   "runsOn": [
     "Agent"

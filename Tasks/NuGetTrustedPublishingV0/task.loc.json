@@ -4,7 +4,7 @@
   "friendlyName": "ms-resource:loc.friendlyName",
   "description": "ms-resource:loc.description",
   "author": "Microsoft Corporation",
-  "helpUrl": "https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing",
+  "helpUrl": "https://learn.microsoft.com/nuget/nuget-org/trusted-publishing",
   "helpMarkDown": "ms-resource:loc.helpMarkDown",
   "category": "Package",
   "runsOn": [

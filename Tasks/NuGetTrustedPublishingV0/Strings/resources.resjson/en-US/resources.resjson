@@ -1,6 +1,6 @@
 {
   "loc.friendlyName": "NuGet trusted publishing",
-  "loc.helpMarkDown": "[Learn more about this task](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)",
+  "loc.helpMarkDown": "[Learn more about this task](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)",
   "loc.description": "Exchange the pipeline identity for a short-lived NuGet API key using NuGet trusted publishing",
   "loc.instanceNameFormat": "NuGet trusted publishing login for $(user)",
   "loc.group.displayName.advanced": "Advanced",
