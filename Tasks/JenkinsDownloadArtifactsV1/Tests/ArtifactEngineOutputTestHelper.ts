@@ -27,13 +27,17 @@ export async function loadArtifactEngine() {
 
 export async function captureEngineOutput(gate: boolean, action: () => Promise<void>): Promise<CapturedOutput> {
     const feature = 'DISTRIBUTEDTASK_TASKS_ENABLEARTIFACTENGINEEXTERNALOUTPUT';
+    // Pin this independent feature off so an ambient agent/CI value can't override the gate/flag matrix under test.
+    const extensionsFeature = 'DISTRIBUTEDTASK_TASKS_ENABLEVSOCOMMANDBLOCKINGEXTENSIONS';
     const previousFeature = process.env[feature];
+    const previousExtensionsFeature = process.env[extensionsFeature];
     const previousAgent = process.env['AGENT_VERSION'];
     const previousMode = Logger.vsoCommandMode;
     const previousVerbose = Logger.verbose;
     const previousWrite = process.stdout.write;
     let output = '';
     process.env[feature] = String(gate);
+    process.env[extensionsFeature] = 'false';
     process.env['AGENT_VERSION'] = '4.0.0';
     process.stdout.write = (chunk: string | Uint8Array): boolean => {
         output += chunk.toString();
@@ -64,6 +68,11 @@ export async function captureEngineOutput(gate: boolean, action: () => Promise<v
             delete process.env[feature];
         } else {
             process.env[feature] = previousFeature;
+        }
+        if (previousExtensionsFeature === undefined) {
+            delete process.env[extensionsFeature];
+        } else {
+            process.env[extensionsFeature] = previousExtensionsFeature;
         }
         if (previousAgent === undefined) {
             delete process.env['AGENT_VERSION'];
