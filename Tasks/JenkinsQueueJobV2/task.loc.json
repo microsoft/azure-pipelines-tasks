@@ -14,7 +14,7 @@
   "demands": [],
   "version": {
     "Major": 2,
-    "Minor": 281,
+    "Minor": 285,
     "Patch": 0
   },
   "groups": [
@@ -170,6 +170,7 @@
     "JenkinsPipelineFailed": "ms-resource:loc.messages.JenkinsPipelineFailed",
     "JenkinsJobFailed": "ms-resource:loc.messages.JenkinsJobFailed",
     "JenkinsJobFailedtoQueue": "ms-resource:loc.messages.JenkinsJobFailedtoQueue",
-    "JenkinsJobQueueUriInvalid": "ms-resource:loc.messages.JenkinsJobQueueUriInvalid"
+    "JenkinsJobQueueUriInvalid": "ms-resource:loc.messages.JenkinsJobQueueUriInvalid",
+    "ResultsPathOutsideTargetDirectory": "ms-resource:loc.messages.ResultsPathOutsideTargetDirectory"
   }
 }

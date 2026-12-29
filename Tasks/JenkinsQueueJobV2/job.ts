@@ -12,6 +12,7 @@ import request = require('request');
 import { JobSearch } from './jobsearch';
 import { JobQueue } from './jobqueue';
 import { unzip } from './unzip';
+import { isResultsPathInside } from './ResultsPathValidator';
 import {JobState, checkStateTransitions} from './states';
 
 import * as Util from './util';
@@ -361,10 +362,16 @@ export class Job {
                     tl.debug('no results to download');
                     thisJob.stopWork(0, JobState.Done);
                 } else if (response.statusCode == 200) { // successfully found results
-                    const destinationFolder: string = path.join(thisJob.queue.TaskOptions.saveResultsTo, thisJob.Name + '/');
+                    const resultsRoot = thisJob.queue.TaskOptions.saveResultsTo;
+                    const destinationFolder = path.join(resultsRoot, thisJob.Name + '/');
                     const fileName: string = path.join(destinationFolder, 'team-results.zip');
 
                     try {
+                        if (!tl.getPipelineFeature('JenkinsQueueJob.DisableResultsPathValidation') &&
+                            !isResultsPathInside(resultsRoot, destinationFolder)) {
+                            throw new Error(tl.loc('ResultsPathOutsideTargetDirectory', thisJob.Name));
+                        }
+
                         // Create the destination folder if it doesn't exist
                         if (!tl.exist(destinationFolder)) {
                             tl.debugExternalOutput('creating results destination folder: ' + destinationFolder, { source: 'remote' });

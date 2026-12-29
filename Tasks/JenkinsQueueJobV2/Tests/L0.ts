@@ -11,6 +11,7 @@ import { JobState, checkStateTransitions } from '../states';
 import { StringWritable } from '../util';
 
 import * as ttm from 'azure-pipelines-task-lib/mock-test';
+import './L0ResultsPathValidator';
 
 describe('JenkinsQueueJob L0 Suite', function () {
     this.timeout(parseInt(process.env.TASK_TEST_TIMEOUT) || 20000);
