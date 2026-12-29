@@ -23,6 +23,11 @@ export function createJenkinsConsoleOutputStream(destination: NodeJS.WritableStr
     });
 }
 
+export function isResultsPathInside(root: string, destination: string): boolean {
+    const relative = path.relative(root, destination);
+    return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}
+
 export class Job {
     public Parent: Job; // if this job is a pipelined job, its parent that started it.
     public Children: Job[] = []; // any pipelined jobs
@@ -361,10 +366,16 @@ export class Job {
                     tl.debug('no results to download');
                     thisJob.stopWork(0, JobState.Done);
                 } else if (response.statusCode == 200) { // successfully found results
-                    const destinationFolder: string = path.join(thisJob.queue.TaskOptions.saveResultsTo, thisJob.Name + '/');
+                    const resultsRoot = thisJob.queue.TaskOptions.saveResultsTo;
+                    const destinationFolder = path.join(resultsRoot, thisJob.Name + '/');
                     const fileName: string = path.join(destinationFolder, 'team-results.zip');
 
                     try {
+                        if (!tl.getPipelineFeature('JenkinsQueueJob.DisableResultsPathValidation') &&
+                            !isResultsPathInside(resultsRoot, destinationFolder)) {
+                            throw new Error('Jenkins results destination is outside the configured results directory.');
+                        }
+
                         // Create the destination folder if it doesn't exist
                         if (!tl.exist(destinationFolder)) {
                             tl.debugExternalOutput('creating results destination folder: ' + destinationFolder, { source: 'remote' });

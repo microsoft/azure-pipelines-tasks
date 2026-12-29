@@ -6,7 +6,7 @@ import path = require('path');
 import process = require('process');
 import stream = require('stream');
 import tl = require('azure-pipelines-task-lib/task');
-import { createJenkinsConsoleOutputStream } from '../job';
+import { createJenkinsConsoleOutputStream, isResultsPathInside } from '../job';
 import { JobState, checkStateTransitions } from '../states';
 import { StringWritable } from '../util';
 
@@ -109,6 +109,18 @@ describe('JenkinsQueueJob L0 Suite', function () {
             assert(tr.stderr.indexOf('Error: Invalid URI "bogusURL/crumbIssuer/api/xml?xpath=concat(//crumbRequestField,%22:%22,//crumb)"') != -1, 'should have written to stderr');
             assert(tr.failed, 'task should have failed');
         }, tr);
+    });
+
+    it('accepts a results destination nested under the configured directory', () => {
+        const root = path.resolve('workspace', 'results');
+        assert(isResultsPathInside(root, path.join(root, 'folder', 'job')));
+    });
+
+    it('rejects results destinations in the parent and sibling directories', () => {
+        const workspace = path.resolve('workspace');
+        const root = path.join(workspace, 'results');
+        assert(!isResultsPathInside(root, workspace));
+        assert(!isResultsPathInside(root, path.join(workspace, 'results-other', 'job')));
     });
 
     it('[Job state] Run the longest test scenario of the state transitions', () => {
