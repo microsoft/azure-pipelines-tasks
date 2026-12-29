@@ -15,8 +15,8 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 0,
-    "Minor": 283,
-    "Patch": 1
+    "Minor": 285,
+    "Patch": 0
   },
   "demands": [],
   "satisfies": [
@@ -55,12 +55,17 @@
   },
   "messages": {
     "Err_ExtractionFailed": "Failed to extract package with error %s",
+    "Err_GitHubApiRateLimited": "GitHub API rate limit exceeded (HTTP %s). The limit resets at %s. Set the kubeloginVersion input to a specific version, or provide a GitHub connection in the gitHubConnection input so release lookups are authenticated.",
+    "Err_GitHubApiRateLimitedNoReset": "GitHub API rate limit exceeded (HTTP %s). Set the kubeloginVersion input to a specific version, or provide a GitHub connection in the gitHubConnection input so release lookups are authenticated.",
+    "Err_GitHubApiRequestFailed": "The GitHub API request for the kubelogin release failed with HTTP %s.",
+    "Err_GitHubApiUnreachable": "Could not reach the GitHub API to resolve the kubelogin release: %s",
     "Err_GithubApiRateLimitExceeded": "GitHub API rate limit exceeded. To increase the rate limit, provide a GitHub connection via the gitHubConnection input and set the USE_AUTHORIZATION_FOR_API_CALL variable.",
     "Err_LatestTagNotFound": "Could not retrieve the latest kubelogin version tag from GitHub",
     "Err_NotAValidSemverVersion": "Version not specified in correct format. E.g: 1.8.2, v1.8.2, 2.8.2, v2.8.2.",
     "Err_VersionNotFound": "Kubelogin version %s was not found",
     "Info_CachingTool": "Caching kubelog version: %s",
     "Info_DownloadingFailed": "Failed to download kubelogin, exception %s",
+    "Info_GitHubRateLimitWaiting": "GitHub API rate limit reached. Waiting %s seconds before retry %s of %s.",
     "Info_KubeloginDownloading": "Downloading kubelogin",
     "Info_KubeloginPlatform": "Kubelogin platform:    %s",
     "Info_KubeloginRelease": "Kubelogin release:     %s",
@@ -68,9 +73,15 @@
     "Info_KubeloginVersion": "Kubelogin version:     %s",
     "Info_ResolvedToolFromCache": "Resolved from tool cache: %s",
     "Info_ToolDownloaded": "Release successfully downloaded to %s",
+    "Info_UsingCachedLatestVersion": "Using kubelogin %s, the latest version resolved on this agent %s minutes ago.",
     "Info_UsingToolPath": "Using tool path: %s",
     "Info_UsingVersion": "Using version: %s",
     "Info_VerifyKubeloginInstallation": "Verifying kubelogin installation...",
-    "SucceedMsg": "Kubelogin has been successfully installed"
+    "SucceedMsg": "Kubelogin has been successfully installed",
+    "Warn_GitHubConnectionMissing": "USE_AUTHORIZATION_FOR_API_CALL is set, but the gitHubConnection input is empty. Continuing with anonymous GitHub API requests.",
+    "Warn_GitHubConnectionUnusable": "The GitHub connection did not provide an access token (scheme: %s). Continuing with anonymous GitHub API requests.",
+    "Warn_GitHubTokenRejected": "GitHub rejected the token from the GitHub connection (HTTP 401). Retrying the release lookup anonymously.",
+    "Warn_UsingLatestDownloadLink": "Could not resolve the latest kubelogin version, so the latest release is downloaded through GitHub's release download link and is not added to the tool cache. Reason: %s",
+    "Warn_UsingStaleLatestVersion": "Using kubelogin %s, which this agent resolved as the latest version %s minutes ago, because the GitHub API lookup failed. Reason: %s"
   }
 }

@@ -15,8 +15,8 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 0,
-    "Minor": 283,
-    "Patch": 1
+    "Minor": 285,
+    "Patch": 0
   },
   "demands": [],
   "satisfies": [
@@ -55,12 +55,17 @@
   },
   "messages": {
     "Err_ExtractionFailed": "ms-resource:loc.messages.Err_ExtractionFailed",
+    "Err_GitHubApiRateLimited": "ms-resource:loc.messages.Err_GitHubApiRateLimited",
+    "Err_GitHubApiRateLimitedNoReset": "ms-resource:loc.messages.Err_GitHubApiRateLimitedNoReset",
+    "Err_GitHubApiRequestFailed": "ms-resource:loc.messages.Err_GitHubApiRequestFailed",
+    "Err_GitHubApiUnreachable": "ms-resource:loc.messages.Err_GitHubApiUnreachable",
     "Err_GithubApiRateLimitExceeded": "ms-resource:loc.messages.Err_GithubApiRateLimitExceeded",
     "Err_LatestTagNotFound": "ms-resource:loc.messages.Err_LatestTagNotFound",
     "Err_NotAValidSemverVersion": "ms-resource:loc.messages.Err_NotAValidSemverVersion",
     "Err_VersionNotFound": "ms-resource:loc.messages.Err_VersionNotFound",
     "Info_CachingTool": "ms-resource:loc.messages.Info_CachingTool",
     "Info_DownloadingFailed": "ms-resource:loc.messages.Info_DownloadingFailed",
+    "Info_GitHubRateLimitWaiting": "ms-resource:loc.messages.Info_GitHubRateLimitWaiting",
     "Info_KubeloginDownloading": "ms-resource:loc.messages.Info_KubeloginDownloading",
     "Info_KubeloginPlatform": "ms-resource:loc.messages.Info_KubeloginPlatform",
     "Info_KubeloginRelease": "ms-resource:loc.messages.Info_KubeloginRelease",
@@ -68,9 +73,15 @@
     "Info_KubeloginVersion": "ms-resource:loc.messages.Info_KubeloginVersion",
     "Info_ResolvedToolFromCache": "ms-resource:loc.messages.Info_ResolvedToolFromCache",
     "Info_ToolDownloaded": "ms-resource:loc.messages.Info_ToolDownloaded",
+    "Info_UsingCachedLatestVersion": "ms-resource:loc.messages.Info_UsingCachedLatestVersion",
     "Info_UsingToolPath": "ms-resource:loc.messages.Info_UsingToolPath",
     "Info_UsingVersion": "ms-resource:loc.messages.Info_UsingVersion",
     "Info_VerifyKubeloginInstallation": "ms-resource:loc.messages.Info_VerifyKubeloginInstallation",
-    "SucceedMsg": "ms-resource:loc.messages.SucceedMsg"
+    "SucceedMsg": "ms-resource:loc.messages.SucceedMsg",
+    "Warn_GitHubConnectionMissing": "ms-resource:loc.messages.Warn_GitHubConnectionMissing",
+    "Warn_GitHubConnectionUnusable": "ms-resource:loc.messages.Warn_GitHubConnectionUnusable",
+    "Warn_GitHubTokenRejected": "ms-resource:loc.messages.Warn_GitHubTokenRejected",
+    "Warn_UsingLatestDownloadLink": "ms-resource:loc.messages.Warn_UsingLatestDownloadLink",
+    "Warn_UsingStaleLatestVersion": "ms-resource:loc.messages.Warn_UsingStaleLatestVersion"
   }
 }

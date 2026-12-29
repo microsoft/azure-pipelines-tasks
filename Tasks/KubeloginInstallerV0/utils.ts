@@ -6,6 +6,9 @@ import * as toolLib from 'azure-pipelines-tool-lib/tool';
 
 import webClient = require('azure-pipelines-tasks-azure-arm-rest/webClient');
 
+import { getRateLimitInfo } from './githubApi';
+import { recordGitHubApiResponse, setGitHubApiAuthenticated } from './telemetry';
+
 var process = require('process');
 var packagejson = require('./package.json');
 
@@ -52,6 +55,7 @@ function addAuthorizationHeaderIfEnabled(request: webClient.WebRequest): void {
     const token = getGithubEndPointToken();
     if (token) {
       request.headers['Authorization'] = 'token ' + token;
+      setGitHubApiAuthenticated(true);
     }
     else {
       taskLib.warning('The GitHub token is empty. API calls may fail without proper authentication');
@@ -68,10 +72,11 @@ export async function getLatestVersionTag(): Promise<string> {
 
   addAuthorizationHeaderIfEnabled(request);
   const response = await webClient.sendRequest(request);
+  recordGitHubApiResponse(response.statusCode, getRateLimitInfo(response).isRateLimited);
 
   if (response.statusCode >= 400) {
     if ((response.statusCode === 403 || response.statusCode === 429) && response.headers['x-ratelimit-remaining'] <= 0) {
-      throw new Error(taskLib.loc('Err_GithubApiRateLimitExceeded'));
+      throw new GitHubRateLimitError(taskLib.loc('Err_GithubApiRateLimitExceeded'));
     }
 
     taskLib.debug(response.statusMessage);
@@ -110,10 +115,11 @@ export async function getKubeloginRelease(version: string = 'latest', platform?:
 
     addAuthorizationHeaderIfEnabled(request);
     const response = await webClient.sendRequest(request);
+    recordGitHubApiResponse(response.statusCode, getRateLimitInfo(response).isRateLimited);
 
     if (response.statusCode >= 400) {
       if ((response.statusCode === 403 || response.statusCode === 429) && response.headers['x-ratelimit-remaining'] <= 0) {
-        throw new Error(taskLib.loc('Err_GithubApiRateLimitExceeded'));
+        throw new GitHubRateLimitError(taskLib.loc('Err_GithubApiRateLimitExceeded'));
       }
       taskLib.debug(response.statusMessage);
       throw Error(taskLib.loc('Err_VersionNotFound', origVersion));
@@ -137,6 +143,9 @@ export async function getKubeloginRelease(version: string = 'latest', platform?:
     };
   } catch (err) {
     taskLib.debug(err);
+    if (err instanceof GitHubRateLimitError) {
+      throw err;
+    }
     throw Error(taskLib.loc('Err_VersionNotFound', origVersion));
   }
 }
@@ -207,6 +216,14 @@ class GitHubEndpointSchemeError extends Error {
     super(message);
     this.name = "GitHubEndpointSchemeError";
     Object.setPrototypeOf(this, GitHubEndpointSchemeError.prototype);
+  }
+}
+
+class GitHubRateLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GitHubRateLimitError";
+    Object.setPrototypeOf(this, GitHubRateLimitError.prototype);
   }
 }
 
