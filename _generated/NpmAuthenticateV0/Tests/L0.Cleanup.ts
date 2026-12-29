@@ -64,7 +64,7 @@ describe('NpmAuthenticate L0 - Cleanup', function () {
         TestHelpers.assertOutputContains(tr, 'loc_mock_RevertedChangesToNpmrc');
         // Verify the file was physically restored
         const restoredContent = fs.readFileSync(npmrcPath, 'utf8');
-        TestHelpers.assertNpmrcContains(npmrcPath, 'registry=https://registry.npmjs.org/');
+        assert.strictEqual(restoredContent, originalContent);
     });
 
     for (const serializedIdentity of [undefined, '{', 'null', '{}', '{"device":1,"inode":"2"}']) {
@@ -288,5 +288,7 @@ describe('NpmAuthenticate L0 - Cleanup', function () {
         // Assert
         TestHelpers.assertSuccess(tr);
         TestHelpers.assertOutputContains(tr, 'loc_mock_RevertedChangesToNpmrc');
+        TestHelpers.assertOutputContains(tr, `rmRF ${tempDir}`);
     });
+
 });
