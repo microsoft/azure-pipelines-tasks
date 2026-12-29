@@ -106,6 +106,15 @@ var downloadArchiveConcurrentAsync = async function (url, omitExtensionCheck, op
 }
 exports.downloadArchiveConcurrentAsync = downloadArchiveConcurrentAsync;
 
+// Cache file name derived from a hash of the URL so it never exceeds the OS file name limit (255 chars),
+// even with the '.completed' marker suffix. The URL extension is kept for readability.
+var getDownloadFileName = function (url) {
+    const hash = crypto.createHash('sha256').update(url).digest('hex');
+    const ext = path.extname(url.split(/[?#]/)[0]);
+    return hash + (/^\.[A-Za-z0-9]{1,10}$/.test(ext) ? ext : '');
+}
+exports.getDownloadFileName = getDownloadFileName;
+
 var downloadFileAsync = async function (url, options) {
     // validate parameters
     if (!url) {
@@ -114,7 +123,8 @@ var downloadFileAsync = async function (url, options) {
 
     // skip if already downloaded
     const scrubbedUrl = url.replace(/[/\:?]/g, '_');
-    const targetPath = path.join(downloadPath, 'file', scrubbedUrl);
+    const fileName = getDownloadFileName(url);
+    const targetPath = path.join(downloadPath, 'file', fileName);
     const marker = targetPath + '.completed';
     if (test('-f', marker)) {
         console.log('File already exists: ' + targetPath);
@@ -132,7 +142,7 @@ var downloadFileAsync = async function (url, options) {
     var downloaderConfig = {
         url: url,
         directory: path.join(downloadPath, 'file'),
-        fileName: scrubbedUrl,
+        fileName: fileName,
         maxAttempts: 3,
         timeout: 60000,
         onProgress: function (percentage, chunk, remainingSize) {

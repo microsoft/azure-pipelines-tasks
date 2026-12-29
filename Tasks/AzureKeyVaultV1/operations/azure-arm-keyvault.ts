@@ -4,6 +4,7 @@ import azureServiceClientBase = require("azure-pipelines-tasks-azure-arm-rest/Az
 import util = require("util");
 import tl = require('azure-pipelines-task-lib/task');
 import webClient = require("azure-pipelines-tasks-azure-arm-rest/webClient");
+import { KeyVaultSecretsApiVersion, UseStableSecretsApiFeature } from './Constants';
 
 export class AzureKeyVaultSecret {
     name: string;
@@ -23,13 +24,17 @@ export class KeyVaultClient extends azureServiceClient.ServiceClient {
     constructor(credentials: msRestAzure.ApplicationTokenCredentials,
         subscriptionId: string,
         keyVaultName: string,
-        keyVaultUrl: string) {
+        keyVaultUrl: string,
+        isAzureStack: boolean = false) {
 
         super(credentials, subscriptionId);
 
         this.keyVaultName = keyVaultName;
         this.keyVaultUrl = keyVaultUrl;
-        this.apiVersion = '2016-10-01';
+        // Azure Stack Hub stays on the legacy secrets API until it supports the stable version.
+        this.apiVersion = !isAzureStack && tl.getPipelineFeature(UseStableSecretsApiFeature)
+            ? KeyVaultSecretsApiVersion.Stable
+            : KeyVaultSecretsApiVersion.Legacy;
     }
 
     public async invokeRequest(request: webClient.WebRequest): Promise<webClient.WebResponse> {

@@ -13,6 +13,10 @@ tmr.setAnswers({
         "notation": true
     },
     "exec": {
+        "notation version": {
+            "code": 0,
+            "stdout": "Version:     1.3.2\n"
+        },
         "notation plugin list": {
             "code": 0,
             "stdout": "extracted" 

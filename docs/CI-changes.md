@@ -18,6 +18,12 @@ For CI builds we will only build **tasks that have different version numbers tha
 
 2. Tasks will now be built in a single job instead of being sliced across 5 jobs.
 
+## Courtesy Push releases
+
+The Courtesy Push pipeline's GitHub release job runs on manual `master` builds with publishing enabled. It uses a short-lived GitHub App token to update the release branch and publish the GitHub release in sprint week three. Dry runs use a read-only token to generate release notes in the pipeline log without pushing a GitHub branch or publishing a release. The upstream Azure DevOps courtesy PR uses separate authentication.
+
+Authorize the Courtesy Push pipeline on both the `ADOTA-github-release-app` service connection and the `ADOTA-GitHub-Release-App` Library variable group. The group supplies `GitHubAppKeyVaultName`, `GitHubAppKeyName`, and `GitHubAppClientId`; do not duplicate them as pipeline variables.
+
 ## Response
 
 There are a couple things that task authors can do to make this transition great:

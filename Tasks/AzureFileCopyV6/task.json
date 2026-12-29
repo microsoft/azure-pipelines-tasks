@@ -13,8 +13,8 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 6,
-    "Minor": 283,
-    "Patch": 6
+    "Minor": 285,
+    "Patch": 1
   },
   "demands": [
     "azureps"
@@ -226,9 +226,6 @@
     "Node16": {
       "target": "PreJobExecutionAzureFileCopy.js",
       "argumentFormat": ""
-    },
-    "Node10": {
-      "target": "PreJobExecutionAzureFileCopy.js"
     },
     "Node20_1": {
       "target": "PreJobExecutionAzureFileCopy.js",

@@ -2,6 +2,9 @@ import * as tmrm from 'azure-pipelines-task-lib/mock-run';
 import * as path from 'path';
 import os = require('os');
 
+// Driven by L0.ts through NOTATION_L0_CONFIG, simulating a NOTATION_CONFIG pipeline variable.
+const notationConfig = process.env['NOTATION_L0_CONFIG'] || '';
+
 let taskPath = path.join(__dirname, '..', 'src', 'index.js');
 let tmr = new tmrm.TaskMockRunner(taskPath);
 
@@ -34,7 +37,12 @@ tmr.setAnswers({
         "truststore/x509": true,
         "truststore\\x509": true
     },
-    "rmRF": {
+    // only the trust store Notation will read may be reset; any other rmRF fails the task
+    "rmRF": notationConfig ? {
+        [path.join(notationConfig, 'truststore')]: {
+            "success": true
+        }
+    } : {
         "/user/config/notation/truststore": {
             "success": true
         },
@@ -46,6 +54,9 @@ tmr.setAnswers({
 
 process.env['AGENT_TEMPDIRECTORY'] = '.';
 process.env['XDG_CONFIG_HOME'] = '/user/config';
+if (notationConfig) {
+    process.env['NOTATION_CONFIG'] = notationConfig;
+}
 tmr.setInput('command', 'verify');
 tmr.setInput('artifactRefs', 'localhost:5000/e2e@sha256:xxxxxx');
 tmr.setInput('trustpolicy', './policy.json')

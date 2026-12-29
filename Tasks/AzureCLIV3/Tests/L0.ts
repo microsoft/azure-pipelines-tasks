@@ -5,6 +5,7 @@ import { runValidateScriptArgsTests } from './L0ValidateScriptArgs';
 import { runTryValidateScriptArgsTests } from './L0TryValidateScriptArgs';
 import { runConfigDirIsolationTests } from './L0ConfigDirIsolation';
 import { runCredentialFileIsolationTests } from './L0CredentialFileIsolation';
+import { runLoginOutputTests } from './L0LoginOutput';
 
 describe('AzureCLIV3 Suite', function () {
     const timeout = 30000;
@@ -29,6 +30,7 @@ describe('AzureCLIV3 Suite', function () {
     });
 
     runCredentialFileIsolationTests();
+    runLoginOutputTests(true);
 
     it('Should handle Azure DevOps connection with Workload Identity Federation', function (done) {
         this.timeout(timeout);

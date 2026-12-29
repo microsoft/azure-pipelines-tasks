@@ -1,0 +1,20 @@
+parameters:
+- name: contentsPermission
+  type: string
+  values:
+  - read
+  - write
+
+steps:
+- task: AzureCLI@2
+  displayName: Get GitHub App token
+  inputs:
+    azureSubscription: ADOTA-github-release-app
+    scriptType: pscore
+    scriptLocation: scriptPath
+    scriptPath: $(Build.SourcesDirectory)/.azure-pipelines/scripts/get-github-app-token.ps1
+    arguments: -ContentsPermission ${{ parameters.contentsPermission }}
+  env:
+    GITHUB_APP_KEY_VAULT_NAME: $(GitHubAppKeyVaultName)
+    GITHUB_APP_KEY_NAME: $(GitHubAppKeyName)
+    GITHUB_APP_CLIENT_ID: $(GitHubAppClientId)

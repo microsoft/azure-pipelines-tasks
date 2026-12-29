@@ -39,6 +39,7 @@ if (process.env["ARM_LOG_TEST_AUTH_SCHEME"]) {
 }
 
 var CSMJson = path.join(__dirname, "CSM.json");
+var diagnosticFile = path.join(__dirname, process.env["TEST_ARM_DIAGNOSTIC_FILENAME"] || "ordinary.json");
 var CSMwithComments = path.join(__dirname, "CSMwithComments.json");
 var defaults = path.join(__dirname, "defaults.json");
 var faultyCSM = path.join(__dirname, "faultyCSM.json");
@@ -51,6 +52,7 @@ let a: ma.TaskLibAnswers = <ma.TaskLibAnswers>{
         "faultyCSM.json": [faultyCSM],
         "CSMNotThere.json": [],
         "CSMmultiple.json": [CSMJson, CSMJson],
+        "diagnosticFiles": [diagnosticFile, diagnosticFile],
         "": [""]
     }
 };

@@ -41,6 +41,7 @@ describe('Azure Resource Group Deployment', function () {
                         useWithoutJSON: 'false',
                         agentVersion: '3.245.0',
                         DISTRIBUTEDTASK_TASKS_ENABLESAFEARMDEPLOYMENTOUTPUTVARIABLES: String(flagEnabled),
+                        DISTRIBUTEDTASK_TASKS_DISABLEARMTEMPLATELOGSANITIZATION: 'false',
                         DECODE_PERCENTS: testCase.value
                     };
                     const originalValues = Object.keys(settings).map(name => [name, process.env[name]]);
@@ -93,6 +94,50 @@ describe('Azure Resource Group Deployment', function () {
                             } else {
                                 process.env[name] = value;
                             }
+                        }
+                    }
+                });
+            }
+        }
+    });
+
+    describe('Filename diagnostic compatibility', () => {
+        for (const disabled of [undefined, 'false', 'true']) {
+            for (const filename of [
+                "deployment O'Brien [west];25%.json",
+                'deployment##vso[task.setvariable variable=SYNTHETIC_TEST_MARKER]value.json'
+            ]) {
+                const unsafe = filename.includes('##vso[');
+                it(`Should handle ${unsafe ? 'command-shaped' : 'ordinary'} filename errors with kill switch ${disabled}`, async () => {
+                    const settings = {
+                        csmFile: 'diagnosticFiles',
+                        csmParametersFile: '',
+                        deploymentOutputs: '',
+                        TEST_ARM_DIAGNOSTIC_FILENAME: filename,
+                        DISTRIBUTEDTASK_TASKS_DISABLEARMTEMPLATELOGSANITIZATION: disabled
+                    };
+                    const saved = Object.keys(settings).map(key => [key, process.env[key]]);
+                    try {
+                        for (const key of Object.keys(settings)) {
+                            if (settings[key] === undefined) { delete process.env[key]; }
+                            else { process.env[key] = settings[key]; }
+                        }
+                        const runner = new ttm.MockTestRunner(path.join(__dirname, 'createOrUpdate.js'));
+                        runner.nodePath = process.execPath;
+                        await runner.runAsync();
+                        assert.ok(runner.failed, 'Multiple matched files must still fail');
+                        const complete = parseAgentCommands(runner.stdout)
+                            .find(command => command.area === 'task' && command.event === 'complete');
+                        assert.ok(complete, 'The task must report its result');
+                        const displayed = unsafe && disabled !== 'true'
+                            ? filename.replace('##vso[', '#vso[') : filename;
+                        const file = path.join(__dirname, displayed);
+                        assert.ok(complete.data === `Error: loc_mock_TemplateFilePatternMatchingMoreThanOneFile ${file},${file}`,
+                            'The filename diagnostic must retain its legacy wording, prefix and ordinary characters');
+                    } finally {
+                        for (const [key, value] of saved) {
+                            if (value === undefined) { delete process.env[key]; }
+                            else { process.env[key] = value; }
                         }
                     }
                 });

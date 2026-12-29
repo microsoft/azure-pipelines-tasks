@@ -1,8 +1,8 @@
 import * as taskLib from 'azure-pipelines-task-lib/task';
 import { IExecOptions, ToolRunner } from 'azure-pipelines-task-lib/toolrunner';
 import * as path from 'path';
-import { NOTATION, NOTATION_BINARY, TRUST_STORE, X509 } from './lib/constants';
-import { getConfigHome } from './lib/fs';
+import { NOTATION_BINARY, TRUST_STORE, X509 } from './lib/constants';
+import { getNotationConfigDir } from './lib/fs';
 import { notationRunner } from './lib/runner';
 import { getArtifactReferences } from './lib/variables';
 
@@ -15,8 +15,9 @@ export async function verify(): Promise<void> {
 
     // config trust policy
     await configTrustPolicy(trustPolicy);
-    // config trust store
-    taskLib.rmRF(path.join(getConfigHome(), NOTATION, TRUST_STORE));
+    // config trust store; clear the trust store Notation will actually read, so that certificates
+    // pre-placed in a directory selected through NOTATION_CONFIG cannot be trusted.
+    taskLib.rmRF(path.join(getNotationConfigDir(), TRUST_STORE));
     await configTrustStore(trustStore);
 
     let env = { ...process.env }

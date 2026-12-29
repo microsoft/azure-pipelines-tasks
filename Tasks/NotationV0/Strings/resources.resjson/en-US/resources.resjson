@@ -57,6 +57,7 @@
   "loc.messages.FailedToShowTrustPolicy": "Failed to show trust policy.",
   "loc.messages.TryToGetArtifactRefsFromDockerTask": "Try to get artifact references from Docker task.",
   "loc.messages.InvalidResourceURI": "Invalid resource URI: %s.",
+  "loc.messages.InvalidNotationConfigFile": "Expected the Notation registry configuration (config.json) to be a regular file.",
   "loc.messages.InvalidVersionPrefix": "Invalid version prefix: %s.",
   "loc.messages.ResultSummary": "Total artifacts: %s, succeeded: %s, failed: %s.",
   "loc.messages.RepeatedArtifactRef": "Repeated artifact reference: %s.",

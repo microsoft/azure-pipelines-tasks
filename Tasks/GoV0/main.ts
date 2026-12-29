@@ -29,9 +29,13 @@ export class goExe {
         go.arg(this.command);
         go.line(this.argument);
 
-        return await go.exec(<tr.IExecOptions>{
-            cwd: this.workingDir
-        });
+        let execOptions = <tr.IExecOptions>{ cwd: this.workingDir };
+
+        if (!tl.getPipelineFeature("GoDisableSanitizeLogOutput")) {
+            execOptions.externalOutput = { source: 'childProcess' };
+        }
+
+        return await go.exec(execOptions);
     }
 }
 
