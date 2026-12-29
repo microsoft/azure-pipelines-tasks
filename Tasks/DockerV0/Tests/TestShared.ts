@@ -10,7 +10,8 @@ export let TestEnvVars = {
     additionalImageTags: "__additionalImageTags__",
     enforceDockerNamingConvention: "__enforceDockerNamingConvention__",
     memory: "__memory__",
-    addBaseImageData: "__addBaseImageData__"
+    addBaseImageData: "__addBaseImageData__",
+    sanitizeDockerOutputFeatureFlag: "DISTRIBUTEDTASK_TASKS_ENABLEDOCKERERRLINEVSOCOMMANDSANITIZATION"
 };
 
 export let OperatingSystems = {

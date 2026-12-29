@@ -81,8 +81,8 @@ let a: any = <any>{
             "stdout": "services:\n  redis:\n    image: redis:alpine\n  web:\n    build:\n      context: /tmp/tempdir/100\n    ports:\n    - 5000:5000/tcp\n    volumes:\n    - /tmp/tempdir/100:/code:rw\nversion: '2.0'"
         },
         // Simulates the compose config resolution writing a ##vso[] logging command to
-        // stderr. getCombinedConfig() runs with silent:true, so the sanitized outStream is
-        // never consulted - the line reaches the log through the errline handler and
+        // stderr. getCombinedConfig() runs with silent:true and no output policy, so the
+        // line reaches the log only through the errline handler and
         // tl.error(), which has to sanitize it explicitly.
         "docker-compose -f /tmp/tempdir/100/vsoinjection-config-compose.yml build": {
             "code": 0,
