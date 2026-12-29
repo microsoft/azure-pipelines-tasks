@@ -10,6 +10,8 @@
 
 [Add `Node24` handler](#add-node24_1-handler)
 
+[Retire a generated Node24 variant](#retire-a-generated-node24-variant)
+
 [Specify `minimumAgentVersion`](#specify-minimumagentversion)
 
 [Test the changes](#test-the-changes)
@@ -118,6 +120,10 @@ Add a new `Node24` execution handler in the `task.json` file.
 </td>
 </tr>
 </table>
+
+## Retire a generated Node24 variant
+
+When moving a generated Node24 variant into its base task, keep the Node24 handler and its required dependencies in the base task. Remove the task from its Node24 build config in `make-options.json`. If the task has no remaining build configs, remove its `_generated` base copy, `_Node24` copy, and version map, as well as the unused `_buildConfigs/Node24` overrides in the base task. Removing the config entry alone leaves the build picking up the old variant from `_generated`.
 
 ## Specify `minimumAgentVersion`
 

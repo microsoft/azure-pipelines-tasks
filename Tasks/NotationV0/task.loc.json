@@ -10,8 +10,8 @@
   "minimumAgentVersion": "2.144.0",
   "version": {
     "Major": 0,
-    "Minor": 282,
-    "Patch": 1
+    "Minor": 285,
+    "Patch": 2
   },
   "groups": [
     {
@@ -259,6 +259,7 @@
     "FailedToShowTrustPolicy": "ms-resource:loc.messages.FailedToShowTrustPolicy",
     "TryToGetArtifactRefsFromDockerTask": "ms-resource:loc.messages.TryToGetArtifactRefsFromDockerTask",
     "InvalidResourceURI": "ms-resource:loc.messages.InvalidResourceURI",
+    "InvalidNotationConfigFile": "ms-resource:loc.messages.InvalidNotationConfigFile",
     "InvalidVersionPrefix": "ms-resource:loc.messages.InvalidVersionPrefix",
     "ResultSummary": "ms-resource:loc.messages.ResultSummary",
     "RepeatedArtifactRef": "ms-resource:loc.messages.RepeatedArtifactRef",

@@ -1,6 +1,7 @@
 import * as taskLib from 'azure-pipelines-task-lib/task';
 import * as os from 'os';
 import * as path from 'path';
+import { NOTATION } from './constants';
 
 export function getConfigHome(): string {
     const platform = os.platform();
@@ -17,4 +18,10 @@ export function getConfigHome(): string {
         default:
             throw new Error(`Unknown platform: ${platform}`);
     }
+}
+
+// getNotationConfigDir returns the config directory used by the Notation CLI, which honors
+// NOTATION_CONFIG before falling back to the default user config directory.
+export function getNotationConfigDir(): string {
+    return process.env.NOTATION_CONFIG || path.join(getConfigHome(), NOTATION);
 }

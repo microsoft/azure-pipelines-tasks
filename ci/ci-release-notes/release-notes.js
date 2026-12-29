@@ -1,4 +1,4 @@
-const argv = require('minimist')(process.argv.slice(2));
+const argv = require('minimist')(process.argv.slice(2), { string: 'isDryRun' });
 
 const util = require('../ci-util');
 const { getSprintDates } = require('../sprint');
@@ -11,21 +11,27 @@ const REPO = 'azure-pipelines-tasks';
 const GIT = 'git';
 const VALID_RELEASE_RE = /^[0-9]{1,3}$/;
 
-if (!argv.token) throw Error('token is required');
+const token = process.env.GITHUB_APP_TOKEN;
+if (!token || token.startsWith('$(')) throw Error('GITHUB_APP_TOKEN is required');
+if (argv.isDryRun !== 'true' && argv.isDryRun !== 'false') throw Error('--isDryRun must be true or false');
 
-const octokit = new Octokit({ auth: argv.token });
+const octokit = new Octokit();
+octokit.hook.before('request', options => {
+    options.headers.authorization = `Bearer ${token}`;
+});
 
 /**
  * Function to verify that the new release tag is valid.
- * @param {string} newRelease  - Sprint version of the checked release
+ * @param {string} newRelease - Sprint version of the checked release
+ * @param {boolean} isDryRun - Whether to skip publishing the release
  * @returns {Promise<void>} - Exit from the program if the version already exists
  */
-async function verifyNewReleaseTagOk(newRelease,isDryRun) {
+async function verifyNewReleaseTagOk(newRelease, isDryRun) {
     if (!newRelease || !newRelease.match(VALID_RELEASE_RE)) {
         console.log(`Invalid version '${newRelease}'. Version must be in the form of <major>.<minor>.<patch> where each level is 0-999`);
         process.exit(-1);
     }
-    if (isDryRun === 'true') {
+    if (isDryRun) {
         console.log('DRY RUN: Skipping actual tag verification step');
         return;
     }
@@ -40,6 +46,7 @@ async function verifyNewReleaseTagOk(newRelease,isDryRun) {
         console.log(`Version ${newRelease} is already in use. Skipping`);
         process.exit(0);
     } catch (e) {
+        if (e.status !== 404) throw e;
         console.log(`Version ${newRelease} is available for use`);
     }
 }
@@ -206,7 +213,7 @@ async function main() {
     const version = argv.version ? String(argv.version) : null;
     const branch = argv.branch || 'master';
     const releaseBranch = argv.releaseBranch;
-    const isDryRun= argv.isDryRun;
+    const isDryRun = argv.isDryRun === 'true';
 
     console.log({version, branch, releaseBranch,isDryRun});
     try {
@@ -228,9 +235,9 @@ async function main() {
         const PRs = await getPRsFiles(data);
         const releaseNotes = tempGen.generateReleaseNotesForPRs(PRs, version);
         console.log('Release Notes:\n', releaseNotes); // Output release notes to console
-        if(isDryRun=== 'true'){
+        if (isDryRun) {
             console.log('DRY RUN: Skipping actual release creation');
-        }else{
+        } else {
             await createRelease(releaseNotes, version, releaseBranch);
         }
     } catch (err) {

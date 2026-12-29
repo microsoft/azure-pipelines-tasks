@@ -25,6 +25,16 @@ describe("Maven L0 Suite", function () {
         cleanTemporaryFolders();
     });
 
+    it("exec options mark maven output as external child process output", function() {
+        this.timeout(parseInt(process.env.TASK_TEST_TIMEOUT) || 30000);
+        process.env["SYSTEM_ACCESSTOKEN"] = "token";
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const mavenutil = require("../utils/mavenutil");
+        const options = mavenutil.getExecOptions();
+
+        assert.deepStrictEqual(options.externalOutput, { source: "childProcess" });
+    });
+
     it("run maven with all default inputs and M2_HOME not set", async function() {
         this.timeout(parseInt(process.env.TASK_TEST_TIMEOUT) || 30000);
         const testPath = path.join(__dirname, "L0DefaultsWithNoHomeSet.js");

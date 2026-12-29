@@ -208,15 +208,7 @@
         "Tests"
     ],
     "Node24_1": [
-        "AzureCLIV1",
-        "AzureCLIV2",
-        "AzureCLIV3",
-        "AzurePowerShellV4",
-        "AzurePowerShellV5",
-        "AzureKeyVaultV2",
-        "AzureFileCopyV4",
-        "AzureFileCopyV5",
-        "AzureFileCopyV6"
+        "AzureCLIV1"
     ],
     "Node24_3": [],
     "Node24_4": [],
