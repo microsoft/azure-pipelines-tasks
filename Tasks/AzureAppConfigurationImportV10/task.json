@@ -10,7 +10,7 @@
     "version": {
         "Major": 10,
         "Minor": 285,
-        "Patch": 0
+        "Patch": 1
     },
     "instanceNameFormat": "Azure App Configuration",
     "minimumAgentVersion": "2.144.0",
@@ -298,6 +298,7 @@
         "LabelTitle": "Label:",
         "SuccessfullyUploadedConfigurations": "'%s' key-values were uploaded to Azure App Configuration.",
         "FileFormatNotSupported": "File Format %s is not supported. Supported values are: %s, %s and %s",
+        "ReservedKeyNotSupported": "The key '%s' in the configuration file is reserved and cannot be imported. Rename or remove the key.",
         "AccessDeniedMessage": "Access to the target App Configuration instance was denied. Please ensure the required role assignment is made for the identity running this task.",
         "ConflictErrorMessage": "Failed operation for '%s'. The key is read-only. To allow modification unlock it first.",
         "AuthenticationError": "Error response: %s\n Status code: %s \nError message: %s",

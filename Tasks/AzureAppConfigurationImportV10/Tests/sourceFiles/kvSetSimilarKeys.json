@@ -1,0 +1,7 @@
+{
+    "items": [
+        { "key": "app:__proto__", "value": "x", "label": null, "content_type": "", "tags": {} },
+        { "key": "Constructor", "value": "x", "label": null, "content_type": "", "tags": {} },
+        { "key": "app:color", "value": "blue", "label": "__proto__", "content_type": "", "tags": {} }
+    ]
+}

@@ -1,0 +1,6 @@
+{
+    "items": [
+        { "key": "app:color", "value": "blue", "label": null, "content_type": "", "tags": {} },
+        { "key": "__proto__", "value": "x", "label": "testLabel", "content_type": "", "tags": {} }
+    ]
+}

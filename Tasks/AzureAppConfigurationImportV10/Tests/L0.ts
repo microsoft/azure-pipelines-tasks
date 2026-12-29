@@ -205,4 +205,34 @@ describe("Import task test", function () {
             assert.ok(testRunner.stdout.indexOf("loc_mock_AppConfigurationEndpointTitle https://Test.azconfig.io") > 0, "should successfully trim any trailing forward slash");
         }, testRunner);
     })
+
+    // These tests assert directly because runValidations logs assertion failures without failing the test.
+    async function importKvSet(fileName: string): Promise<MockTestRunner> {
+        process.env["TEST_KVSET_FILE"] = fileName;
+
+        try {
+            const testRunner = new MockTestRunner(path.join(__dirname, "setKeyValuesFromKvSet.js"));
+            await testRunner.runAsync();
+            return testRunner;
+        } finally {
+            delete process.env["TEST_KVSET_FILE"];
+        }
+    }
+
+    for (const [key, fileName] of [["__proto__", "kvSetProtoKey.json"], ["constructor", "kvSetConstructorKey.json"]]) {
+        it(`Reject reserved key ${key} without importing anything`, async () => {
+            const testRunner = await importKvSet(fileName);
+
+            assert.strictEqual(testRunner.succeeded, false, testRunner.stdout);
+            assert.deepStrictEqual(testRunner.errorIssues, [`loc_mock_ReservedKeyNotSupported ${key}`]);
+            assert.ok(!testRunner.stdout.includes("loc_mock_SuccessfullyUploadedConfigurations"), "should not import any key-values");
+        });
+    }
+
+    it("Import keys and labels that only resemble reserved keys", async () => {
+        const testRunner = await importKvSet("kvSetSimilarKeys.json");
+
+        assert.strictEqual(testRunner.succeeded, true, testRunner.stdout + testRunner.stderr);
+        assert.ok(testRunner.stdout.includes("loc_mock_SuccessfullyUploadedConfigurations 3"), testRunner.stdout);
+    });
 });

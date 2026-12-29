@@ -10,7 +10,7 @@
   "version": {
     "Major": 10,
     "Minor": 285,
-    "Patch": 0
+    "Patch": 1
   },
   "instanceNameFormat": "ms-resource:loc.instanceNameFormat",
   "minimumAgentVersion": "2.144.0",
@@ -298,6 +298,7 @@
     "LabelTitle": "ms-resource:loc.messages.LabelTitle",
     "SuccessfullyUploadedConfigurations": "ms-resource:loc.messages.SuccessfullyUploadedConfigurations",
     "FileFormatNotSupported": "ms-resource:loc.messages.FileFormatNotSupported",
+    "ReservedKeyNotSupported": "ms-resource:loc.messages.ReservedKeyNotSupported",
     "AccessDeniedMessage": "ms-resource:loc.messages.AccessDeniedMessage",
     "ConflictErrorMessage": "ms-resource:loc.messages.ConflictErrorMessage",
     "AuthenticationError": "ms-resource:loc.messages.AuthenticationError",

@@ -57,6 +57,7 @@
   "loc.messages.LabelTitle": "Label:",
   "loc.messages.SuccessfullyUploadedConfigurations": "'%s' key-values were uploaded to Azure App Configuration.",
   "loc.messages.FileFormatNotSupported": "File Format %s is not supported. Supported values are: %s, %s and %s",
+  "loc.messages.ReservedKeyNotSupported": "The key '%s' in the configuration file is reserved and cannot be imported. Rename or remove the key.",
   "loc.messages.AccessDeniedMessage": "Access to the target App Configuration instance was denied. Please ensure the required role assignment is made for the identity running this task.",
   "loc.messages.ConflictErrorMessage": "Failed operation for '%s'. The key is read-only. To allow modification unlock it first.",
   "loc.messages.AuthenticationError": "Error response: %s\n Status code: %s \nError message: %s",
