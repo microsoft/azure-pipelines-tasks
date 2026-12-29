@@ -8,6 +8,12 @@ export interface FileIdentity {
     inode: string;
 }
 
+export function isFileIdentity(value: unknown): value is FileIdentity {
+    return typeof value === 'object' && value !== null
+        && 'device' in value && typeof value.device === 'string'
+        && 'inode' in value && typeof value.inode === 'string';
+}
+
 export const NpmrcFileIdentityTaskVariable = 'NPM_AUTHENTICATE_FILE_IDENTITY';
 
 // Tracks which .npmrc files have been backed up so that npmauthcleanup can
