@@ -20,6 +20,8 @@ export interface ReleaseLookupScenario {
   // Endpoint authorization as the agent provides it; the token parameter name differs by connection scheme.
   gitHubConnection?: { scheme: string; parameters: { [name: string]: string } };
   useAuthorizationVariable?: boolean;
+  // Makes the mocked kubelogin --version exit with an error, as a binary the agent cannot run would.
+  versionCheckFails?: boolean;
 }
 
 export const SCENARIO_VARIABLE = 'KUBELOGIN_L0_SCENARIO';
@@ -32,6 +34,8 @@ export const RELEASES_URL = 'https://github.com/Azure/kubelogin/releases';
 export const LATEST_TAG = 'v0.2.23';
 export const CACHED_LATEST_TAG = 'v0.2.20';
 export const REMOVED_TAG = 'v0.2.21';
+// Version the mocked kubelogin binary reports; it differs from every API tag, so tests show where a logged version came from.
+export const INSTALLED_VERSION = 'v0.2.24';
 export const TELEMETRY_PREFIX = '##vso[telemetry.publish area=TaskEndpointId;feature=KubeloginInstaller]';
 
 // The runner fixes Date.now() at FIXED_NOW_MS, so a reset at epoch second 3724 is about one hour away.
@@ -86,6 +90,7 @@ export function getScenarios(): { [name: string]: ReleaseLookupScenario } {
       api: { '/releases/latest': [{ statusCode: 403, headers: { 'x-ratelimit-remaining': '10', 'x-ratelimit-reset': '124' }, body: { message: 'You have exceeded a secondary rate limit.' } }] }
     },
     latestNetworkError: { flag: 'true', kubeloginVersion: 'latest', api: { '/releases/latest': [{ statusCode: 0, networkError: 'ECONNREFUSED' }] } },
+    latestLinkVersionCheckFails: { flag: 'true', kubeloginVersion: 'latest', api: { '/releases/latest': [primaryRateLimit] }, versionCheckFails: true },
     authPatConnection: { flag: 'true', kubeloginVersion: 'latest', gitHubConnection: patConnection, api: { '/releases/latest': [latestRelease] } },
     authOAuthConnection: { flag: 'true', kubeloginVersion: 'latest', gitHubConnection: oauthConnection, api: { '/releases/latest': [latestRelease] } },
     authTokenRejected: { flag: 'true', kubeloginVersion: 'latest', gitHubConnection: patConnection, api: { '/releases/latest': [{ statusCode: 401 }, latestRelease] } },

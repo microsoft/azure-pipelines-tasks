@@ -6,6 +6,7 @@ import * as ttm from 'azure-pipelines-task-lib/mock-test';
 
 import {
   CACHED_LATEST_TAG,
+  INSTALLED_VERSION,
   LATEST_TAG,
   RELEASES_URL,
   REMOVED_TAG,
@@ -90,6 +91,7 @@ interface ReleaseLookupResult {
   downloads: string[];
   cachedVersions: string[];
   sleeps: number[];
+  versionChecks: string[];
   asset: string;
   telemetryCount: number;
   telemetry: any;
@@ -120,6 +122,7 @@ async function runReleaseLookup(scenarioName: string): Promise<ReleaseLookupResu
       downloads: values('MOCK_DOWNLOAD '),
       cachedVersions: values('MOCK_CACHE_FILE '),
       sleeps: values('MOCK_SLEEP ').map(Number),
+      versionChecks: values('MOCK_TOOL_EXEC_SYNC '),
       asset: platform ? `kubelogin-${platform}.zip` : '',
       telemetryCount: telemetryLines.length,
       telemetry: telemetryLines.length ? JSON.parse(telemetryLines[0].substring(TELEMETRY_PREFIX.length)) : undefined
@@ -148,6 +151,13 @@ function assertWarned(result: ReleaseLookupResult, messageKey: string): void {
   assert(result.tr.warningIssues.some(issue => issue.indexOf(`loc_mock_${messageKey}`) >= 0), `task should warn with ${messageKey}`);
 }
 
+// Only a latest-link download has an unknown version, so only then is the extracted binary asked for it.
+function assertInstalledVersionLogged(result: ReleaseLookupResult, expected: boolean): void {
+  assert.deepStrictEqual(result.versionChecks, expected ? ['extracted=true --version'] : []);
+  assert.strictEqual(result.tr.stdOutContained(`loc_mock_Info_InstalledKubeloginVersion ${INSTALLED_VERSION}`), expected,
+    `installed version ${INSTALLED_VERSION} should ${expected ? '' : 'not '}be logged`);
+}
+
 describe('KubeloginInstaller release lookup', function () {
   this.timeout(60000);
 
@@ -159,6 +169,7 @@ describe('KubeloginInstaller release lookup', function () {
     assert.deepStrictEqual(result.downloads, [`${RELEASES_URL}/download/${LATEST_TAG}/${result.asset}`]);
     assert(!fs.existsSync(path.join(getScenarioPaths('legacyLatest').toolsDirectory, 'Kubelogin', 'latest-release.json')),
       'the latest version must not be remembered when the flag is off');
+    assertInstalledVersionLogged(result, false);
     assertTelemetry(result, {
       resilientLookup: false, versionMode: 'latest', resolutionSource: 'githubApi', githubApiCalls: 2,
       githubApiLastStatus: 200, rateLimited: false, outcome: 'succeeded', failureStage: ''
@@ -200,6 +211,7 @@ describe('KubeloginInstaller release lookup', function () {
     assert(result.tr.succeeded, TestString.TaskSucceeded);
     assert.deepStrictEqual(result.apiCalls, []);
     assert.deepStrictEqual(result.downloads, []);
+    assertInstalledVersionLogged(result, false);
     assertTelemetry(result, {
       resilientLookup: true, versionMode: 'explicit', resolutionSource: 'explicitVersion', toolCacheHit: true,
       githubApiCalls: 0, outcome: 'succeeded'
@@ -232,6 +244,7 @@ describe('KubeloginInstaller release lookup', function () {
     assert.deepStrictEqual(result.downloads, [`${RELEASES_URL}/download/${LATEST_TAG}/${result.asset}`]);
     const cachePath = path.join(getScenarioPaths('latestApi').toolsDirectory, 'Kubelogin', 'latest-release.json');
     assert.strictEqual(JSON.parse(fs.readFileSync(cachePath, 'utf8')).tag, LATEST_TAG);
+    assertInstalledVersionLogged(result, false);
     assertTelemetry(result, { resolutionSource: 'githubApi', githubApiCalls: 1, githubApiLastStatus: 200, outcome: 'succeeded' });
   });
 
@@ -252,6 +265,7 @@ describe('KubeloginInstaller release lookup', function () {
     assert.deepStrictEqual(result.sleeps, []);
     assert.deepStrictEqual(result.downloads, [`${RELEASES_URL}/download/${CACHED_LATEST_TAG}/${result.asset}`]);
     assertWarned(result, 'Warn_UsingStaleLatestVersion');
+    assertInstalledVersionLogged(result, false);
     assertTelemetry(result, { resolutionSource: 'latestTagCacheStale', rateLimited: true, rateLimitRetries: 0, outcome: 'succeeded' });
   });
 
@@ -262,6 +276,7 @@ describe('KubeloginInstaller release lookup', function () {
     assert.deepStrictEqual(result.downloads, [`${RELEASES_URL}/latest/download/${result.asset}`]);
     assert.deepStrictEqual(result.cachedVersions, []);
     assertWarned(result, 'Warn_UsingLatestDownloadLink');
+    assertInstalledVersionLogged(result, true);
     assertTelemetry(result, { resolutionSource: 'latestDownloadLink', rateLimited: true, outcome: 'succeeded' });
   });
 
@@ -333,6 +348,7 @@ describe('KubeloginInstaller release lookup', function () {
     assert(!fs.existsSync(path.join(getScenarioPaths('latestCachedTagMissing').toolsDirectory, 'Kubelogin', 'latest-release.json')),
       'the remembered version should be cleared');
     assertWarned(result, 'Warn_UsingLatestDownloadLink');
+    assertInstalledVersionLogged(result, true);
     assertTelemetry(result, { resolutionSource: 'latestDownloadLink', githubApiCalls: 0, outcome: 'succeeded' });
   });
 
@@ -343,6 +359,7 @@ describe('KubeloginInstaller release lookup', function () {
     assert.strictEqual(result.apiCalls.length, 3);
     assert.strictEqual(result.sleeps.length, 2);
     assert.deepStrictEqual(result.downloads, [`${RELEASES_URL}/latest/download/${result.asset}`]);
+    assertInstalledVersionLogged(result, true);
     assertTelemetry(result, { resolutionSource: 'latestDownloadLink', rateLimited: true, rateLimitRetries: 2, outcome: 'succeeded' });
   });
 
@@ -364,6 +381,7 @@ describe('KubeloginInstaller release lookup', function () {
     assert.strictEqual(result.apiCalls.length, 1);
     assert.deepStrictEqual(result.sleeps, []);
     assert.deepStrictEqual(result.downloads, [`${RELEASES_URL}/latest/download/${result.asset}`]);
+    assertInstalledVersionLogged(result, true);
     assertTelemetry(result, { resolutionSource: 'latestDownloadLink', rateLimited: true, rateLimitRetries: 0, outcome: 'succeeded' });
   });
 
@@ -374,6 +392,19 @@ describe('KubeloginInstaller release lookup', function () {
     assert.deepStrictEqual(result.apiOptions, ['retryCount=2 suppressErrorIssue=true'], 'shared-client retries should stay short and quiet');
     assert.deepStrictEqual(result.downloads, [`${RELEASES_URL}/latest/download/${result.asset}`]);
     assertWarned(result, 'Warn_UsingLatestDownloadLink');
+    assertInstalledVersionLogged(result, true);
     assertTelemetry(result, { resolutionSource: 'latestDownloadLink', githubApiLastStatus: 0, rateLimited: false, outcome: 'succeeded' });
+  });
+
+  it('keeps a latest-link installation when the installed version cannot be read', async function () {
+    const result = await runReleaseLookup('latestLinkVersionCheckFails');
+
+    assert(result.tr.succeeded, TestString.TaskSucceeded);
+    assert.deepStrictEqual(result.versionChecks, ['extracted=true --version']);
+    assert(!result.tr.stdOutContained('loc_mock_Info_InstalledKubeloginVersion'), 'a failed version check must not log a version');
+    assert.deepStrictEqual(result.tr.errorIssues, []);
+    assert(result.tr.warningIssues.every(issue => issue.indexOf('loc_mock_Warn_UsingLatestDownloadLink') >= 0),
+      'a failed version check must not add warnings');
+    assertTelemetry(result, { resolutionSource: 'latestDownloadLink', outcome: 'succeeded' });
   });
 });

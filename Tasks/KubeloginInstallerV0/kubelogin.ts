@@ -5,7 +5,7 @@ import * as toolLib from 'azure-pipelines-tool-lib/tool';
 import * as path from 'path';
 
 import { isLatestVersion, getLatestVersionTag, getKubeloginRelease, downloadKubeloginRelease, unzipRelease, getKubeloginPath, KubeloginRelease } from './utils';
-import { AcquiredKubelogin, RESILIENT_LOOKUP_FEATURE, acquireWithResilientLookup } from './resilientInstaller';
+import { AcquiredKubelogin, RESILIENT_LOOKUP_FEATURE, acquireWithResilientLookup, logInstalledVersion } from './resilientInstaller';
 import { markToolCacheHit, publishInstallTelemetry, setInstallStage, setResolutionSource, startInstallTelemetry } from './telemetry';
 
 const TOOL_NAME: string = 'Kubelogin';
@@ -58,6 +58,10 @@ async function run(resilientLookup: boolean) {
     console.log(taskLib.loc('Err_VersionNotFound', acquired.release.version));
     taskLib.error('kubelogin was not found.');
     return;
+  }
+
+  if (acquired.versionUnknown) {
+    logInstalledVersion(filePath);
   }
 
   toolLib.prependPath(path.dirname(filePath));

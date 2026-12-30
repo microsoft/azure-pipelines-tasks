@@ -66,6 +66,7 @@
     "Info_CachingTool": "ms-resource:loc.messages.Info_CachingTool",
     "Info_DownloadingFailed": "ms-resource:loc.messages.Info_DownloadingFailed",
     "Info_GitHubRateLimitWaiting": "ms-resource:loc.messages.Info_GitHubRateLimitWaiting",
+    "Info_InstalledKubeloginVersion": "ms-resource:loc.messages.Info_InstalledKubeloginVersion",
     "Info_KubeloginDownloading": "ms-resource:loc.messages.Info_KubeloginDownloading",
     "Info_KubeloginPlatform": "ms-resource:loc.messages.Info_KubeloginPlatform",
     "Info_KubeloginRelease": "ms-resource:loc.messages.Info_KubeloginRelease",

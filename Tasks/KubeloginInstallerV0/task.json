@@ -66,6 +66,7 @@
     "Info_CachingTool": "Caching kubelog version: %s",
     "Info_DownloadingFailed": "Failed to download kubelogin, exception %s",
     "Info_GitHubRateLimitWaiting": "GitHub API rate limit reached. Waiting %s seconds before retry %s of %s.",
+    "Info_InstalledKubeloginVersion": "Installed kubelogin version: %s",
     "Info_KubeloginDownloading": "Downloading kubelogin",
     "Info_KubeloginPlatform": "Kubelogin platform:    %s",
     "Info_KubeloginRelease": "Kubelogin release:     %s",

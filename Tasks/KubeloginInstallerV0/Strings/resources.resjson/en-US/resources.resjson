@@ -19,6 +19,7 @@
   "loc.messages.Info_CachingTool": "Caching kubelog version: %s",
   "loc.messages.Info_DownloadingFailed": "Failed to download kubelogin, exception %s",
   "loc.messages.Info_GitHubRateLimitWaiting": "GitHub API rate limit reached. Waiting %s seconds before retry %s of %s.",
+  "loc.messages.Info_InstalledKubeloginVersion": "Installed kubelogin version: %s",
   "loc.messages.Info_KubeloginDownloading": "Downloading kubelogin",
   "loc.messages.Info_KubeloginPlatform": "Kubelogin platform:    %s",
   "loc.messages.Info_KubeloginRelease": "Kubelogin release:     %s",

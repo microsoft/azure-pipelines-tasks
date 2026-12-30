@@ -6,7 +6,7 @@ import ma = require('azure-pipelines-task-lib/mock-answer');
 import tmrm = require('azure-pipelines-task-lib/mock-run');
 
 // Product modules must not be imported here: anything loaded before tr.run() bypasses the registered mocks.
-import { MockHttpResponse, PLATFORMS, SCENARIO_VARIABLE, getScenarioPaths, getScenarios } from './ReleaseLookupScenarios';
+import { INSTALLED_VERSION, MockHttpResponse, PLATFORMS, SCENARIO_VARIABLE, getScenarioPaths, getScenarios } from './ReleaseLookupScenarios';
 
 const scenarioName: string = process.env[SCENARIO_VARIABLE] || '';
 const scenario = getScenarios()[scenarioName];
@@ -14,6 +14,7 @@ const paths = getScenarioPaths(scenarioName);
 
 const apiRoot = 'https://api.github.com/repos/Azure/kubelogin';
 const downloadedZip = path.join(paths.tempDirectory, 'kubelogin-download.zip');
+const extractedDirectory = path.join(paths.tempDirectory, 'extracted');
 const kubeloginOnPath = path.join(paths.tempDirectory, 'bin', 'kubelogin');
 const cacheDirectory = (version: string) => path.join(paths.toolsDirectory, 'Kubelogin', version, 'x64');
 
@@ -94,23 +95,35 @@ tr.registerMock('azure-pipelines-tool-lib/tool', {
   },
   extractZip: async (zipPath: string) => {
     // Both binary names exist so the task finds the one for whichever platform it resolves.
-    const destination = path.join(paths.tempDirectory, 'extracted');
-    const binaryDirectory = path.join(destination, 'bin');
+    const binaryDirectory = path.join(extractedDirectory, 'bin');
     fs.mkdirSync(binaryDirectory, { recursive: true });
     fs.writeFileSync(path.join(binaryDirectory, 'kubelogin'), '');
     fs.writeFileSync(path.join(binaryDirectory, 'kubelogin.exe'), '');
-    return destination;
+    return extractedDirectory;
   },
   prependPath: (toolPath: string) => {
     console.log('MOCK_PREPEND_PATH');
   }
 });
 
-tr.registerMockExport('tool', () => {
+tr.registerMockExport('tool', (toolPath: string) => {
+  const args: string[] = [];
   const toolRunner: any = {
-    arg: () => toolRunner,
+    arg: (value: string) => {
+      args.push(value);
+      return toolRunner;
+    },
     line: () => toolRunner,
-    exec: async () => 0
+    exec: async () => 0,
+    execSync: () => {
+      // Shows whether the task asked the binary it just extracted rather than one found on PATH.
+      console.log(`MOCK_TOOL_EXEC_SYNC extracted=${path.dirname(toolPath) === path.join(extractedDirectory, 'bin')} ${args.join(' ')}`);
+      const stdout = `kubelogin version\ngit hash: ${INSTALLED_VERSION}/0123456789abcdef\nGo version: go1.24.0\nPlatform: linux/amd64`;
+      // A failing check still prints a version, so only its exit code keeps the version out of the log.
+      return scenario.versionCheckFails
+        ? { code: 1, stdout, stderr: 'mock version check failure', error: null }
+        : { code: 0, stdout, stderr: '', error: null };
+    }
   };
   return toolRunner;
 });

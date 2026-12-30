@@ -17,10 +17,13 @@ const LATEST_TAG_FRESH_MS = 60 * 60 * 1000;
 const LATEST_TAG_STALE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
 const RELEASE_TAG_PATTERN = /^v\d+\.\d+\.\d+$/;
+const INSTALLED_VERSION_PATTERN = /\bv\d+\.\d+\.\d+\b/;
 
 export interface AcquiredKubelogin {
   zipPath: string;
   release: KubeloginRelease;
+  // True after a latest-link download; only the installed binary can report its version.
+  versionUnknown?: boolean;
 }
 
 interface CachedLatestTag {
@@ -152,7 +155,7 @@ async function acquireVersionedRelease(release: KubeloginRelease): Promise<Acqui
 
 async function acquireUncachedRelease(release: KubeloginRelease): Promise<AcquiredKubelogin> {
   logRelease(release);
-  return { zipPath: await downloadRelease(release), release };
+  return { zipPath: await downloadRelease(release), release, versionUnknown: true };
 }
 
 async function downloadRelease(release: KubeloginRelease): Promise<string> {
@@ -177,6 +180,20 @@ function logRelease(release: KubeloginRelease): void {
   console.log(taskLib.loc('Info_KubeloginPlatform', release.platform));
   console.log(taskLib.loc('Info_KubeloginVersion', release.version));
   console.log(taskLib.loc('Info_KubeloginReleaseURL', release.releaseUrl));
+}
+
+export function logInstalledVersion(kubeloginPath: string): void {
+  try {
+    const result = taskLib.tool(kubeloginPath).arg('--version').execSync({ silent: true });
+    const version = result.code === 0 ? INSTALLED_VERSION_PATTERN.exec(result.stdout || '') : null;
+    if (version) {
+      console.log(taskLib.loc('Info_InstalledKubeloginVersion', version[0]));
+    } else {
+      taskLib.debug(`Unable to read the installed kubelogin version (exit code ${result.code}): ${result.error || result.stderr || result.stdout}`);
+    }
+  } catch (error) {
+    taskLib.debug(`Unable to read the installed kubelogin version: ${error}`);
+  }
 }
 
 function toMinutes(milliseconds: number): number {
