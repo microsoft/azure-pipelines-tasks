@@ -2,6 +2,8 @@
 // (npmrcCredential.ts) via TestSetupEndpointCredential, which provides
 // endpoint auth through ENDPOINT_AUTH_* env vars instead of mocking.
 
+import assert from 'assert';
+import * as fs from 'fs';
 import { TestEnvVars, TestData } from './TestConstants';
 import { TestHelpers } from './TestHelpers';
 
@@ -12,20 +14,25 @@ describe('NpmAuthenticate L0 - Endpoint Credential Resolution', function () {
     afterEach(function () { TestHelpers.afterEach(); });
 
     describe('Token auth on external registry', function () {
-        it('writes bearer _authToken for an external Token endpoint', async () => {
+        it('writes bearer _authToken for an external Token endpoint with trailing whitespace', async () => {
             const npmrcPath = TestHelpers.createTempNpmrc(`registry=${TestData.externalRegistryUrl}`);
 
             const tr = await TestHelpers.runTestWithEnv({
                 [TestEnvVars.npmrcPath]: npmrcPath,
                 [TestEnvVars.customEndpoint]: TestData.externalEndpointId,
                 [TestEnvVars.externalRegistryUrl]: TestData.externalRegistryUrl,
-                [TestEnvVars.externalRegistryToken]: TestData.externalRegistryToken,
+                [TestEnvVars.externalRegistryToken]: `${TestData.externalRegistryToken} \r\n`,
                 [TestEnvVars.endpointAuthScheme]: 'Token'
             }, 'TestSetupEndpointCredential.js');
 
             TestHelpers.assertSuccess(tr);
-            TestHelpers.assertNpmrcContains(npmrcPath, `_authToken=${TestData.externalRegistryToken}`);
-            TestHelpers.assertNpmrcContains(npmrcPath, 'always-auth=true');
+            const scope = TestData.externalRegistryUrl.replace(/^https:/, '');
+            const lines = fs.readFileSync(npmrcPath, 'utf8').split(/\r?\n/);
+            assert.deepStrictEqual(lines.slice(-3), [
+                `${scope}:_authToken=${TestData.externalRegistryToken}`,
+                `${scope}:always-auth=true`,
+                ''
+            ]);
         });
     });
 

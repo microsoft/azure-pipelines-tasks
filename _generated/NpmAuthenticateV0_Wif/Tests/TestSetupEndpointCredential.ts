@@ -17,17 +17,25 @@ const npmrcPath = process.env[TestEnvVars.npmrcPath] || '';
 if (npmrcPath) {
     tr.setInput('workingFile', npmrcPath);
 }
+if (process.env[TestEnvVars.useTempUserConfig] === 'true') {
+    tr.setInput('useTempUserConfig', 'true');
+    process.env['AGENT_TEMPDIRECTORY'] = process.env[TestEnvVars.tempUserConfigTestRoot];
+    process.env.SYSTEM_JOBID = TestData.tempUserConfigJobId;
+    process.env.SYSTEM_JOBATTEMPT = '1';
+    delete process.env.npm_config_userconfig;
+    delete process.env.NPM_CONFIG_USERCONFIG;
+}
 if (process.env[TestEnvVars.customEndpoint]) {
     tr.setInput('customEndpoint', process.env[TestEnvVars.customEndpoint]);
 }
 
 process.env['AGENT_BUILDDIRECTORY'] = os.tmpdir();
 
-const _saveNpmrcBase = path.join(os.tmpdir(), 'npmAuthenticate');
-if (!fs.existsSync(_saveNpmrcBase)) {
-    fs.mkdirSync(_saveNpmrcBase, { recursive: true });
+if (process.env[TestEnvVars.useTempUserConfig] !== 'true') {
+    const saveNpmrcBase = path.join(os.tmpdir(), 'npmAuthenticate');
+    fs.mkdirSync(saveNpmrcBase, { recursive: true });
+    process.env[TestEnvVars.saveNpmrcPath] = fs.mkdtempSync(saveNpmrcBase + path.sep);
 }
-process.env['SAVE_NPMRC_PATH'] = fs.mkdtempSync(_saveNpmrcBase + path.sep);
 
 process.env['ENDPOINT_AUTH_PARAMETER_SYSTEMVSSCONNECTION_ACCESSTOKEN'] = TestData.systemAccessToken;
 process.env['ENDPOINT_AUTH_SCHEME_SYSTEMVSSCONNECTION'] = 'OAuth';
@@ -65,24 +73,23 @@ tr.registerMock('azure-pipelines-tasks-packaging-common/locationUtilities', {
 });
 
 tr.registerMock('azure-pipelines-tasks-artifacts-common/telemetry', {
-    emitTelemetry: function (area: string, feature: string, data: any) {
+    emitTelemetry: function (area: string, feature: string, data: unknown) {
         console.log(`${TestData.telemetryPrefix}${area}.${feature}:${JSON.stringify(data)}`);
     }
-});
-
-tr.registerMock('azure-pipelines-tasks-artifacts-common/EntraWifUserServiceConnectionUtils', {
-    getFederatedWorkloadIdentityCredentials: async function () { return null; },
-    getFeedTenantId: async function () { return 'mock-tenant-id'; }
 });
 
 // Mock http/https for isEndpointInternal probe
 const isInternalEndpoint = process.env[TestEnvVars.isInternalEndpoint] === 'true';
 const httpProbeShouldFail = process.env[TestEnvVars.httpProbeShouldFail] === 'true';
 const mockHttpModule = {
-    get: function (_url: any, _options: any, callback: Function) {
+    get: function (
+        _url: string,
+        _options: unknown,
+        callback: (response: { rawHeaders?: string[]; resume(): void }) => void
+    ) {
         if (httpProbeShouldFail) {
             return {
-                on: function (event: string, handler: Function) {
+                on: function (event: string, handler: (error: Error) => void) {
                     if (event === 'error') { handler(new Error('Simulated network error')); }
                 }
             };
