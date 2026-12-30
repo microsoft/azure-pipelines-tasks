@@ -25,7 +25,7 @@
     "agent-base": "6.0.2",
     "azure-devops-node-api": "^17.0.2",
     "azure-pipelines-task-lib": "^5.285.0",
-    "azure-pipelines-tasks-azure-arm-rest": "^3.285.0",
+    "azure-pipelines-tasks-azure-arm-rest": "^3.285.1",
     "azure-pipelines-tasks-utility-common": "^3.284.2",
     "azure-pipelines-tasks-webdeployment-common": "^4.284.1",
     "jsonwebtoken": "^9.0.2",
