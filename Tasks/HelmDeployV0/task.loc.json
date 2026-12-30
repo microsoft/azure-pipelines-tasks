@@ -13,7 +13,7 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 0,
-    "Minor": 285,
+    "Minor": 286,
     "Patch": 0
   },
   "demands": [],
@@ -573,6 +573,7 @@
     "InvalidChartReference": "ms-resource:loc.messages.InvalidChartReference",
     "OverrideValuesContainOptionLikeText": "ms-resource:loc.messages.OverrideValuesContainOptionLikeText",
     "KubernetesServiceConnectionNotFound": "ms-resource:loc.messages.KubernetesServiceConnectionNotFound",
+    "SecretKubeConfigVariableIgnored": "ms-resource:loc.messages.SecretKubeConfigVariableIgnored",
     "ExpiredServicePrincipal": "ms-resource:loc.messages.ExpiredServicePrincipal",
     "SaveSupportedInHelmsV3Only": "ms-resource:loc.messages.SaveSupportedInHelmsV3Only",
     "OutputVariableDataSizeExceeded": "ms-resource:loc.messages.OutputVariableDataSizeExceeded",

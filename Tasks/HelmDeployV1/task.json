@@ -13,7 +13,7 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 1,
-    "Minor": 284,
+    "Minor": 286,
     "Patch": 0
   },
   "demands": [],
@@ -562,6 +562,7 @@
     }
   },
   "messages": {
+    "SecretKubeConfigVariableIgnored": "The KUBECONFIG variable is defined as a secret variable (for example, mapped from an Azure Key Vault secret) and is not used as the kubeconfig file path. Define KUBECONFIG as a non-secret pipeline variable or as an agent environment variable.",
     "CantDownloadAccessProfile": "Cannot download access profile/kube config file for the cluster %s. Reason %s.",
     "KubeConfigFilePath": "Kubeconfig file path: %s",
     "KubernetesClusterInfo": "Kubernetes cluster Id : %s, kubernetes server version %s, kuberenettes provision state %s",

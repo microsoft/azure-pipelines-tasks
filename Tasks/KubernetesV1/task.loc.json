@@ -13,8 +13,8 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 1,
-    "Minor": 283,
-    "Patch": 1
+    "Minor": 286,
+    "Patch": 0
   },
   "demands": [],
   "releaseNotes": "ms-resource:loc.releaseNotes",
@@ -464,6 +464,7 @@
     }
   },
   "messages": {
+    "SecretKubeConfigVariableIgnored": "ms-resource:loc.messages.SecretKubeConfigVariableIgnored",
     "CantDownloadAccessProfile": "ms-resource:loc.messages.CantDownloadAccessProfile",
     "DownloadingClient": "ms-resource:loc.messages.DownloadingClient",
     "KubernetesClusterResourceGroup": "ms-resource:loc.messages.KubernetesClusterResourceGroup",

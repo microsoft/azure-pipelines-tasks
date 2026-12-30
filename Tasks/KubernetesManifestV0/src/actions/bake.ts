@@ -7,6 +7,7 @@ import * as yaml from 'js-yaml';
 import * as  helmutility from 'azure-pipelines-tasks-kubernetes-common/helmutility';
 import * as uuidV4 from 'uuid/v4';
 import { IExecOptions } from 'azure-pipelines-task-lib/toolrunner';
+import { getNonSecretVariable } from 'azure-pipelines-tasks-secret-variable-guard/secretVariableGuard';
 
 import { getTempDirectory } from '../utils/FileHelper';
 import { Helm, NameValuePair } from 'azure-pipelines-tasks-kubernetes-common/helm-object-model';
@@ -39,7 +40,7 @@ abstract class RenderEngine {
 class HelmRenderEngine extends RenderEngine {
     public bake = async (): Promise<any> => {
         // Helm latest releases require restricted permissions on Kubeconfig
-        const kubeconfigPath = tl.getVariable('KUBECONFIG');
+        const kubeconfigPath = getNonSecretVariable('KUBECONFIG', 'Kubernetes.DisableSecretKubeConfigCheck', 'SecretKubeConfigVariableIgnored').value;
         if (kubeconfigPath)
             fs.chmodSync(kubeconfigPath, '600');
         const helmPath = await helmutility.getHelm();

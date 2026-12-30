@@ -13,6 +13,7 @@ import { getCommandConfigurationFile, getNameSpace, isJsonOrYamlOutputFormatSupp
 
 import ClusterConnection from "./clusterconnection";
 import { sanitizeForLoggingCommand } from "./sanitize";
+import { getNonSecretVariable } from 'azure-pipelines-tasks-secret-variable-guard/secretVariableGuard';
 
 import trm = require('azure-pipelines-task-lib/toolrunner');
 
@@ -29,7 +30,7 @@ const environmentVariableMaximumSize = 32766;
 
 var kubeconfigfilePath;
 if (command === "logout") {
-    kubeconfigfilePath = tl.getVariable("KUBECONFIG");
+    kubeconfigfilePath = getNonSecretVariable("KUBECONFIG", "Kubernetes.DisableSecretKubeConfigCheck", "SecretKubeConfigVariableIgnored").value;
 }
 // open kubectl connection and run the command
 var connection = new ClusterConnection(kubeconfigfilePath);

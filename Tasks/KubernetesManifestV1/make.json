@@ -1,7 +1,15 @@
 {
+    "common": [
+        {
+            "module": "../Common/SecretVariableGuard",
+            "type": "node",
+            "compile": true
+        }
+    ],
     "rm": [
         {
             "items": [
+                "node_modules/azure-pipelines-tasks-secret-variable-guard/node_modules/azure-pipelines-task-lib",
                 "node_modules/azure-pipelines-tasks-kubernetes-common/node_modules/azure-pipelines-task-lib",
                 "node_modules/azure-pipelines-tasks-docker-common/node_modules/azure-pipelines-task-lib",
                 "node_modules/azure-pipelines-tasks-azure-arm-rest/node_modules/azure-pipelines-task-lib",

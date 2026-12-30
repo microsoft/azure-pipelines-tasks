@@ -13,6 +13,7 @@ import { extractManifestsFromHelmOutput, getDeploymentMetadata, getManifestFileU
 import { AzureAksService } from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-aks-service';
 import { AzureRMEndpoint } from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-endpoint';
 import { Kubelogin } from 'azure-pipelines-tasks-kubernetes-common/kubelogin';
+import { getNonSecretVariable } from 'azure-pipelines-tasks-secret-variable-guard/secretVariableGuard';
 import helmcli from "./helmcli";
 import kubernetescli from "./kubernetescli"
 
@@ -75,16 +76,21 @@ async function run() {
     var isKubConfigRequired = isKubConfigSetupRequired(command);
     var kubectlCli: kubernetescli;
     var externalAuth = connectionType === "None" && (command === "install" || command === "upgrade");
-    if (externalAuth && !tl.getVariable("KUBECONFIG")) {
+    var readsKubeConfigVariable = command === "logout" || externalAuth;
+    var kubeConfigVariableInfo = readsKubeConfigVariable ? getNonSecretVariable("KUBECONFIG", "Kubernetes.DisableSecretKubeConfigCheck", "SecretKubeConfigVariableIgnored") : undefined;
+    var secretKubeConfigVariable = !!kubeConfigVariableInfo && kubeConfigVariableInfo.isSecret;
+    var kubeConfigVariable = kubeConfigVariableInfo ? kubeConfigVariableInfo.value : undefined;
+    if (externalAuth && !kubeConfigVariable) {
         const kubeConfigPath = path.join(process.env.HOME, '.kube', 'config');
         if (fs.existsSync(kubeConfigPath)) {
             tl.setVariable("KUBECONFIG", kubeConfigPath);
+            kubeConfigVariable = kubeConfigPath;
         } else {
             tl.error("KUBECONFIG kube configuration file path must be set when connectionType is none and command is install or upgrade.");
         }
     }
     if (isKubConfigRequired || externalAuth) {
-        var kubeconfigfilePath = (command === "logout" || externalAuth) ? tl.getVariable("KUBECONFIG") : await getKubeConfigFile();
+        var kubeconfigfilePath = readsKubeConfigVariable ? kubeConfigVariable : await getKubeConfigFile();
         kubectlCli = new kubernetescli(kubeconfigfilePath);
         kubectlCli.login();
     }
@@ -105,7 +111,8 @@ async function run() {
     var telemetry = {
         connectionType: connectionType,
         command: command,
-        jobId: tl.getVariable('SYSTEM_JOBID')
+        jobId: tl.getVariable('SYSTEM_JOBID'),
+        secretKubeConfigVariable: secretKubeConfigVariable
     };
     var failOnStderr = tl.getBoolInput("failOnStderr");
 

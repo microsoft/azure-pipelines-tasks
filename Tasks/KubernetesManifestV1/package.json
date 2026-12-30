@@ -15,6 +15,7 @@
     "azure-pipelines-tasks-azure-arm-rest": "^3.283.0",
     "azure-pipelines-tasks-docker-common": "2.280.4",
     "azure-pipelines-tasks-kubernetes-common": "^2.281.1",
+    "azure-pipelines-tasks-secret-variable-guard": "file:../../_build/Tasks/Common/azure-pipelines-tasks-secret-variable-guard-1.0.0.tgz",
     "azure-pipelines-tasks-utility-common": "^3.272.0",
     "azure-pipelines-tool-lib": "^2.0.10",
     "del": "2.2.0",
