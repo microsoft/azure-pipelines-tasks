@@ -8,12 +8,13 @@ import {
     ImportResult,
     ImportMode, 
     ArgumentError } from "@azure/app-configuration-importer";
-import { FileConfigurationSettingsSource, FileConfigurationSyncOptions } from "@azure/app-configuration-importer-file-source";
+import { FileConfigurationSyncOptions } from "@azure/app-configuration-importer-file-source";
 import { AppConfigurationClient } from '@azure/app-configuration';
 import { Utils } from "./utils";
 import { FileContentProfileConstants, FileFormat} from "./constants";
 import { RestError } from "@azure/core-rest-pipeline";
 import { AppConfigurationError, getErrorMessage } from "./errors";
+import { GuardedFileConfigurationSettingsSource } from "./guardedFileConfigurationSettingsSource";
 
 export class TaskController {
     private static readonly maxTimeout = 2147483; //When delay is larger than 2147483647 or less than 1, the delay will be set to 1 https://nodejs.org/api/timers.html#settimeoutcallback-delay-args
@@ -103,7 +104,7 @@ export class TaskController {
 
         try {
             await appConfigurationImporterClient.Import(
-                new FileConfigurationSettingsSource(fileConfigOptions),
+                new GuardedFileConfigurationSettingsSource(fileConfigOptions),
                 TaskController.maxTimeout, //setting timeout to max value possible, align with ADO https://learn.microsoft.com/en-us/azure/devops/pipelines/process/phases?view=azure-devops&tabs=classic#timeouts
                 this._taskParameters.strict,
                 progressCallBack,
