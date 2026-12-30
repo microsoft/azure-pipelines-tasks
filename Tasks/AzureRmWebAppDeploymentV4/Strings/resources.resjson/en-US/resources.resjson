@@ -109,6 +109,7 @@
   "loc.messages.Failedtoenableappofflinemode": "Failed to enable app offline mode. Status Code: %s (%s)",
   "loc.messages.AppOflineModedisabled": "App offline mode disabled.",
   "loc.messages.FailedtodisableAppOfflineMode": "Failed to disable App offline mode. Status Code: %s (%s)",
+  "loc.messages.FailedToRemoveAppOfflineFile": "Unable to delete app_offline.htm from %s. The App Service may still be offline. Delete the file to bring it back online.",
   "loc.messages.CannotPerformXdtTransformationOnNonWindowsPlatform": "Cannot perform XML transformations on a non-Windows platform.",
   "loc.messages.XdtTransformationErrorWhileTransforming": "XML transformation error while transforming %s using %s.",
   "loc.messages.PublishusingwebdeployoptionsaresupportedonlywhenusingWindowsagent": "Publish using webdeploy options are supported only when using Windows agent",
