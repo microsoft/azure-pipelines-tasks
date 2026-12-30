@@ -295,6 +295,40 @@ describe('DownloadBuildArtifactsV0 Suite', function () {
         throw err;
     };
   }).timeout(10000);
+
+  it('Sets vsoCommandMode to blockAndTelemetry when EnableVsoCommandBlockingRMTasks is on', async () => {
+    const tp: string = path.join(__dirname, 'L0VsoCommandModeBlockAndTelemetry.js');
+    const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+    tr.nodePath = nodePath;
+
+    try {
+        await tr.runAsync();
+        assert(tr.stdOutContained('CAPTURED_VSO_COMMAND_MODE=blockAndTelemetry'));
+        assert(tr.succeeded, 'task should have succeeded');
+    } catch (err) {
+        console.log(tr.stdout);
+        console.log(tr.stderr);
+        console.log(err);
+        throw err;
+    };
+  }).timeout(10000);
+
+  it('Leaves vsoCommandMode at the engine default (blockOnly) when EnableVsoCommandBlockingRMTasks is off', async () => {
+    const tp: string = path.join(__dirname, 'L0VsoCommandModeBlockOnly.js');
+    const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+    tr.nodePath = nodePath;
+
+    try {
+        await tr.runAsync();
+        assert(tr.stdOutContained('CAPTURED_VSO_COMMAND_MODE=blockOnly'));
+        assert(tr.succeeded, 'task should have succeeded');
+    } catch (err) {
+        console.log(tr.stdout);
+        console.log(tr.stderr);
+        console.log(err);
+        throw err;
+    };
+  }).timeout(10000);
 });
 
 describe('DownloadBuildArtifactsV0 symlink validation', function () {
