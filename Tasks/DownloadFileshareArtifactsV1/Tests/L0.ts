@@ -85,4 +85,70 @@ describe('DownloadFileshareArtifactsV1 Suite', function () {
         throw err;
     };
   });
+
+  it('Sets vsoCommandMode to blockAndTelemetry when EnableVsoCommandBlockingRMTasks is on', async () => {
+    const tp: string = path.join(__dirname, 'L0VsoCommandModeBlockAndTelemetry.js');
+    const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+
+    try {
+        await tr.runAsync();
+        assert(tr.stdOutContained('CAPTURED_VSO_COMMAND_MODE=blockAndTelemetry'));
+        assert(tr.succeeded, 'task should have succeeded');
+    } catch (err) {
+        console.log(tr.stdout);
+        console.log(tr.stderr);
+        console.log(err);
+        throw err;
+    };
+  });
+
+  it('Sets vsoCommandMode to telemetryOnly when EnableVsoCommandBlockingRMTasks is off', async () => {
+    const tp: string = path.join(__dirname, 'L0VsoCommandModeTelemetryOnly.js');
+    const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+
+    try {
+        await tr.runAsync();
+        assert(tr.stdOutContained('CAPTURED_VSO_COMMAND_MODE=telemetryOnly'));
+        assert(tr.succeeded, 'task should have succeeded');
+    } catch (err) {
+        console.log(tr.stdout);
+        console.log(tr.stderr);
+        console.log(err);
+        throw err;
+    };
+  });
+
+  it('Real engine neutralizes an injected vso command when EnableVsoCommandBlockingRMTasks is on', async () => {
+    const tp: string = path.join(__dirname, 'L0RealEngineBlocksInjectedVsoCommand.js');
+    const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+
+    try {
+        await tr.runAsync();
+        assert(tr.stdOutContained('##_vso[task.setvariable'), 'injected command should have been neutralized');
+        assert(!tr.stdOutContained('##vso[task.setvariable'), 'raw injected command must not reach stdout');
+        assert(tr.succeeded, 'task should have succeeded');
+    } catch (err) {
+        console.log(tr.stdout);
+        console.log(tr.stderr);
+        console.log(err);
+        throw err;
+    };
+  }).timeout(30_000);
+
+  it('Real engine passes through an injected vso command when EnableVsoCommandBlockingRMTasks is off', async () => {
+    const tp: string = path.join(__dirname, 'L0RealEngineAllowsInjectedVsoCommandWhenFlagOff.js');
+    const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+
+    try {
+        await tr.runAsync();
+        assert(tr.stdOutContained('##vso[task.setvariable'), 'injected command should have passed through unneutralized');
+        assert(!tr.stdOutContained('##_vso[task.setvariable'), 'command should not have been blocked with the flag off');
+        assert(tr.succeeded, 'task should have succeeded');
+    } catch (err) {
+        console.log(tr.stdout);
+        console.log(tr.stderr);
+        console.log(err);
+        throw err;
+    };
+  }).timeout(30_000);
 });

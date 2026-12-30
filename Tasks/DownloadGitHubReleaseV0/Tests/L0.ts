@@ -164,6 +164,38 @@ describe('DownloadGitHubReleaseV0 Suite', function () {
     };
   }).timeout(20000);
 
+  it('Sets vsoCommandMode to blockAndTelemetry when EnableVsoCommandBlockingRMTasks is on', async () => {
+    const tp: string = path.join(__dirname, 'L0VsoCommandModeBlockAndTelemetry.js');
+    const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+
+    try {
+        await tr.runAsync();
+        assert(tr.stdOutContained('CAPTURED_VSO_COMMAND_MODE=blockAndTelemetry'));
+        assert(tr.succeeded, 'task should have succeeded');
+    } catch (err) {
+        console.log(tr.stdout);
+        console.log(tr.stderr);
+        console.log(err);
+        throw err;
+    };
+  }).timeout(20000);
+
+  it('Sets vsoCommandMode to telemetryOnly when EnableVsoCommandBlockingRMTasks is off', async () => {
+    const tp: string = path.join(__dirname, 'L0VsoCommandModeTelemetryOnly.js');
+    const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+
+    try {
+        await tr.runAsync();
+        assert(tr.stdOutContained('CAPTURED_VSO_COMMAND_MODE=telemetryOnly'));
+        assert(tr.succeeded, 'task should have succeeded');
+    } catch (err) {
+        console.log(tr.stdout);
+        console.log(tr.stderr);
+        console.log(err);
+        throw err;
+    };
+  }).timeout(20000);
+
   it('Release name containing a logging command should be neutralized', async () => {
     const tp: string = path.join(__dirname, 'L0GetSpecificReleaseWithMaliciousName.js');
     const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
