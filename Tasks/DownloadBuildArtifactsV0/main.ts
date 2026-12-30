@@ -462,9 +462,9 @@ function configureDownloaderOptions(maxRetries?: number): engine.ArtifactEngineO
     const debugMode: string = tl.getVariable('System.Debug');
     downloaderOptions.verbose = debugMode ? debugMode.toLowerCase() !== 'false' : false;
 
-    downloaderOptions.vsoCommandMode = tl.getPipelineFeature('EnableVsoCommandBlockingRMTasks')
-        ? 'blockAndTelemetry'
-        : 'telemetryOnly';
+    if (tl.getPipelineFeature('EnableVsoCommandBlockingRMTasks')) {
+        downloaderOptions.vsoCommandMode = 'blockAndTelemetry';
+    }
 
     const artifactDownloadLimit: string = tl.getVariable('release.artifact.download.parallellimit');
     const taskInputParallelLimit: string = tl.getInput('parallelizationLimit', false);

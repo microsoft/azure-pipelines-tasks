@@ -313,14 +313,14 @@ describe('DownloadBuildArtifactsV0 Suite', function () {
     };
   }).timeout(10000);
 
-  it('Sets vsoCommandMode to telemetryOnly when EnableVsoCommandBlockingRMTasks is off', async () => {
-    const tp: string = path.join(__dirname, 'L0VsoCommandModeTelemetryOnly.js');
+  it('Leaves vsoCommandMode at the engine default (blockOnly) when EnableVsoCommandBlockingRMTasks is off', async () => {
+    const tp: string = path.join(__dirname, 'L0VsoCommandModeBlockOnly.js');
     const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
     tr.nodePath = nodePath;
 
     try {
         await tr.runAsync();
-        assert(tr.stdOutContained('CAPTURED_VSO_COMMAND_MODE=telemetryOnly'));
+        assert(tr.stdOutContained('CAPTURED_VSO_COMMAND_MODE=blockOnly'));
         assert(tr.succeeded, 'task should have succeeded');
     } catch (err) {
         console.log(tr.stdout);

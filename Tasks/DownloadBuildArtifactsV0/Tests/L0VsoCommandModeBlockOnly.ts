@@ -9,7 +9,7 @@ const tr: tmrm.TaskMockRunner = new tmrm.TaskMockRunner(taskPath);
 tr.setInput('buildType', 'current');
 tr.setInput('downloadType', 'single');
 tr.setInput('artifactName', 'drop');
-tr.setInput('downloadPath', path.join(__dirname, 'vso-mode-telemetry-out'));
+tr.setInput('downloadPath', path.join(__dirname, 'vso-mode-blockonly-out'));
 tr.setInput('cleanDestinationFolder', 'false');
 tr.setInput('checkDownloadedFiles', 'false');
 tr.setInput('extractTars', 'false');
