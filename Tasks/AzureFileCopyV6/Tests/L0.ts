@@ -105,6 +105,9 @@ describe('AzureFileCopy Suite', function () {
         it('Validate AzCopy version selection and E2E upload', (done) => {
             psr.run(path.join(__dirname, 'L0AzCopyVersionSelection.ps1'), done);
         });
+        it('Validate secure AzCopy provisioning, PATH trust, fallback and remote invocation', (done) => {
+            psr.run(path.join(__dirname, 'L0SecureAzCopy.ps1'), done);
+        });
         it('Validate Upload-FilesToAzureContainer SourcePath hardening (MSRC 128417)', (done) => {
             psr.run(path.join(__dirname, 'L0UploadFilesToAzureContainer.SourcePathHardening.ps1'), done);
         });
