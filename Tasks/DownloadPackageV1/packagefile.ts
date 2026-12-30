@@ -1,6 +1,7 @@
 import * as tl from "azure-pipelines-task-lib/task";
 import * as path from "path";
 import * as fs from "fs";
+import { PassThrough, pipeline } from "stream";
 import * as extract from 'extract-zip'
 
 var tar = require("tar-fs");
@@ -150,13 +151,83 @@ export class PackageFile {
         }
     }
 
+    private lstatIfExists(pathToValidate: string): fs.Stats | undefined {
+        try {
+            return fs.lstatSync(pathToValidate);
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+                throw error;
+            }
+            return undefined;
+        }
+    }
+
+    private assertTarLinkContained(root: string, linkPath: string): void {
+        let target = linkPath;
+        let resolved: string;
+        while (true) {
+            try {
+                resolved = fs.realpathSync.native(target);
+                break;
+            } catch (error) {
+                const code = (error as NodeJS.ErrnoException).code;
+                if (code === 'ELOOP') {
+                    throw new Error(tl.loc("InvalidArchiveEntryLink", path.relative(root, linkPath)));
+                }
+                if (code !== 'ENOENT') {
+                    throw error;
+                }
+                const parent = fs.realpathSync.native(path.dirname(target));
+                const existing = this.lstatIfExists(target);
+                if (!existing) {
+                    resolved = parent;
+                    break;
+                }
+                if (!existing.isSymbolicLink()) {
+                    throw error;
+                }
+                const linkTarget = fs.readlinkSync(target);
+                // Preserve filesystem ordering for link-target components.
+                target = path.isAbsolute(linkTarget)
+                    ? linkTarget
+                    : `${parent}${parent.endsWith(path.sep) ? '' : path.sep}${linkTarget}`;
+            }
+        }
+        const relative = path.relative(root, resolved);
+        if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+            throw new Error(tl.loc("InvalidArchiveEntryLink", path.relative(root, linkPath)));
+        }
+    }
+
     private async unTarGz(zipLocation: string, unzipLocation: string): Promise<void> {
-        return Promise.resolve(
-            fs
-                .createReadStream(zipLocation)
-                .pipe(zlib.createGunzip())
-                .pipe(tar.extract(unzipLocation))
-        );
+        fs.mkdirSync(unzipLocation, { recursive: true });
+        const root = fs.realpathSync.native(unzipLocation);
+        const extractor = tar.extract(root, {
+            fs: {
+                ...fs,
+                createWriteStream: (entryPath: string) => {
+                    try {
+                        const existing = this.lstatIfExists(entryPath);
+                        if (existing && existing.isSymbolicLink()) {
+                            this.assertTarLinkContained(root, entryPath);
+                        }
+                    } catch (error) {
+                        const rejected = new PassThrough();
+                        process.nextTick(() => rejected.destroy(error));
+                        return rejected;
+                    }
+                    return fs.createWriteStream(entryPath);
+                }
+            }
+        });
+        return new Promise<void>((resolve, reject) => {
+            pipeline(
+                fs.createReadStream(zipLocation),
+                zlib.createGunzip(),
+                extractor,
+                error => error ? reject(error) : resolve()
+            );
+        });
     }
 
     private async unzip(zipLocation: string, unzipLocation: string): Promise<void> {
