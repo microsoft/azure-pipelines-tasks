@@ -18,7 +18,7 @@
   "preview": false,
   "version": {
     "Major": 0,
-    "Minor": 282,
+    "Minor": 285,
     "Patch": 0
   },
   "minimumAgentVersion": "2.104.1",
@@ -307,9 +307,6 @@
     "Node16": {
       "target": "azurespringappsdeployment.js",
       "argumentFormat": ""
-    },
-    "Node10": {
-      "target": "azurespringappsdeployment.js"
     },
     "Node20_1": {
       "target": "azurespringappsdeployment.js",

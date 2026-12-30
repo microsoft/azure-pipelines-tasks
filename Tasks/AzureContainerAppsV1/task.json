@@ -19,7 +19,7 @@
   "version": {
     "Major": 1,
     "Minor": 285,
-    "Patch": 0
+    "Patch": 1
   },
   "minimumAgentVersion": "2.144.0",
   "instanceNameFormat": "Azure Container Apps Deploy",
@@ -178,9 +178,6 @@
     }
   ],
   "execution": {
-    "Node10": {
-      "target": "azurecontainerapps.js"
-    },
     "Node16": {
       "target": "azurecontainerapps.js"
     },
