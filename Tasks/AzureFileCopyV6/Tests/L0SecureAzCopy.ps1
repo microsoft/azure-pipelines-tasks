@@ -354,10 +354,15 @@ try
     [Environment]::SetEnvironmentVariable('SYSTEM_HOSTTYPE', 'build')
     [Environment]::SetEnvironmentVariable('SYSTEM_JOBID', 'job-test')
     [Environment]::SetEnvironmentVariable('SYSTEM_TASKINSTANCEID', 'task-test')
-    $telemetry = @(Publish-SecureAzCopyTelemetry -TaskRoot (Join-Path $PSScriptRoot '..') -Outcome 'Succeeded' 6>&1) | Out-String
+    $telemetry = @(Publish-SecureAzCopyTelemetry -TaskRoot (Join-Path $PSScriptRoot '..') `
+        -Outcome 'Succeeded' -InspectionComplete $true 6>&1) | Out-String
     Assert-AreEqual $true $telemetry.Contains('feature=AzureFileCopySecureAzCopy') 'Telemetry must use the supported task publisher command.'
     Assert-AreEqual $true $telemetry.Contains('"taskMajor":6') 'Telemetry must include task identity.'
     Assert-AreEqual $true $telemetry.Contains('"outcome":"Succeeded"') 'Telemetry must identify the actual outcome.'
+    Assert-AreEqual $true $telemetry.Contains('"inspectionComplete":true') 'Telemetry must identify completed inspection.'
+    $failedTelemetry = @(Publish-SecureAzCopyTelemetry -TaskRoot (Join-Path $PSScriptRoot '..') `
+        -Outcome 'Failed' -InspectionComplete $false 6>&1) | Out-String
+    Assert-AreEqual $true $failedTelemetry.Contains('"inspectionComplete":false') 'Failed setup must not claim completed inspection.'
 }
 finally
 {

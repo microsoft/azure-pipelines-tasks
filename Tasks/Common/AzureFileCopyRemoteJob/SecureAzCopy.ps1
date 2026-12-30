@@ -605,7 +605,9 @@ function Publish-SecureAzCopyTelemetry
 
         [Parameter(Mandatory = $true)]
         [ValidateSet('Succeeded', 'Failed')]
-        [string]$Outcome
+        [string]$Outcome,
+
+        [bool]$InspectionComplete = $false
     )
 
     try
@@ -623,7 +625,7 @@ function Publish-SecureAzCopyTelemetry
             implementation = 'SecureAzCopyProvisioning'
             flagState = 'On'
             outcome = $Outcome
-            inspectionComplete = $true
+            inspectionComplete = $InspectionComplete
         }
 
         $eventJson = $event | ConvertTo-Json -Compress

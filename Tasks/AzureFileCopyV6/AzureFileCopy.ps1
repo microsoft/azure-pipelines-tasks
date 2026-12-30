@@ -324,7 +324,7 @@ if ($useSanitizerActivate) {
 
         if ($useSecureAzCopy)
         {
-            Publish-SecureAzCopyTelemetry -TaskRoot $PSScriptRoot -Outcome 'Succeeded'
+            Publish-SecureAzCopyTelemetry -TaskRoot $PSScriptRoot -Outcome 'Succeeded' -InspectionComplete $true
         }
 
         Write-Output (ConvertTo-SafeConsoleText -Text (Get-VstsLocString -Key "AFC_CopySuccessful" -ArgumentList $sourcePath, $environmentName))
@@ -334,7 +334,7 @@ if ($useSanitizerActivate) {
 
         if ($useSecureAzCopy)
         {
-            Publish-SecureAzCopyTelemetry -TaskRoot $PSScriptRoot -Outcome 'Failed'
+            Publish-SecureAzCopyTelemetry -TaskRoot $PSScriptRoot -Outcome 'Failed' -InspectionComplete $false
         }
 
         Write-Telemetry "Task_InternalError" "CopyingToAzureVMFailed"
