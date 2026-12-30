@@ -18,7 +18,7 @@ import { JenkinsOutput } from './JenkinsOutput';
 import * as extract from 'extract-zip'
 var fsExtra = require('fs-extra');
 var taskJson = require('./task.json');
-var uuidv4 = require('uuid/v4');
+import { v4 as uuidv4 } from 'uuid';
 
 const area: string = 'JenkinsDownloadArtifacts';
 

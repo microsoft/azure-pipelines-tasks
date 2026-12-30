@@ -1,13 +1,13 @@
 "use strict";
 
 import * as path from "path";
+import { filterExternalOutput } from "azure-pipelines-task-lib/externaloutput";
 import * as tl from "azure-pipelines-task-lib/task";
 import * as DockerComposeUtils from "./dockercomposeutils";
 
 import ACRAuthenticationTokenProvider from "azure-pipelines-tasks-docker-common/registryauthenticationprovider/acrauthenticationtokenprovider"
 import DockerComposeConnection from "./dockercomposeconnection";
 import { getDockerRegistryEndpointAuthenticationToken } from "azure-pipelines-tasks-docker-common/registryauthenticationprovider/registryauthenticationtoken";
-import { sanitizeDockerOutput } from "azure-pipelines-tasks-docker-common/dockercommandutils";
 
 import Q = require('q');
 
@@ -36,7 +36,12 @@ var dockerFile = DockerComposeUtils.findDockerFile(dockerComposeFile, cwd);
 if (nopIfNoDockerComposeFile && !tl.exist(dockerFile)) {
     if (!tl.getPipelineFeature("UseDockerComposeMissingFileMessageFallback")) {
         try {
-            console.log("No Docker Compose file matching " + sanitizeDockerOutput(dockerComposeFile ?? "") + " was found.");
+            const safeComposeFile = filterExternalOutput(dockerComposeFile ?? "", {
+                source: "repository",
+                enableVsoCommands: true,
+                vsoCommandMode: "blockOnly"
+            }).toString("utf8");
+            console.log("No Docker Compose file matching " + safeComposeFile + " was found.");
         } catch {
             console.log("No Docker Compose file was found; unable to display the file name.");
         }

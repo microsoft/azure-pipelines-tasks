@@ -3,7 +3,7 @@ import { AzureAppService } from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-
 import { AzureApplicationInsights, ApplicationInsightsResources} from 'azure-pipelines-tasks-azure-arm-rest/azure-arm-appinsights';
 import { AzureEndpoint } from 'azure-pipelines-tasks-azure-arm-rest/azureModels';
 
-var uuidV4 = require("uuid/v4");
+import { v4 as uuidV4 } from 'uuid';
 
 export async function addReleaseAnnotation(endpoint: AzureEndpoint, azureAppService: AzureAppService, isDeploymentSuccess: boolean): Promise<void> {
     try {

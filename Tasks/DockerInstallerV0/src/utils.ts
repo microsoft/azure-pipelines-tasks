@@ -7,7 +7,7 @@ import * as toolLib from 'azure-pipelines-tool-lib/tool';
 import * as os from "os";
 import * as util from "util";
 
-const uuidV4 = require('uuid/v4');
+import { v4 as uuidV4 } from 'uuid';
 const dockerToolName = "docker";
 const allowedReleaseTypes: ReadonlyArray<string> = ["stable", "edge", "test", "nightly"];
 const isWindows = os.type().match(/^Win/);

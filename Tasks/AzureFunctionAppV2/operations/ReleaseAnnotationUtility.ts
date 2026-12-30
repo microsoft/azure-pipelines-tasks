@@ -4,7 +4,7 @@ import { AzureApplicationInsights, ApplicationInsightsResources} from 'azure-pip
 import { AzureEndpoint } from 'azure-pipelines-tasks-azure-arm-rest/azureModels';
 import { sanitizeAzureResourceNameForLog } from './sanitize';
 
-var uuidV4 = require("uuid/v4");
+import { v4 as uuidV4 } from 'uuid';
 
 export async function addReleaseAnnotation(endpoint: AzureEndpoint, azureAppService: AzureAppService, isDeploymentSuccess: boolean): Promise<void> {
     try {

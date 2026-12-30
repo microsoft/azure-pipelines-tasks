@@ -70,12 +70,13 @@ describe('Azure Key Vault', function () {
             ]);
         });
     }
-    it("Successfully download all secrets", (done) => {
+    it("Successfully download all secrets", async () => {
         let tp = path.join(__dirname, "downloadAllSecrets.js");
         let tr = new ttm.MockTestRunner(tp);
 
-        tr.run();
+        tr.nodePath = process.execPath;
         try {
+            await tr.runAsync();
             assert(tr.succeeded, "Should have succeeded");
             assert(tr.stdout.indexOf("KeyVaultNameLabel RmCdpKeyVault") > 0, "KeyVaultNameLabel RmCdpKeyVault");
             assert(tr.stdout.indexOf("set SYSTEM_UNSAFEALLOWMULTILINESECRET=true") > 0, "set SYSTEM_UNSAFEALLOWMULTILINESECRET=true");
@@ -94,21 +95,20 @@ describe('Azure Key Vault', function () {
             assert(tr.stdout.indexOf("##vso[task.setvariable variable=secret3;isOutput=false;issecret=true;]secret3-value") > 0, "##vso[task.setvariable variable=secret3;isOutput=false;issecret=true;]secret3-value");
             
             assert(tr.stdout.indexOf("##vso[task.setvariable variable=secret4;isOutput=false;issecret=true;]secret4-value") < 0, "secret4 value should not be set");
-
-            done();
         }
         catch (error) {
             console.log("STDERR", tr.stderr);
             console.log("STDOUT", tr.stdout);
-            done(error);    
+            throw error;
         }
     });
-    it("Successfully download selected secrets", (done) => {
+    it("Successfully download selected secrets", async () => {
         let tp = path.join(__dirname, "downloadSelectedSecrets.js");
         let tr = new ttm.MockTestRunner(tp);
 
-        tr.run();
+        tr.nodePath = process.execPath;
         try {
+            await tr.runAsync();
             assert(tr.succeeded, "Should have succeeded");
             assert(tr.stdout.indexOf("KeyVaultNameLabel RmCdpKeyVault") > 0, "KeyVaultNameLabel RmCdpKeyVault");
             assert(tr.stdout.indexOf("set SYSTEM_UNSAFEALLOWMULTILINESECRET=true") > 0, "set SYSTEM_UNSAFEALLOWMULTILINESECRET=true");
@@ -126,47 +126,43 @@ describe('Azure Key Vault', function () {
             assert(tr.stdout.indexOf("##vso[task.setvariable variable=secret3/versionIdentifierGuid;isOutput=false;issecret=true;]secret3/versionIdentifierGuid-value") > 0, "##vso[task.setvariable variable=secret3/versionIdentifierGuid;issecret=true;]secret3/versionIdentifierGuid-value");
             
             assert(tr.stdout.indexOf("##vso[task.setvariable variable=secret4;isOutput=false;issecret=true;]secret4-value") < 0, "secret4 value should not be set");
-
-            done();
         }
         catch (error) {
             console.log("STDERR", tr.stderr);
             console.log("STDOUT", tr.stdout);
-            done(error);    
+            throw error;
         }
     });
-    it("Task fails if key vault name is not specified", (done) => {
+    it("Task fails if key vault name is not specified", async () => {
         let tp = path.join(__dirname, "downloadSecretsWithoutKeyVault.js");
         let tr = new ttm.MockTestRunner(tp);
 
-        tr.run();
+        tr.nodePath = process.execPath;
         try {
+            await tr.runAsync();
             assert(tr.failed, "Should have failed");
             assert(tr.stdout.indexOf("Error: Input required: KeyVaultName") > 0, "Error: Input required: KeyVaultName");
-
-            done();
         }
         catch (error) {
             console.log("STDERR", tr.stderr);
             console.log("STDOUT", tr.stdout);
-            done(error);    
+            throw error;
         }
     });
-    it("Task fails if secret filter is not specified", (done) => {
+    it("Task fails if secret filter is not specified", async () => {
         let tp = path.join(__dirname, "downloadSecretsWithoutSecrets.js");
         let tr = new ttm.MockTestRunner(tp);
 
-        tr.run();
+        tr.nodePath = process.execPath;
         try {
+            await tr.runAsync();
             assert(tr.failed, "Should have failed");
             assert(tr.stdout.indexOf("Error: Input required: SecretsFilter") > 0, "Error: Input required: SecretsFilter");
-
-            done();
         }
         catch (error) {
             console.log("STDERR", tr.stderr);
             console.log("STDOUT", tr.stdout);
-            done(error);    
+            throw error;
         }
     });
 
@@ -188,33 +184,33 @@ describe('Azure Key Vault', function () {
         return value.replace(/%0D/g, '\r').replace(/%0A/g, '\n').replace(/%AZP25/g, '%');
     }
 
-    it("CR/LF masking fix flag off: reproduces the known pre-fix behavior (regression baseline)", (done) => {
+    it("CR/LF masking fix flag off: reproduces the known pre-fix behavior (regression baseline)", async () => {
         let tp = path.join(__dirname, "downloadSecretCrInjectionFlagOff.js");
         let tr = new ttm.MockTestRunner(tp);
 
-        tr.run();
+        tr.nodePath = process.execPath;
         try {
+            await tr.runAsync();
             assert(tr.succeeded, "Should have succeeded");
 
             const agentLines = tr.stdout.split(/\r\n|\r|\n/);
             const injectedCommandSmuggled = agentLines.some((line: string) => line.startsWith(forgedCommandLinePrefix));
             assert(injectedCommandSmuggled, "Expected the known pre-fix behavior: the injected ##vso command is split onto its own line when the flag is off");
-
-            done();
         }
         catch (error) {
             console.log("STDERR", tr.stderr);
             console.log("STDOUT", tr.stdout);
-            done(error);
+            throw error;
         }
     });
 
-    it("CR/LF masking fix flag on: injected ##vso command is never split onto its own line", (done) => {
+    it("CR/LF masking fix flag on: injected ##vso command is never split onto its own line", async () => {
         let tp = path.join(__dirname, "downloadSecretCrInjectionFlagOn.js");
         let tr = new ttm.MockTestRunner(tp);
 
-        tr.run();
+        tr.nodePath = process.execPath;
         try {
+            await tr.runAsync();
             assert(tr.succeeded, "Should have succeeded");
 
             // Must check the raw (pre-split) output - after splitting on CR/LF, no line could
@@ -227,23 +223,22 @@ describe('Azure Key Vault', function () {
             const agentLines = tr.stdout.split(/\r\n|\r|\n/);
             const injectedCommandSmuggled = agentLines.some((line: string) => line.startsWith(forgedCommandLinePrefix));
             assert(!injectedCommandSmuggled, "The injected ##vso[task.setvariable variable=BASH_ENV] command must never appear as its own agent command line when the fix is enabled");
-
-            done();
         }
         catch (error) {
             console.log("STDERR", tr.stderr);
             console.log("STDOUT", tr.stdout);
-            done(error);
+            throw error;
         }
     });
 
-    it("CR-only (no LF) secret flag on: masked per-fragment without a smuggled command line", (done) => {
+    it("CR-only (no LF) secret flag on: masked per-fragment without a smuggled command line", async () => {
         let tp = path.join(__dirname, "downloadSecretCrOnlyFlagOn.js");
         let tr = new ttm.MockTestRunner(tp);
         const originalSecretValue = require("./mock_node_modules/azure-arm-keyvault-cronly").secretValue;
 
-        tr.run();
+        tr.nodePath = process.execPath;
         try {
+            await tr.runAsync();
             assert(tr.succeeded, "Should have succeeded");
 
             const rawLines = getRawLines(tr.stdout);
@@ -259,23 +254,22 @@ describe('Azure Key Vault', function () {
             assert(setVarLine, "Expected a ##vso[task.setvariable variable=crOnlySecret;...] line");
             const storedValue = unescapeCommandValue(setVarLine.substring(setVarLine.indexOf(']') + 1));
             assert.strictEqual(storedValue, originalSecretValue, "The stored variable value must be preserved exactly for a CR-only secret");
-
-            done();
         }
         catch (error) {
             console.log("STDERR", tr.stderr);
             console.log("STDOUT", tr.stdout);
-            done(error);
+            throw error;
         }
     });
 
-    it("CR-only JSON secret flag on: stored variable value is not JSON-flattened", (done) => {
+    it("CR-only JSON secret flag on: stored variable value is not JSON-flattened", async () => {
         let tp = path.join(__dirname, "downloadSecretCrOnlyJsonFlagOn.js");
         let tr = new ttm.MockTestRunner(tp);
         const originalSecretValue = require("./mock_node_modules/azure-arm-keyvault-cronlyjson").secretValue;
 
-        tr.run();
+        tr.nodePath = process.execPath;
         try {
+            await tr.runAsync();
             assert(tr.succeeded, "Should have succeeded");
 
             const rawLines = getRawLines(tr.stdout);
@@ -285,13 +279,11 @@ describe('Azure Key Vault', function () {
 
             assert.strictEqual(storedValue, originalSecretValue, "A CR-only (no LF) secret must never be routed through JSON flattening, even when the masking fix is enabled - its stored value must stay byte-for-byte identical to the original");
             assert(rawLines.every((line: string) => line.indexOf("has been converted to single line") < 0), "tryFlattenJson's conversion message must not be printed for a CR-only secret");
-
-            done();
         }
         catch (error) {
             console.log("STDERR", tr.stderr);
             console.log("STDOUT", tr.stdout);
-            done(error);
+            throw error;
         }
     });
 });
