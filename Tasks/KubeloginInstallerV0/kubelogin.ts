@@ -5,19 +5,20 @@ import * as toolLib from 'azure-pipelines-tool-lib/tool';
 import * as path from 'path';
 
 import { isLatestVersion, getLatestVersionTag, getKubeloginRelease, downloadKubeloginRelease, unzipRelease, getKubeloginPath, KubeloginRelease } from './utils';
+import { AcquiredKubelogin, RESILIENT_LOOKUP_FEATURE, acquireWithResilientLookup, logInstalledVersion } from './resilientInstaller';
+import { markToolCacheHit, publishInstallTelemetry, setInstallStage, setResolutionSource, startInstallTelemetry } from './telemetry';
 
 const TOOL_NAME: string = 'Kubelogin';
 taskLib.setResourcePath(path.join(__dirname, 'task.json'));
 
-async function run() {
-  let kubeloginVersion: string = taskLib.getInput('kubeloginVersion') || '';
-
+async function acquireWithLegacyLookup(kubeloginVersion: string): Promise<AcquiredKubelogin> {
   const isLatest: boolean = isLatestVersion(kubeloginVersion);
   if (isLatest) {
     kubeloginVersion = await getLatestVersionTag();
   }
 
   const kubeloginRelease: KubeloginRelease = await getKubeloginRelease(kubeloginVersion);
+  setResolutionSource('githubApi');
 
   console.log(taskLib.loc('Info_KubeloginRelease', kubeloginRelease.name));
   console.log(taskLib.loc('Info_KubeloginPlatform', kubeloginRelease.platform));
@@ -28,23 +29,39 @@ async function run() {
   let toolPath: string = toolLib.findLocalTool(TOOL_NAME, kubeloginRelease.version);
 
   if (toolPath) {
+    markToolCacheHit();
     toolPath = path.join(toolPath, kubeloginRelease.name);
     console.log(taskLib.loc('Info_ResolvedToolFromCache', kubeloginRelease.version));
   } else {
+    setInstallStage('download');
     console.log(taskLib.loc('Info_KubeloginDownloading'));
     toolPath = await downloadKubeloginRelease(kubeloginRelease);
     console.log(taskLib.loc('Info_CachingTool', kubeloginRelease.version));
     toolLib.cacheFile(toolPath, kubeloginRelease.name, TOOL_NAME, kubeloginRelease.version);
   }
 
-  const unzipPath: string = await unzipRelease(toolPath);
+  return { zipPath: toolPath, release: kubeloginRelease };
+}
 
-  const fileName: string = kubeloginRelease.platform == 'win-amd64' ? 'kubelogin.exe' : 'kubelogin';
+async function run(resilientLookup: boolean) {
+  const kubeloginVersion: string = taskLib.getInput('kubeloginVersion') || '';
+  const acquired: AcquiredKubelogin = resilientLookup
+    ? await acquireWithResilientLookup(kubeloginVersion)
+    : await acquireWithLegacyLookup(kubeloginVersion);
+
+  setInstallStage('extraction');
+  const unzipPath: string = await unzipRelease(acquired.zipPath);
+
+  const fileName: string = acquired.release.platform == 'win-amd64' ? 'kubelogin.exe' : 'kubelogin';
   const filePath: string = getKubeloginPath(unzipPath, fileName);
   if (filePath == undefined) {
-    console.log(taskLib.loc('Err_VersionNotFound', kubeloginRelease.version));
+    console.log(taskLib.loc('Err_VersionNotFound', acquired.release.version));
     taskLib.error('kubelogin was not found.');
     return;
+  }
+
+  if (acquired.versionUnknown) {
+    logInstalledVersion(filePath);
   }
 
   toolLib.prependPath(path.dirname(filePath));
@@ -58,7 +75,19 @@ async function verifyKubelogin() {
   return kubectlTool.exec();
 }
 
-run()
-  .then(() => verifyKubelogin())
-  .then(() => taskLib.setResult(taskLib.TaskResult.Succeeded, taskLib.loc('SucceedMsg')))
-  .catch(error => taskLib.setResult(taskLib.TaskResult.Failed, !!error.message ? error.message : error));
+const resilientLookup: boolean = taskLib.getPipelineFeature(RESILIENT_LOOKUP_FEATURE);
+startInstallTelemetry(resilientLookup, isLatestVersion(taskLib.getInput('kubeloginVersion') || ''));
+
+run(resilientLookup)
+  .then(() => {
+    setInstallStage('verification');
+    return verifyKubelogin();
+  })
+  .then(() => {
+    publishInstallTelemetry(true);
+    taskLib.setResult(taskLib.TaskResult.Succeeded, taskLib.loc('SucceedMsg'));
+  })
+  .catch(error => {
+    publishInstallTelemetry(false);
+    taskLib.setResult(taskLib.TaskResult.Failed, !!error.message ? error.message : error);
+  });
