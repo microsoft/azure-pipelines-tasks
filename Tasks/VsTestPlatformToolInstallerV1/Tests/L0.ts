@@ -126,6 +126,7 @@ describe('VsTestPlatformToolInstaller Suite', function() {
 
         // Asserts
         assert(tr.stderr.length === 0 || tr.errorIssues.length, 'should not have written to stderr');
+        assert.strictEqual(tr.errorIssues.length, 0, 'Cache fallback should not publish error issues');
         assert(tr.succeeded, `Task should have succeeded`);
         assert(tr.stdOutContained(`LookingForLatestPreReleaseVersion`), `Should have looked for latest pre-release version.`);
         assert(tr.stdOutContained(`FailedToListAvailablePackagesFromNuget`), `Listing packages should have failed.`);

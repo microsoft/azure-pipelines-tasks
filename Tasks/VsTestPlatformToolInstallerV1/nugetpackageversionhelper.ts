@@ -30,7 +30,6 @@ export class NugetPackageVersionHelper {
         ci.addToConsolidatedCi('ListLatestPackageTime', perf() - startTime);
 
         if (result.code !== 0 || !(result.stderr === null || result.stderr === undefined || result.stderr === '')) {
-            tl.error(tl.loc('NugetErrorCode', result.code));
             ci.addToConsolidatedCi('listingPackagesFailed', 'true');
             throw new Error(tl.loc('ListPackagesFailed', result.code, result.stderr, result.stdout));
         }

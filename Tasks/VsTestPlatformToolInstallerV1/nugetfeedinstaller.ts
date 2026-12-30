@@ -94,7 +94,7 @@ export class NugetFeedInstaller {
 
             } catch (error) {
                 // Failed to list available versions, look for the latest stable version available in the cache
-                tl.error(`${tl.loc('FailedToListAvailablePackagesFromNuget')}\n${error}`);
+                tl.warning(`${tl.loc('FailedToListAvailablePackagesFromNuget')}\n${error}`);
                 tl.debug('Looking for latest stable version available version in cache.');
                 ci.publishEvent('RequestedVersionListFailed', { action: 'getLatestAvailableInCache', error: error } );
                 testPlatformVersion = 'x';
