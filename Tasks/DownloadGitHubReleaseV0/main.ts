@@ -6,6 +6,7 @@ import * as providers from 'artifact-engine/Providers';
 import * as httpc from 'typed-rest-client/HttpClient';
 
 import { sanitizeForLoggingCommand } from './sanitize';
+import { executeWithRetries, readReleaseBody } from './retry';
 
 var packagejson = require('./package.json');
 
@@ -65,14 +66,14 @@ async function getLatestRelease(repositoryName: string, handler): Promise<Releas
         let latestReleaseUrl = "https://api.github.com/repos/" + repositoryName + "/releases/latest";
         latestReleaseUrl = latestReleaseUrl.replace(/([^:]\/)\/+/g, "$1");
         httpClient.get(latestReleaseUrl).then((res) => {
-            res.readBody().then((body) => {
+            readReleaseBody(res).then((body) => {
                 let response = JSON.parse(body);
                 let release: Release = {
                     Id: response["id"],
                     Name: response["tag_name"]
                 }
                 resolve(release);
-            });
+            }).catch(reject);
         }, (reason) => {
             reject(reason);
         });
@@ -87,14 +88,14 @@ async function getTaggedRelease(repositoryName: string, tag: string, handler): P
         let taggedReleaseUrl = "https://api.github.com/repos/" + repositoryName + "/releases/tags/" + tag;
         taggedReleaseUrl = taggedReleaseUrl.replace(/([^:]\/)\/+/g, "$1");
         httpClient.get(taggedReleaseUrl).then((res) => {
-            res.readBody().then((body) => {
+            readReleaseBody(res).then((body) => {
                 let response = JSON.parse(body);
                 let release: Release = {
                     Id: response["id"],
                     Name: response["tag_name"]
                 }
                 resolve(release);
-            });
+            }).catch(reject);
         }, (reason) => {
             reject(reason);
         });
@@ -109,14 +110,14 @@ async function getSpecificRelease(repositoryName: string, version: string, handl
         let taggedReleaseUrl = "https://api.github.com/repos/" + repositoryName + "/releases/" + version;
         taggedReleaseUrl = taggedReleaseUrl.replace(/([^:]\/)\/+/g, "$1");
         httpClient.get(taggedReleaseUrl).then((res) => {
-            res.readBody().then((body) => {
+            readReleaseBody(res).then((body) => {
                 let response = JSON.parse(body);
                 let release: Release = {
                     Id: response["id"],
                     Name: !!(response["name"]) ? response["name"] : response["tag_name"]
                 }
                 resolve(release);
-            });
+            }).catch(reject);
         }, (reason) => {
             reject(reason);
         });
@@ -221,30 +222,6 @@ async function main(): Promise<void> {
     });
 
     return promise;
-}
-
-function executeWithRetries(operationName: string, operation: () => Promise<any>, retryCount): Promise<any> {
-    var executePromise = new Promise((resolve, reject) => {
-        executeWithRetriesImplementation(operationName, operation, retryCount, resolve, reject);
-    });
-
-    return executePromise;
-}
-
-function executeWithRetriesImplementation(operationName: string, operation: () => Promise<any>, currentRetryCount, resolve, reject) {
-    operation().then((result) => {
-        resolve(result);
-    }).catch((error) => {
-        if (currentRetryCount <= 0) {
-            tl.error(tl.loc("OperationFailed", operationName, error));
-            reject(error);
-        }
-        else {
-            console.log(tl.loc('RetryingOperation', operationName, currentRetryCount));
-            currentRetryCount = currentRetryCount - 1;
-            setTimeout(() => executeWithRetriesImplementation(operationName, operation, currentRetryCount, resolve, reject), 4 * 1000);
-        }
-    });
 }
 
 main()
