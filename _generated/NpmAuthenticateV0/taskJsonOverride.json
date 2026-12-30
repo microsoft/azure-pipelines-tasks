@@ -1,6 +1,14 @@
 {
   "inputs": [
     {
+      "name": "useTempUserConfig",
+      "label": "Store credentials in temporary user configuration",
+      "helpMarkDown": "Opt in to writing credentials to a temporary user npm config at $(Agent.TempDirectory)\\npmAuthenticate-v0\\.npmrc instead of modifying workingFile. workingFile remains required for registry discovery and is not modified. Only registry-scoped credentials are written; registry mappings and existing user settings are not copied. Once enabled, later npmAuthenticate steps in the same job attempt use the temporary config even if this input is false or omitted. They refresh credentials without overwriting user-added settings, fail if the file was replaced, and recreate it if it was deleted. Sets NPM_CONFIG_USERCONFIG for subsequent steps; use `npm config set --location=user` to add user settings. On Linux and macOS, use the same OS account as the task. On Windows, secure Agent.TempDirectory because the task relies on its inherited permissions. Project settings, including expired credentials and credentials written by earlier project-mode steps, take precedence. Enable this input on the first npmAuthenticate step to avoid mixing modes. The agent deletes the file when it cleans Agent.TempDirectory after the job.",
+      "type": "boolean",
+      "defaultValue": "false",
+      "required": false
+    },
+    {
       "name": "workloadIdentityServiceConnection",
       "aliases": ["azureDevOpsServiceConnection"],
       "label": "'Azure DevOps' Service Connection",
@@ -23,7 +31,7 @@
     {
       "name": "workingFile",
       "label": ".npmrc file to authenticate",
-      "helpMarkDown": "Path to the .npmrc file that specifies the registries you want to work with. Select the file, not the folder e.g. \"/packages/mypackage.npmrc\". If Azure Artifacts URL and Entra Workload ID-backed Azure DevOps user' Service Connection are set, registries in npmrc will be ignored. Post-job cleanup restores the original contents only after validating the backup and confirming this is still the same regular file. If validation fails, cleanup warns and skips restoration without writing file contents. Index-loading, filesystem, and write errors still fail cleanup.",
+      "helpMarkDown": "Path to the .npmrc file that specifies the registries you want to work with. Select the file, not the folder e.g. \"/packages/mypackage.npmrc\". With useTempUserConfig enabled, this file is read only for registry discovery and is not modified. When Azure Artifacts URL and its service connection are set, authentication is restricted to matching registries in this file. Otherwise, post-job cleanup restores the original contents only after validating the backup and confirming this is still the same regular file. If validation fails, cleanup warns and skips restoration without writing file contents. Index-loading, filesystem, and write errors still fail cleanup.",
       "type": "filePath",
       "required": true
     },

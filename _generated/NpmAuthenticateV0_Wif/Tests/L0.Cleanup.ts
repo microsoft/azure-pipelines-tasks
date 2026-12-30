@@ -64,7 +64,7 @@ describe('NpmAuthenticate L0 - Cleanup', function () {
         TestHelpers.assertOutputContains(tr, 'loc_mock_RevertedChangesToNpmrc');
         // Verify the file was physically restored
         const restoredContent = fs.readFileSync(npmrcPath, 'utf8');
-        TestHelpers.assertNpmrcContains(npmrcPath, 'registry=https://registry.npmjs.org/');
+        assert.strictEqual(restoredContent, originalContent);
     });
 
     for (const serializedIdentity of [undefined, '{', 'null', '{}', '{"device":1,"inode":"2"}']) {
@@ -288,5 +288,29 @@ describe('NpmAuthenticate L0 - Cleanup', function () {
         // Assert
         TestHelpers.assertSuccess(tr);
         TestHelpers.assertOutputContains(tr, 'loc_mock_RevertedChangesToNpmrc');
+        TestHelpers.assertOutputContains(tr, `rmRF ${tempDir}`);
+    });
+
+    it('skips post-job cleanup in temporary user configuration mode', async () => {
+        // The agent deletes Agent.TempDirectory, so the task must not restore or remove anything.
+        const npmrcPath = TestHelpers.createTempNpmrc('modified-by-task');
+        const saveDir   = createSaveDir(npmrcPath);
+        const backupPath = path.join(saveDir, '0');
+        const backup = fs.readFileSync(backupPath, 'utf8');
+
+        const tr = await TestHelpers.runTestWithEnv({
+            [TestEnvVars.cleanupNpmrcPath]: npmrcPath,
+            [TestEnvVars.cleanupSaveNpmrcPath]: saveDir,
+            [TestEnvVars.cleanupTempDirectory]: saveDir,
+            [TestEnvVars.cleanupTempDirExists]: 'true',
+            [TestEnvVars.skipProjectNpmrcRestore]: 'true'
+        }, 'TestSetupCleanup.js');
+
+        TestHelpers.assertSuccess(tr);
+        TestHelpers.assertOutputNotContains(tr, 'loc_mock_RevertedChangesToNpmrc');
+        TestHelpers.assertOutputNotContains(tr, 'loc_mock_NoIndexJsonFile');
+        TestHelpers.assertOutputNotContains(tr, 'rmRF ');
+        assert.strictEqual(fs.readFileSync(npmrcPath, 'utf8'), 'modified-by-task');
+        assert.strictEqual(fs.readFileSync(backupPath, 'utf8'), backup);
     });
 });

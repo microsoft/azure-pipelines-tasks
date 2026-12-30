@@ -77,7 +77,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
         TestHelpers.assertNpmrcContains(npmrcPath, TestData.wifToken,
             'WIF token should be written for all registries when no feedUrl is specified');
         // Verify both registries got auth
-        const appended = TestHelpers.getAppendedAuth(tr, npmrcPath);
+        const appended = TestHelpers.getAppendedAuth(npmrcPath);
         assert.strictEqual(appended.length, 2, 'auth should be appended for each of the 2 registries');
     });
 
@@ -95,7 +95,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
         });
 
         TestHelpers.assertSuccess(tr);
-        assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), [
+        assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), [
             `//pkgs.dev.azure.com/testorg/_packaging/HttpsFeed/npm/registry/:_authToken=${TestData.wifToken}`
         ]);
     });
@@ -115,7 +115,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
 
         TestHelpers.assertFailure(tr);
         TestHelpers.assertOutputContains(tr, 'Error_MixedRegistrySchemes');
-        assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+        assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
     });
 
     it('fails when feedUrl is an HTTP registry', async () => {
@@ -131,7 +131,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
 
         TestHelpers.assertFailure(tr);
         TestHelpers.assertOutputContains(tr, 'Error_UrlHttpsRequired');
-        assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+        assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
         TestHelpers.assertOutputNotContains(tr, 'Info_SuccessAddingFederatedFeedAuth');
     });
 
@@ -148,7 +148,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
         TestHelpers.assertFailure(tr);
         TestHelpers.assertOutputContains(tr, 'Error_UrlInvalid');
         TestHelpers.assertOutputNotContains(tr, 'IgnoringRegistry');
-        assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+        assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
     });
 
     it('fails without credentials when an untrusted feedUrl matches nothing in the .npmrc', async () => {
@@ -163,7 +163,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
 
         TestHelpers.assertFailure(tr);
         TestHelpers.assertOutputContains(tr, 'IgnoringRegistry');
-        assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+        assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
         TestHelpers.assertOutputNotContains(tr, TestData.wifToken);
     });
 
@@ -238,22 +238,6 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
         TestHelpers.assertOutputContains(tr, 'MissingFeedUrlOrServiceConnection');
     });
 
-    it('fails when WIF token acquisition fails', async () => {
-        // Arrange: service connection is set but getFederatedWorkloadIdentityCredentials throws
-        const npmrcPath = TestHelpers.createTempNpmrc(`registry=${TestData.wifRegistryUrl}`);
-
-        // Act
-        const tr = await TestHelpers.runTestWithEnv({
-            [TestEnvVars.npmrcPath]: npmrcPath,
-            [TestEnvVars.workloadIdentityServiceConnection]: TestData.wifServiceConnection,
-            [TestEnvVars.wifRegistryUrl]: TestData.wifRegistryUrl,
-            [TestEnvVars.wifShouldFail]: 'true'
-        });
-
-        // Assert
-        TestHelpers.assertFailure(tr, 'Task should fail when federated token acquisition throws');
-    });
-
     describe('registry host verification', function () {
         const untrustedRegistry = 'https://registry.example.com/npm/registry/';
 
@@ -271,7 +255,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
             const ignoringLines = tr.stdout.split(/\r?\n/).filter(l => l.includes('IgnoringRegistry'));
             assert.ok(ignoringLines.length > 0, 'IgnoringRegistry should be reported');
             assert.ok(ignoringLines.every(l => !l.includes('s3cretpw')), 'IgnoringRegistry must not include embedded credentials');
-            assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+            assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
         });
 
         it('fails when the token request fails for an Azure Artifacts registry and no feedUrl is given', async () => {
@@ -291,7 +275,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
             assert.ok(tr.stdout.indexOf('Mock WIF: verifying registry') <
                 tr.stdout.indexOf('Mock WIF: acquiring credentials'), 'Verification must precede credential acquisition');
             assert.ok(!tr.stdout.includes('Info_SkippingUnverifiedWifRegistry'), 'A verified Azure Artifacts feed must not be skipped');
-            assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+            assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
         });
 
         it('preserves the credential acquisition error when the token request fails for feedUrl', async () => {
@@ -309,7 +293,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
             TestHelpers.assertOutputContains(tr, 'Simulated WIF failure');
             TestHelpers.assertOutputNotContains(tr, 'Error_WifFeedUrlNotVerified');
             TestHelpers.assertOutputNotContains(tr, 'Info_SkippingUnverifiedWifRegistry');
-            assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+            assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
         });
 
         it('writes no credentials when a later registry fails to acquire a token', async () => {
@@ -327,8 +311,8 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
             TestHelpers.assertFailure(tr);
             TestHelpers.assertOutputContains(tr, 'Simulated WIF failure');
             TestHelpers.assertOutputContains(tr, `getFederatedWorkloadIdentityCredentialsForFeed called for ${TestData.wifRegistryUrl}`);
-            assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
-                        assert.strictEqual(fs.readFileSync(npmrcPath, 'utf8'), originalContent);
+            assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
+            assert.strictEqual(fs.readFileSync(npmrcPath, 'utf8'), originalContent);
         });
 
         for (const explicitFeedUrl of [false, true]) {
@@ -352,7 +336,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
                     TestHelpers.assertOutputContains(tr, 'Info_SkippingUnverifiedWifRegistry');
                 }
                 TestHelpers.assertOutputNotContains(tr, 'Mock WIF: acquiring credentials');
-                assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+                assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
             });
         }
 
@@ -369,7 +353,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
             TestHelpers.assertFailure(tr);
             TestHelpers.assertOutputContains(tr, 'Error_WifFeedUrlNotVerified');
             TestHelpers.assertOutputNotContains(tr, 'Mock WIF: acquiring credentials');
-            assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+            assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
             TestHelpers.assertOutputNotContains(tr, TestData.wifToken);
         });
 
@@ -383,7 +367,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
             });
 
             TestHelpers.assertSuccess(tr);
-            assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+            assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
             TestHelpers.assertOutputContains(tr, 'Info_SkippingUnverifiedWifRegistry registry.example.com');
             TestHelpers.assertOutputNotContains(tr, 'Mock WIF: acquiring credentials');
             TestHelpers.assertOutputNotContains(tr, 's3cret');
@@ -401,7 +385,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
             });
 
             TestHelpers.assertSuccess(tr);
-            assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), [
+            assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), [
                 `//pkgs.dev.azure.com/testorg/_packaging/WifFeed/npm/registry/:_authToken=${TestData.wifToken}`
             ]);
         });
@@ -417,7 +401,7 @@ describe('NpmAuthenticate L0 - Workload Identity Federation (WIF)', function () 
             });
 
             TestHelpers.assertSuccess(tr);
-            assert.deepStrictEqual(TestHelpers.getAppendedAuth(tr, npmrcPath), []);
+            assert.deepStrictEqual(TestHelpers.getAppendedAuth(npmrcPath), []);
         });
     });
 
