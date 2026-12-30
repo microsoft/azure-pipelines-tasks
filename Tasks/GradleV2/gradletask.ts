@@ -87,7 +87,11 @@ function isMultiModuleProject(wrapperScript: string): boolean {
     gradleBuild.arg('properties');
     gradleBuild.line(tl.getInput('options', false));
 
-    let data: string = gradleBuild.execSync().stdout;
+    let data: string = gradleBuild.execSync({
+        externalOutput: {
+            source: 'childProcess'
+        }
+    }).stdout;
     if (typeof data !== 'undefined' && data) {
         let regex: RegExp = new RegExp('subprojects: .*');
         let subProjects: RegExpExecArray = regex.exec(data);
@@ -172,6 +176,9 @@ function getExecOptions(): IExecOptions {
     env[accessTokenEnvSetting] = env[accessTokenEnvSettingLegacy] = getSystemAccessToken();
     return <IExecOptions> {
         env: env,
+        externalOutput: {
+            source: 'childProcess'
+        }
     };
 }
 
