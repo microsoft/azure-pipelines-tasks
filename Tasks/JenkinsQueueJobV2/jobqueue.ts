@@ -300,7 +300,7 @@ export class JobQueue {
         const tab: string = '  ';
         const paddingTab: number = 4;
         generateMarkdownContent(this.RootJob, thisQueue.TaskOptions, (markdownContents) => {
-            fs.writeFile(linkMarkdownFile, markdownContents, function callback(err) {
+            const writeCallback = function callback(err) {
                 tl.debug('writeFinalMarkdown().writeFile().callback()');
 
                 if (err) {
@@ -334,7 +334,13 @@ export class JobQueue {
                     }
                     tl.setResult(tl.TaskResult.Failed, message);
                 }
-            });
+            };
+
+            if (path.dirname(path.resolve(linkMarkdownFile)) !== path.resolve(tempDir)) {
+                writeCallback(new Error('Jenkins job link must be inside the temp directory.'));
+            } else {
+                fs.writeFile(linkMarkdownFile, markdownContents, writeCallback);
+            }
         });
     }
 }
