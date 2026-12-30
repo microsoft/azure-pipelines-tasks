@@ -23,6 +23,16 @@ export function createJenkinsConsoleOutputStream(destination: NodeJS.WritableStr
     });
 }
 
+export function validateJenkinsResultsDestination(resultsRoot: string, destinationFolder: string): void {
+    const relative = path.relative(resultsRoot, destinationFolder);
+    const hasAmbiguousWindowsSegment = process.platform === 'win32'
+        && relative.split(path.sep).some(segment => /:|[. ]$/.test(segment));
+    if (!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)
+        || hasAmbiguousWindowsSegment) {
+        throw new Error('Jenkins results destination must be inside the results directory.');
+    }
+}
+
 export class Job {
     public Parent: Job; // if this job is a pipelined job, its parent that started it.
     public Children: Job[] = []; // any pipelined jobs
@@ -361,10 +371,12 @@ export class Job {
                     tl.debug('no results to download');
                     thisJob.stopWork(0, JobState.Done);
                 } else if (response.statusCode == 200) { // successfully found results
-                    const destinationFolder: string = path.join(thisJob.queue.TaskOptions.saveResultsTo, thisJob.Name + '/');
+                    const resultsRoot: string = thisJob.queue.TaskOptions.saveResultsTo;
+                    const destinationFolder: string = path.join(resultsRoot, thisJob.Name + '/');
                     const fileName: string = path.join(destinationFolder, 'team-results.zip');
 
                     try {
+                        validateJenkinsResultsDestination(resultsRoot, destinationFolder);
                         // Create the destination folder if it doesn't exist
                         if (!tl.exist(destinationFolder)) {
                             tl.debugExternalOutput('creating results destination folder: ' + destinationFolder, { source: 'remote' });
@@ -390,6 +402,7 @@ export class Job {
                             });
                     } catch (err) {
                         // don't fail the job if the results can not be downloaded successfully
+                        response.resume();
                         tl.warningExternalOutput(
                             'unable to download results to file: ' + fileName + ' for Jenkins Job: ' + thisJob.ExecutableUrl,
                             { source: 'remote' }
