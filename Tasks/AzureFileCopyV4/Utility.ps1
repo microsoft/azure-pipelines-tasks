@@ -21,8 +21,7 @@ function Get-AzureFileCopySecureAzCopyFeatureFlag
     }
     catch
     {
-        Write-Warning "Failed to read $FeatureName. Secure AzCopy provisioning will remain disabled."
-        return $false
+        throw "Failed to read $FeatureName. Secure AzCopy provisioning cannot continue: $($_.Exception.Message)"
     }
 }
 

@@ -4,8 +4,8 @@ Provides the feature-read and secure AzCopy provisioning boundary for AzureFileC
 
 .DESCRIPTION
 The helper keeps feature-off behavior inert, validates existing AzCopy executables before
-running them, and provisions version-isolated task-owned caches with an
-Administrators/SYSTEM-only ACL under a machine-global lock.
+running them, and provisions version-isolated task-owned caches with stable
+Administrators/SYSTEM/OWNER RIGHTS ACLs under a machine-global lock.
 
 .NOTES
 This exists because the legacy cache inherits writable root-drive permissions and is
@@ -27,23 +27,42 @@ function Get-SecureAzCopyCommandPath
         [Parameter(Mandatory = $true)]
         [string]$DownloadUrl,
 
+        [string]$LegacyPath,
+
         [ValidateRange(1, 3600000)]
         [int]$LockWaitMilliseconds = 600000
     )
 
-    function New-SecureAzCopyDirectorySecurity
+    function New-SecureAzCopyFileSystemSecurity
     {
-        $security = New-Object System.Security.AccessControl.DirectorySecurity
+        param(
+            [switch]$File
+        )
+
+        $security = if ($File)
+        {
+            New-Object System.Security.AccessControl.FileSecurity
+        }
+        else
+        {
+            New-Object System.Security.AccessControl.DirectorySecurity
+        }
         $security.SetAccessRuleProtection($true, $false)
 
         $administratorsSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')
         $systemSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-18')
-        $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-        $security.SetOwner($currentSid)
+        $ownerRightsSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-3-4')
 
         $rights = [System.Security.AccessControl.FileSystemRights]::FullControl
-        $inheritance = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor `
-            [System.Security.AccessControl.InheritanceFlags]::ObjectInherit
+        $inheritance = if ($File)
+        {
+            [System.Security.AccessControl.InheritanceFlags]::None
+        }
+        else
+        {
+            [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor `
+                [System.Security.AccessControl.InheritanceFlags]::ObjectInherit
+        }
         $propagation = [System.Security.AccessControl.PropagationFlags]::None
         $allow = [System.Security.AccessControl.AccessControlType]::Allow
 
@@ -51,13 +70,18 @@ function Get-SecureAzCopyCommandPath
             $administratorsSid, $rights, $inheritance, $propagation, $allow)
         $systemRule = New-Object System.Security.AccessControl.FileSystemAccessRule(
             $systemSid, $rights, $inheritance, $propagation, $allow)
-        $currentIdentityRule = New-Object System.Security.AccessControl.FileSystemAccessRule(
-            $currentSid, $rights, $inheritance, $propagation, $allow)
+        $ownerRightsRule = New-Object System.Security.AccessControl.FileSystemAccessRule(
+            $ownerRightsSid, $rights, $inheritance, $propagation, $allow)
 
         $security.AddAccessRule($administratorRule)
         $security.AddAccessRule($systemRule)
-        $security.AddAccessRule($currentIdentityRule)
+        $security.AddAccessRule($ownerRightsRule)
         return $security
+    }
+
+    function New-SecureAzCopyDirectorySecurity
+    {
+        return New-SecureAzCopyFileSystemSecurity
     }
 
     function Get-FileSystemSecurity
@@ -114,80 +138,89 @@ function Get-SecureAzCopyCommandPath
         throw "Unable to read the filesystem ACL for '$Path'."
     }
 
-    function Set-DirectorySecurity
+    function Set-FileSystemSecurity
     {
         param(
             [Parameter(Mandatory = $true)]
             [string]$Path,
 
             [Parameter(Mandatory = $true)]
-            [System.Security.AccessControl.DirectorySecurity]$Security
+            [System.Security.AccessControl.FileSystemSecurity]$Security
         )
 
-        $extensionType = [AppDomain]::CurrentDomain.GetAssemblies() |
-            ForEach-Object { $_.GetType('System.IO.FileSystemAclExtensions', $false, $false) } |
-            Where-Object { $_ } |
-            Select-Object -First 1
-        if ($extensionType)
+        $nativeSecurity = $Security
+        if ($Security.PSObject.BaseObject -is [System.Security.AccessControl.FileSystemSecurity])
         {
-            $setMethod = $extensionType.GetMethods() |
-                Where-Object {
-                    $_.Name -eq 'SetAccessControl' -and
-                    $_.GetParameters().Count -eq 2 -and
-                    $_.GetParameters()[0].ParameterType -eq [System.IO.DirectoryInfo]
-                } |
-                Select-Object -First 1
-            if ($setMethod)
-            {
-                $directoryInfo = [System.IO.DirectoryInfo](Get-Item -LiteralPath $Path -Force)
-                $nativeSecurity = $Security
-                if ($Security.PSObject.BaseObject -is [System.Security.AccessControl.DirectorySecurity])
-                {
-                    $nativeSecurity = $Security.PSObject.BaseObject
-                }
-                $null = $setMethod.Invoke($null, @($directoryInfo, $nativeSecurity))
-                return
-            }
+            $nativeSecurity = $Security.PSObject.BaseObject
         }
 
-        $directoryInfo = Get-Item -LiteralPath $Path -Force
-        $setMethod = $directoryInfo.GetType().GetMethods() |
+        $persistMethod = $nativeSecurity.GetType().GetMethods(
+            [System.Reflection.BindingFlags]'Instance,NonPublic,Public') |
             Where-Object {
-                $_.Name -eq 'SetAccessControl' -and
-                $_.GetParameters().Count -eq 1
-            } |
-            Select-Object -First 1
-        if ($setMethod)
-        {
-            $nativeSecurity = $Security
-            if ($Security.PSObject.BaseObject -is [System.Security.AccessControl.DirectorySecurity])
-            {
-                $nativeSecurity = $Security.PSObject.BaseObject
-            }
-            $null = $setMethod.Invoke($directoryInfo, @($nativeSecurity))
-            return
-        }
-
-        $setMethod = [System.IO.Directory].GetMethods() |
-            Where-Object {
-                $_.Name -eq 'SetAccessControl' -and
+                $_.Name -eq 'Persist' -and
                 $_.GetParameters().Count -eq 2 -and
                 $_.GetParameters()[0].ParameterType -eq [string] -and
-                $_.GetParameters()[1].ParameterType -eq [System.Security.AccessControl.DirectorySecurity]
+                $_.GetParameters()[1].ParameterType -eq `
+                    [System.Security.AccessControl.AccessControlSections]
             } |
             Select-Object -First 1
-        if ($setMethod)
+        if (-not $persistMethod)
         {
-            $nativeSecurity = $Security
-            if ($Security.PSObject.BaseObject -is [System.Security.AccessControl.DirectorySecurity])
-            {
-                $nativeSecurity = $Security.PSObject.BaseObject
-            }
-            $null = $setMethod.Invoke($null, @($Path, $nativeSecurity))
-            return
+            throw "The runtime cannot persist a DACL-only ACL for '$Path'."
         }
 
-        throw "Unable to set the filesystem ACL for '$Path'."
+        $persistArguments = [object[]]::new(2)
+        $persistArguments[0] = [string]$Path
+        $persistArguments[1] = `
+            [System.Security.AccessControl.AccessControlSections]::Access
+        try
+        {
+            $null = $persistMethod.Invoke($nativeSecurity, $persistArguments)
+        }
+        catch
+        {
+            throw "Failed to persist the restricted DACL for '$Path': $($_.Exception.InnerException.Message)"
+        }
+    }
+
+    function Set-SecureAzCopyFileAcl
+    {
+        param(
+            [Parameter(Mandatory = $true)]
+            [string]$Path,
+
+            [Parameter(Mandatory = $true)]
+            [System.Security.AccessControl.FileSystemSecurity]$Security
+        )
+
+        $existingSecurity = Get-FileSystemSecurity -Path $Path
+        $securityIdentifierType = [System.Security.Principal.SecurityIdentifier]
+        $existingSecurity.SetAccessRuleProtection($true, $false)
+        foreach ($rule in @($existingSecurity.GetAccessRules($true, $true, $securityIdentifierType)))
+        {
+            $existingSecurity.RemoveAccessRuleAll($rule)
+        }
+        foreach ($rule in @($Security.GetAccessRules($true, $false, $securityIdentifierType)))
+        {
+            $existingSecurity.AddAccessRule($rule)
+        }
+        Set-FileSystemSecurity -Path $Path -Security $existingSecurity
+    }
+
+    function Set-SecureAzCopyTreeAcl
+    {
+        param(
+            [Parameter(Mandatory = $true)]
+            [string]$Path
+        )
+
+        $items = @((Get-Item -LiteralPath $Path -Force))
+        $items += @(Get-ChildItem -LiteralPath $Path -Force -Recurse -ErrorAction Stop)
+        foreach ($item in $items)
+        {
+            $security = New-SecureAzCopyFileSystemSecurity -File:(-not $item.PSIsContainer)
+            Set-SecureAzCopyFileAcl -Path $item.FullName -Security $security
+        }
     }
 
     function Test-SecureAzCopyPath
@@ -195,6 +228,8 @@ function Get-SecureAzCopyCommandPath
         param(
             [Parameter(Mandatory = $true)]
             [string]$Path,
+
+            [switch]$IgnoreOwner,
 
             [switch]$AllowCreateEntries
         )
@@ -218,12 +253,13 @@ function Get-SecureAzCopyCommandPath
             $trustedSids = @(
                 'S-1-5-18',
                 'S-1-5-32-544',
+                'S-1-3-4',
                 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
             )
             $currentIdentity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
             $trustedSids += $currentIdentity.User.Value
 
-            if ($trustedSids -notcontains $ownerSid)
+            if (-not $IgnoreOwner -and $trustedSids -notcontains $ownerSid)
             {
                 return $false
             }
@@ -272,10 +308,12 @@ function Get-SecureAzCopyCommandPath
     {
         param(
             [Parameter(Mandatory = $true)]
-            [string]$Path
+            [string]$Path,
+
+            [switch]$IgnoreOwner
         )
 
-        if (-not (Test-SecureAzCopyPath -Path $Path))
+        if (-not (Test-SecureAzCopyPath -Path $Path -IgnoreOwner:$IgnoreOwner))
         {
             return $false
         }
@@ -284,7 +322,9 @@ function Get-SecureAzCopyCommandPath
         $isImmediateParent = $true
         while (-not [string]::IsNullOrWhiteSpace($directory))
         {
-            if (-not (Test-SecureAzCopyPath -Path $directory -AllowCreateEntries:(-not $isImmediateParent)))
+            if (-not (Test-SecureAzCopyPath -Path $directory `
+                -IgnoreOwner:$IgnoreOwner `
+                -AllowCreateEntries:(-not $isImmediateParent)))
             {
                 return $false
             }
@@ -366,23 +406,8 @@ function Get-SecureAzCopyCommandPath
 
         if (-not (Test-Path -LiteralPath $Path))
         {
-            $createWithSecurity = [System.IO.Directory].GetMethods() |
-                Where-Object {
-                    $_.Name -eq 'CreateDirectory' -and
-                    $_.GetParameters().Count -eq 2 -and
-                    $_.GetParameters()[1].ParameterType -eq [System.Security.AccessControl.DirectorySecurity]
-                } |
-                Select-Object -First 1
-
-            if ($createWithSecurity)
-            {
-                $null = $createWithSecurity.Invoke($null, @($Path, $Security))
-            }
-            else
-            {
-                $null = [System.IO.Directory]::CreateDirectory($Path)
-                Set-DirectorySecurity -Path $Path -Security $Security
-            }
+            $null = [System.IO.Directory]::CreateDirectory($Path)
+            Set-SecureAzCopyFileAcl -Path $Path -Security $Security
         }
         else
         {
@@ -398,59 +423,72 @@ function Get-SecureAzCopyCommandPath
                 {
                     [System.IO.File]::Delete($Path)
                 }
-                $createWithSecurity = [System.IO.Directory].GetMethods() |
-                    Where-Object {
-                        $_.Name -eq 'CreateDirectory' -and
-                        $_.GetParameters().Count -eq 2 -and
-                        $_.GetParameters()[1].ParameterType -eq [System.Security.AccessControl.DirectorySecurity]
-                    } |
-                    Select-Object -First 1
-
-                if ($createWithSecurity)
-                {
-                    $null = $createWithSecurity.Invoke($null, @($Path, $Security))
-                }
-                else
-                {
-                    $null = [System.IO.Directory]::CreateDirectory($Path)
-                    Set-DirectorySecurity -Path $Path -Security $Security
-                }
+                $null = [System.IO.Directory]::CreateDirectory($Path)
+                Set-SecureAzCopyFileAcl -Path $Path -Security $Security
             }
             else
             {
-                $existingSecurity = Get-FileSystemSecurity -Path $Path
-                $securityIdentifierType = [System.Security.Principal.SecurityIdentifier]
-                $existingOwner = $existingSecurity.GetOwner($securityIdentifierType).Value
-                $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-                $trustedOwners = @(
-                    'S-1-5-18',
-                    'S-1-5-32-544',
-                    'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464',
-                    $currentSid
-                )
-
-                if ($trustedOwners -notcontains $existingOwner)
-                {
-                    $existingSecurity.SetOwner($Security.GetOwner($securityIdentifierType))
-                }
-
-                $existingSecurity.SetAccessRuleProtection($true, $false)
-                foreach ($rule in @($existingSecurity.GetAccessRules($true, $true, $securityIdentifierType)))
-                {
-                    $existingSecurity.RemoveAccessRuleAll($rule)
-                }
-                foreach ($rule in @($Security.GetAccessRules($true, $false, $securityIdentifierType)))
-                {
-                    $existingSecurity.AddAccessRule($rule)
-                }
-                Set-DirectorySecurity -Path $Path -Security $existingSecurity
+                Set-SecureAzCopyFileAcl -Path $Path -Security $Security
             }
         }
 
-        if (-not (Test-SecureAzCopyPath -Path $Path))
+        if (-not (Test-SecureAzCopyPath -Path $Path -IgnoreOwner))
         {
             throw "Failed to establish a restricted ACL on '$Path'."
         }
+    }
+
+    function Remove-SecureAzCopyLegacySearchPath
+    {
+        param(
+            [string]$Path
+        )
+
+        if ([string]::IsNullOrWhiteSpace($Path))
+        {
+            return
+        }
+
+        function Get-UpdatedPath
+        {
+            param(
+                [string]$Value
+            )
+
+            $entries = if ([string]::IsNullOrEmpty($Value)) { @() } else { @($Value -split ';') }
+            return (@($entries | Where-Object {
+                -not [string]::Equals($_, $Path, [System.StringComparison]::OrdinalIgnoreCase)
+            }) -join ';')
+        }
+
+        $machinePath = [Environment]::GetEnvironmentVariable(
+            'Path',
+            [System.EnvironmentVariableTarget]::Machine)
+        $updatedMachinePath = Get-UpdatedPath -Value $machinePath
+        if (-not [string]::Equals($updatedMachinePath, $machinePath, [System.StringComparison]::Ordinal))
+        {
+            [Environment]::SetEnvironmentVariable(
+                'Path',
+                $updatedMachinePath,
+                [System.EnvironmentVariableTarget]::Machine)
+        }
+
+        $updatedProcessPath = Get-UpdatedPath -Value $env:Path
+        if (-not [string]::Equals($updatedProcessPath, $env:Path, [System.StringComparison]::Ordinal))
+        {
+            $env:Path = $updatedProcessPath
+        }
+    }
+
+    function Complete-SecureAzCopySelection
+    {
+        param(
+            [Parameter(Mandatory = $true)]
+            [psobject]$Selection
+        )
+
+        Remove-SecureAzCopyLegacySearchPath -Path $LegacyPath
+        return $Selection
     }
 
     $lockName = 'Global\AzurePipelines_AzCopyV10_Cache'
@@ -478,22 +516,28 @@ function Get-SecureAzCopyCommandPath
         $managedAzCopyPath = Join-Path -Path $managedAzCopyDirectory -ChildPath 'azcopy.exe'
         $managedZipPath = Join-Path -Path $managedVersionRoot -ChildPath 'AzCopy.zip'
 
-        if ((Test-Path -LiteralPath $CacheRoot) -and
-            -not (Test-SecureAzCopyPath -Path $CacheRoot))
+        if (Test-Path -LiteralPath $CacheRoot)
+        {
+            if (-not (Test-SecureAzCopyPath -Path $CacheRoot -IgnoreOwner))
+            {
+                throw "The secure AzCopy cache root '$CacheRoot' exists with an unsafe ACL."
+            }
+            Set-SecureAzCopyCacheAcl -Path $CacheRoot -Security $cacheSecurity
+        }
+        else
         {
             Set-SecureAzCopyCacheAcl -Path $CacheRoot -Security $cacheSecurity
-            Remove-AzCopyCacheContents -Path $CacheRoot
         }
 
         if ((Test-Path -LiteralPath $managedVersionRoot) -and
-            -not (Test-SecureAzCopyPath -Path $managedVersionRoot))
+            -not (Test-SecureAzCopyPath -Path $managedVersionRoot -IgnoreOwner))
         {
             Set-SecureAzCopyCacheAcl -Path $managedVersionRoot -Security $cacheSecurity
             Remove-AzCopyCacheContents -Path $managedVersionRoot
         }
 
         if ((Test-Path -LiteralPath $managedAzCopyPath -PathType Leaf) -and
-            -not (Test-SecureAzCopyExecutable -Path $managedAzCopyPath))
+            -not (Test-SecureAzCopyExecutable -Path $managedAzCopyPath -IgnoreOwner))
         {
             Set-SecureAzCopyCacheAcl -Path $managedVersionRoot -Security $cacheSecurity
             Remove-AzCopyCacheContents -Path $managedVersionRoot
@@ -501,15 +545,15 @@ function Get-SecureAzCopyCommandPath
 
         $managedVersion = $null
         if ((Test-Path -LiteralPath $managedAzCopyPath -PathType Leaf) -and
-            (Test-SecureAzCopyExecutable -Path $managedAzCopyPath))
+            (Test-SecureAzCopyExecutable -Path $managedAzCopyPath -IgnoreOwner))
         {
             $managedVersion = Get-AzCopyVersionAtPath -Path $managedAzCopyPath
             if ($managedVersion -and $managedVersion -ge $MinimumVersion)
             {
-                return [pscustomobject]@{
+                return Complete-SecureAzCopySelection -Selection ([pscustomobject]@{
                     Path = $managedAzCopyPath
                     Source = 'ManagedCache'
-                }
+                })
             }
         }
 
@@ -543,10 +587,10 @@ function Get-SecureAzCopyCommandPath
             $candidateVersion = Get-AzCopyVersionAtPath -Path $candidateFullPath
             if ($candidateVersion -and $candidateVersion -ge $MinimumVersion)
             {
-                return [pscustomobject]@{
+                return Complete-SecureAzCopySelection -Selection ([pscustomobject]@{
                     Path = $candidateFullPath
                     Source = 'TrustedPath'
-                }
+                })
             }
         }
 
@@ -570,7 +614,7 @@ function Get-SecureAzCopyCommandPath
         }
         [System.IO.Compression.ZipFile]::ExtractToDirectory($managedZipPath, $managedVersionRoot)
 
-        if (-not (Test-SecureAzCopyExecutable -Path $managedAzCopyPath))
+        if (-not (Test-SecureAzCopyExecutable -Path $managedAzCopyPath -IgnoreOwner))
         {
             throw "The downloaded AzCopy executable is not protected by a restricted ACL."
         }
@@ -581,10 +625,12 @@ function Get-SecureAzCopyCommandPath
             throw "The downloaded AzCopy version '$downloadedVersion' is older than the required version '$MinimumVersion'."
         }
 
-        return [pscustomobject]@{
+        Set-SecureAzCopyTreeAcl -Path $managedVersionRoot
+
+        return Complete-SecureAzCopySelection -Selection ([pscustomobject]@{
             Path = $managedAzCopyPath
             Source = 'ManagedCache'
-        }
+        })
     }
     finally
     {

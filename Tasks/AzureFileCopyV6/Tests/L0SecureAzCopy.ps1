@@ -68,14 +68,14 @@ function New-TestAzCopyExecutable
     }
 }
 
-function Get-TestDirectorySecurity
+function Get-TestFileSystemSecurity
 {
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path
     )
 
-    $directoryInfo = New-Object System.IO.DirectoryInfo($Path)
+    $item = Get-Item -LiteralPath $Path -Force
     $extensionType = [AppDomain]::CurrentDomain.GetAssemblies() |
         ForEach-Object { $_.GetType('System.IO.FileSystemAclExtensions', $false, $false) } |
         Where-Object { $_ } |
@@ -86,16 +86,16 @@ function Get-TestDirectorySecurity
             Where-Object {
                 $_.Name -eq 'GetAccessControl' -and
                 $_.GetParameters().Count -eq 1 -and
-                $_.GetParameters()[0].ParameterType -eq [System.IO.DirectoryInfo]
+                $_.GetParameters()[0].ParameterType -eq $item.GetType()
             } |
             Select-Object -First 1
         if ($getMethod)
         {
-            return $getMethod.Invoke($null, @($directoryInfo))
+            return $getMethod.Invoke($null, @($item))
         }
     }
 
-    $getMethod = $directoryInfo.GetType().GetMethods() |
+    $getMethod = $item.GetType().GetMethods() |
         Where-Object {
             $_.Name -eq 'GetAccessControl' -and
             $_.GetParameters().Count -eq 0
@@ -103,15 +103,19 @@ function Get-TestDirectorySecurity
         Select-Object -First 1
     if ($getMethod)
     {
-        return $getMethod.Invoke($directoryInfo, @())
+        return $getMethod.Invoke($item, @())
     }
 
-    throw "Unable to read the test directory ACL for '$Path'."
+    throw "Unable to read the test filesystem ACL for '$Path'."
 }
 
 $tempRoot = Join-Path $env:TEMP ('afc-secure-l0-' + [guid]::NewGuid().ToString('N'))
 $savedPath = $env:Path
 $savedSystemDrive = $env:SystemDrive
+$savedProgramFiles = $env:ProgramFiles
+$savedMachinePath = [Environment]::GetEnvironmentVariable(
+    'Path',
+    [System.EnvironmentVariableTarget]::Machine)
 $savedCapture = [Environment]::GetEnvironmentVariable('AFC_SECURE_TEST_CAPTURE')
 $savedMarker = [Environment]::GetEnvironmentVariable('AFC_SECURE_TEST_ANY_MARKER')
 $savedHostType = [Environment]::GetEnvironmentVariable('SYSTEM_HOSTTYPE')
@@ -160,10 +164,18 @@ try
     }
     $global:secureFeatureThrows = $true
     $global:secureModuleImports = 0
-    Assert-AreEqual $false `
-        (Initialize-AzureFileCopySecureAzCopy -TaskRoot (Join-Path $PSScriptRoot '..') `
-            -FeatureName 'AzureFileCopyV6.EnableSecureAzCopyProvisioning') `
-        'A feature-read failure must remain fail-safe and disabled.'
+    $featureReadError = ''
+    try
+    {
+        $null = Initialize-AzureFileCopySecureAzCopy -TaskRoot (Join-Path $PSScriptRoot '..') `
+            -FeatureName 'AzureFileCopyV6.EnableSecureAzCopyProvisioning'
+    }
+    catch
+    {
+        $featureReadError = $_.Exception.Message
+    }
+    Assert-AreEqual $true $featureReadError.Contains('Secure AzCopy provisioning cannot continue') `
+        'A feature-read failure must stop before legacy or secure VM copy execution.'
     Assert-AreEqual 0 $global:secureModuleImports 'A failed feature read must not import the secure module.'
     $global:secureFeatureThrows = $false
     $entryPoint = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\AzureFileCopy.ps1') -Raw
@@ -179,16 +191,58 @@ try
     $packageUri = (New-Object System.Uri($packageZip)).AbsoluteUri
 
     $trustedCacheRoot = Join-Path $tempRoot 'trusted-cache'
-    $trustedSelection = Get-SecureAzCopyCommandPath -CacheRoot $trustedCacheRoot `
-        -MinimumVersion ([version]'10.25.1') -DownloadUrl $packageUri
+    $originalPath = $env:Path
+    $env:Path = ''
+    try
+    {
+        $trustedSelection = Get-SecureAzCopyCommandPath -CacheRoot $trustedCacheRoot `
+            -MinimumVersion ([version]'10.25.1') -DownloadUrl $packageUri
+    }
+    finally
+    {
+        $env:Path = $originalPath
+    }
     Assert-AreEqual 'ManagedCache' $trustedSelection.Source 'A missing cache must be provisioned from the existing download source.'
+    $cacheOwnerBeforeReuse = (Get-TestFileSystemSecurity -Path $trustedCacheRoot).
+        GetOwner([System.Security.Principal.SecurityIdentifier]).Value
 
     $cachedSelection = Get-SecureAzCopyCommandPath -CacheRoot $trustedCacheRoot `
         -MinimumVersion ([version]'10.25.1') -DownloadUrl 'file:///C:/missing-azcopy.zip'
     Assert-AreEqual $trustedSelection.Path $cachedSelection.Path 'A restricted valid cache must be reusable without download.'
+    $cacheOwnerAfterReuse = (Get-TestFileSystemSecurity -Path $trustedCacheRoot).
+        GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+    Assert-AreEqual $cacheOwnerBeforeReuse $cacheOwnerAfterReuse `
+        'Cache reuse must preserve the existing owner and mutate only the DACL.'
+
+    $securityIdentifierType = [System.Security.Principal.SecurityIdentifier]
+    $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $rootSecurity = Get-TestFileSystemSecurity -Path $trustedCacheRoot
+    $rootAllowedSids = @($rootSecurity.Access | Where-Object {
+        $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+    } | ForEach-Object {
+        $_.IdentityReference.Translate($securityIdentifierType).Value
+    } | Sort-Object)
+    Assert-AreEqual 'S-1-3-4,S-1-5-18,S-1-5-32-544' ($rootAllowedSids -join ',') `
+        'The managed cache root must grant access only to stable system principals.'
+    $rootCurrentRules = @($rootSecurity.Access | Where-Object {
+        $_.IdentityReference.Translate($securityIdentifierType).Value -eq $currentSid
+    })
+    Assert-AreEqual 0 $rootCurrentRules.Count 'The managed cache root must not grant a creator-specific ACE.'
+    $executableSecurity = Get-TestFileSystemSecurity -Path $trustedSelection.Path
+    $executableAllowedSids = @($executableSecurity.Access | Where-Object {
+        $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+    } | ForEach-Object {
+        $_.IdentityReference.Translate($securityIdentifierType).Value
+    } | Sort-Object)
+    Assert-AreEqual 'S-1-3-4,S-1-5-18,S-1-5-32-544' ($executableAllowedSids -join ',') `
+        'The managed executable must grant access only to stable system principals.'
+    $executableCurrentRules = @($executableSecurity.Access | Where-Object {
+        $_.IdentityReference.Translate($securityIdentifierType).Value -eq $currentSid
+    })
+    Assert-AreEqual 0 $executableCurrentRules.Count `
+        'Managed executables must not grant a creator-specific ACE.'
 
     $mixedCacheRoot = Join-Path $tempRoot 'mixed-version-cache'
-    $originalPath = $env:Path
     $env:Path = ''
     try
     {
@@ -207,6 +261,9 @@ try
     Assert-AreEqual $true $v4Selection.Path.Contains('\10.8.0\') 'V4 cache entries must be version-isolated.'
     Assert-AreEqual $true $v6Selection.Path.Contains('\10.25.1\') 'V6 cache entries must be version-isolated.'
 
+    $lockTimeoutCacheRoot = Join-Path $tempRoot 'lock-timeout-cache'
+    Assert-AreEqual $false (Test-Path -LiteralPath $lockTimeoutCacheRoot) `
+        'The pre-lock test must start without a cache root or lock-file location.'
     $cacheMutex = New-Object -TypeName System.Threading.Mutex `
         -ArgumentList @($false, 'Global\AzurePipelines_AzCopyV10_Cache')
     $cacheMutexTaken = $false
@@ -223,13 +280,15 @@ try
                 -DownloadUrl $DownloadUrl `
                 -LockWaitMilliseconds 100
         } -ArgumentList (Join-Path $PSScriptRoot '..\..\Common\AzureFileCopyRemoteJob\SecureAzCopy.ps1'), `
-            (Join-Path $tempRoot 'lock-timeout-cache'), $packageUri
+            $lockTimeoutCacheRoot, $packageUri
         $null = Wait-Job -Job $lockJob -Timeout 10
         $lockReason = $lockJob.ChildJobs[0].JobStateInfo.Reason
         Assert-AreEqual ([System.Management.Automation.JobState]::Failed) $lockJob.State `
             'A concurrent provisioner must fail explicitly when the cache lock cannot be acquired.'
         Assert-AreEqual $true $lockReason.Message.Contains('Timed out waiting for the secure AzCopy cache lock') `
             'The cache lock timeout must be observable.'
+        Assert-AreEqual $false (Test-Path -LiteralPath $lockTimeoutCacheRoot) `
+            'The global mutex must serialize provisioning before an in-cache lock file could exist.'
     }
     finally
     {
@@ -244,16 +303,26 @@ try
         $cacheMutex.Dispose()
     }
 
-    & icacls.exe $trustedCacheRoot /grant '*S-1-5-11:(OI)(CI)M' | Out-Null
+    $unsafeCacheRoot = Join-Path $tempRoot 'unsafe-existing-cache'
+    $unsafeMarker = Join-Path $unsafeCacheRoot 'keep.txt'
+    New-Item -ItemType Directory -Force -Path $unsafeCacheRoot | Out-Null
+    'unchanged' | Set-Content -LiteralPath $unsafeMarker
+    & icacls.exe $unsafeCacheRoot /grant '*S-1-5-11:(OI)(CI)M' | Out-Null
     Assert-AreEqual 0 $LASTEXITCODE 'The test must be able to create a writable cache ACL.'
-    $repairedSelection = Get-SecureAzCopyCommandPath -CacheRoot $trustedCacheRoot `
-        -MinimumVersion ([version]'10.25.1') -DownloadUrl $packageUri
-    Assert-AreEqual $trustedSelection.Path $repairedSelection.Path 'An unsafe existing cache must be repaired in place.'
-    $unsafeRules = (Get-TestDirectorySecurity $trustedCacheRoot).Access | Where-Object {
-        $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-11' -and
-        $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+    $unsafeRootError = ''
+    try
+    {
+        $null = Get-SecureAzCopyCommandPath -CacheRoot $unsafeCacheRoot `
+            -MinimumVersion ([version]'10.25.1') -DownloadUrl $packageUri
     }
-    Assert-AreEqual 0 @($unsafeRules).Count 'Authenticated Users must not retain write access after repair.'
+    catch
+    {
+        $unsafeRootError = $_.Exception.Message
+    }
+    Assert-AreEqual $true $unsafeRootError.Contains('exists with an unsafe ACL') `
+        'An unsafe existing cache root must fail before adoption or cleanup.'
+    Assert-AreEqual $true (Test-Path -LiteralPath $unsafeMarker -PathType Leaf) `
+        'Failing closed must not traverse or remove content owned before the protected cache exists.'
 
     $junctionPackageRoot = Join-Path $tempRoot 'junction-package'
     $junctionPackageAzCopy = Join-Path $junctionPackageRoot 'AzCopy'
@@ -277,6 +346,8 @@ try
     Assert-AreEqual 0 $LASTEXITCODE 'The test must be able to make the untrusted PATH candidate writable.'
 
     $remoteSystemDrive = Join-Path $tempRoot 'remote-system-drive'
+    $remoteProgramFiles = Join-Path $tempRoot 'remote-program-files'
+    New-Item -ItemType Directory -Force -Path $remoteProgramFiles | Out-Null
     $legacyAzCopyDirectory = Join-Path $remoteSystemDrive 'ADO_AzCopyV10\AzCopy'
     New-Item -ItemType Directory -Force -Path $legacyAzCopyDirectory | Out-Null
     New-TestAzCopyExecutable -OutputPath (Join-Path $legacyAzCopyDirectory 'azcopy.exe') `
@@ -285,10 +356,10 @@ try
     Assert-AreEqual 0 $LASTEXITCODE 'The test must be able to model the legacy writable cache.'
 
     $trustedExecutableDirectory = Split-Path -Path $trustedSelection.Path -Parent
-    $env:Path = "$legacyAzCopyDirectory;$junctionPath;$untrustedDirectory;$trustedExecutableDirectory;$savedPath"
     $anyInvocationMarker = Join-Path $tempRoot 'untrusted-executed.txt'
     $env:AFC_SECURE_TEST_ANY_MARKER = $anyInvocationMarker
     $env:SystemDrive = $remoteSystemDrive
+    $env:ProgramFiles = $remoteProgramFiles
     $capturePath = Join-Path $tempRoot 'azcopy-argv.txt'
     $env:AFC_SECURE_TEST_CAPTURE = $capturePath
 
@@ -330,11 +401,14 @@ try
         @{ Source = $false; Sanitizer = $false; Rollback = $true }
     ))
     {
+        $env:Path = "$legacyAzCopyDirectory;$junctionPath;$untrustedDirectory;$trustedExecutableDirectory;$savedPath"
         $job = Get-SecureRemoteJob -UseSourcePathHardening $scenario.Source `
             -UseSanitizer $scenario.Sanitizer -UseTargetPathRollback $scenario.Rollback
         Assert-AreEqual $true ($job.scriptArguments.Contains('-useSecureAzCopy')) 'The secure switch must cross the remote boundary.'
         Assert-AreEqual $false ($job.inlineScript.Contains('# Get-SecureAzCopyCommandPath-Placeholder')) 'The secure helper must be inlined.'
         Assert-AreEqual $true ($job.inlineScript.Contains('ADO_AzCopyV10_Secure')) 'Secure provisioning must not use the shared legacy cache.'
+        Assert-AreEqual $true ($job.inlineScript.Contains('$env:ProgramFiles')) 'The remote cache must be rooted under Program Files.'
+        Assert-AreEqual $false ($job.inlineScript.Contains('Set-SecureAzCopySearchPath')) 'The remote cache path must not be added to PATH.'
 
         $remoteJobScriptBlock = [scriptblock]::Create($job.inlineScript)
         Invoke-Expression "& `$remoteJobScriptBlock $($job.scriptArguments.Trim())"
@@ -349,7 +423,59 @@ try
             'Secure provisioning must not delete an in-use legacy cache entry.'
         Assert-AreEqual $false (($env:Path -split ';') -contains $legacyAzCopyDirectory) `
             'Secure mode must remove the legacy cache directory from the process PATH.'
+        Assert-AreEqual $savedMachinePath `
+            ([Environment]::GetEnvironmentVariable(
+                'Path',
+                [System.EnvironmentVariableTarget]::Machine)) `
+            'Secure mode must remove only the legacy cache entry from machine PATH.'
     }
+
+    $env:Path = "$legacyAzCopyDirectory;$junctionPath;$untrustedDirectory"
+    $managedJob = Get-SecureRemoteJob -UseSourcePathHardening $false `
+        -UseSanitizer $false -UseTargetPathRollback $false
+    $managedScriptBlock = [scriptblock]::Create($managedJob.inlineScript)
+    Invoke-Expression "& `$managedScriptBlock $($managedJob.scriptArguments.Trim())"
+    $managedExecutablePath = Join-Path $remoteProgramFiles `
+        'ADO_AzCopyV10_Secure\10.25.1\AzCopy\azcopy.exe'
+    Assert-AreEqual $true (Test-Path -LiteralPath $managedExecutablePath -PathType Leaf) `
+        'A secure cache miss must provision under the protected Program Files parent.'
+    $managedDirectory = Split-Path -Path $managedExecutablePath -Parent
+    Assert-AreEqual $false (($env:Path -split ';') -contains $managedDirectory) `
+        'Managed-cache provisioning must not prepend its executable directory to process PATH.'
+    $managedMachinePath = [Environment]::GetEnvironmentVariable(
+        'Path',
+        [System.EnvironmentVariableTarget]::Machine)
+    Assert-AreEqual $savedMachinePath $managedMachinePath `
+        'Managed-cache provisioning must not prepend its executable directory to machine PATH.'
+    $managedRootSecurity = Get-TestFileSystemSecurity -Path (
+        Join-Path $remoteProgramFiles 'ADO_AzCopyV10_Secure')
+    $managedRootAllowedSids = @($managedRootSecurity.Access | Where-Object {
+        $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+    } | ForEach-Object {
+        $_.IdentityReference.Translate($securityIdentifierType).Value
+    } | Sort-Object)
+    Assert-AreEqual 'S-1-3-4,S-1-5-18,S-1-5-32-544' ($managedRootAllowedSids -join ',') `
+        'The remote managed cache must grant access only to stable system principals.'
+    $managedRootCurrentRules = @($managedRootSecurity.Access | Where-Object {
+        $_.IdentityReference.Translate($securityIdentifierType).Value -eq $currentSid
+    })
+    Assert-AreEqual 0 $managedRootCurrentRules.Count `
+        'The remote managed cache must not grant a creator-specific ACE.'
+    $managedExecutableSecurity = Get-TestFileSystemSecurity -Path $managedExecutablePath
+    $managedExecutableAllowedSids = @($managedExecutableSecurity.Access | Where-Object {
+        $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+    } | ForEach-Object {
+        $_.IdentityReference.Translate($securityIdentifierType).Value
+    } | Sort-Object)
+    Assert-AreEqual 'S-1-3-4,S-1-5-18,S-1-5-32-544' ($managedExecutableAllowedSids -join ',') `
+        'The remote managed executable must grant access only to stable system principals.'
+    $managedExecutableCurrentRules = @($managedExecutableSecurity.Access | Where-Object {
+        $_.IdentityReference.Translate($securityIdentifierType).Value -eq $currentSid
+    })
+    Assert-AreEqual 0 $managedExecutableCurrentRules.Count `
+        'The remote managed executable must not grant a creator-specific ACE.'
+    Assert-AreEqual $false (Test-Path -LiteralPath $anyInvocationMarker) `
+        'Managed-cache selection must not execute an untrusted PATH candidate.'
 
     [Environment]::SetEnvironmentVariable('SYSTEM_HOSTTYPE', 'build')
     [Environment]::SetEnvironmentVariable('SYSTEM_JOBID', 'job-test')
@@ -368,6 +494,20 @@ finally
 {
     $env:Path = $savedPath
     $env:SystemDrive = $savedSystemDrive
+    $env:ProgramFiles = $savedProgramFiles
+    $currentMachinePath = [Environment]::GetEnvironmentVariable(
+        'Path',
+        [System.EnvironmentVariableTarget]::Machine)
+    if (-not [string]::Equals(
+        $currentMachinePath,
+        $savedMachinePath,
+        [System.StringComparison]::Ordinal))
+    {
+        [Environment]::SetEnvironmentVariable(
+            'Path',
+            $savedMachinePath,
+            [System.EnvironmentVariableTarget]::Machine)
+    }
     [Environment]::SetEnvironmentVariable('AFC_SECURE_TEST_CAPTURE', $savedCapture)
     [Environment]::SetEnvironmentVariable('AFC_SECURE_TEST_ANY_MARKER', $savedMarker)
     [Environment]::SetEnvironmentVariable('SYSTEM_HOSTTYPE', $savedHostType)

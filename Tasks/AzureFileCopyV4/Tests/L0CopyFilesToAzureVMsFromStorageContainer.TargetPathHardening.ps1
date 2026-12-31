@@ -15,7 +15,13 @@ Register-Mock Copy-FilesParallellyToAzureVMs { $global:capturedRemoteArgs = $arg
 Register-Mock Get-VstsPipelineFeature { return $global:targetPathRollback } -ParametersEvaluator {
     $FeatureName -eq 'AzureFileCopy.DisableTargetPathHardening'
 }
-Register-Mock Get-VstsPipelineFeature { return $global:secureAzCopyFeature } -ParametersEvaluator {
+Register-Mock Get-VstsPipelineFeature {
+    if ($global:secureAzCopyFeatureThrows)
+    {
+        throw 'synthetic feature-read failure'
+    }
+    return $global:secureAzCopyFeature
+} -ParametersEvaluator {
     $FeatureName -eq 'AzureFileCopy.EnableSecureAzCopyProvisioning'
 }
 Register-Mock Import-Module { $global:secureModuleImports += 1 }
@@ -223,16 +229,35 @@ try
     Assert-AreEqual $false ($secureJob.inlineScript.Contains('# Get-SecureAzCopyCommandPath-Placeholder')) 'Secure provisioning helper must be inlined.'
     Assert-AreEqual $true ($secureJob.inlineScript.Contains('New-SecureAzCopyDirectorySecurity')) 'Inlined helper must contain the ACL implementation.'
     Assert-AreEqual $true ($secureJob.inlineScript.Contains('ADO_AzCopyV10_Secure')) 'Secure provisioning must use an isolated cache root.'
+    Assert-AreEqual $true ($secureJob.inlineScript.Contains('$env:ProgramFiles')) 'Secure provisioning must use a protected parent directory.'
+    Assert-AreEqual $false ($secureJob.inlineScript.Contains('Set-SecureAzCopySearchPath')) 'Secure provisioning must not prepend a managed cache to PATH.'
 
     foreach ($featureValue in @($null, $false, $true))
     {
         $global:secureAzCopyFeature = $featureValue
+        $global:secureAzCopyFeatureThrows = $false
         $global:secureModuleImports = 0
         $enabled = Initialize-AzureFileCopySecureAzCopy -TaskRoot (Join-Path $PSScriptRoot '..') `
             -FeatureName 'AzureFileCopy.EnableSecureAzCopyProvisioning'
         Assert-AreEqual ([bool]($featureValue -eq $true)) $enabled 'Entry-point feature wiring must preserve Undefined/false/true.'
         Assert-AreEqual ([int]($featureValue -eq $true)) $global:secureModuleImports 'The secure module must be imported only when enabled.'
     }
+    $global:secureAzCopyFeatureThrows = $true
+    $global:secureModuleImports = 0
+    $featureReadError = ''
+    try
+    {
+        $null = Initialize-AzureFileCopySecureAzCopy -TaskRoot (Join-Path $PSScriptRoot '..') `
+            -FeatureName 'AzureFileCopy.EnableSecureAzCopyProvisioning'
+    }
+    catch
+    {
+        $featureReadError = $_.Exception.Message
+    }
+    Assert-AreEqual $true $featureReadError.Contains('Secure AzCopy provisioning cannot continue') `
+        'A feature-read failure must stop before legacy or secure VM copy execution.'
+    Assert-AreEqual 0 $global:secureModuleImports 'A failed feature read must not import the secure module.'
+    $global:secureAzCopyFeatureThrows = $false
     $entryPoint = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\AzureFileCopy.ps1') -Raw
     Assert-AreEqual $true $entryPoint.Contains("'AzureFileCopy.EnableSecureAzCopyProvisioning'") 'Entry point must use the V4/V5 shared feature name.'
 }
@@ -243,5 +268,5 @@ finally
     Unregister-Mock Import-Module
     Remove-Item function:global:New-Item
     Remove-Item function:global:azcopy
-    Remove-Variable targetPathRollback, secureAzCopyFeature, secureModuleImports, capturedRemoteArgs, capturedAzCopyArgs, injectionOccurred, boundValues, boundFlags -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable targetPathRollback, secureAzCopyFeature, secureAzCopyFeatureThrows, secureModuleImports, capturedRemoteArgs, capturedAzCopyArgs, injectionOccurred, boundValues, boundFlags -Scope Global -ErrorAction SilentlyContinue
 }

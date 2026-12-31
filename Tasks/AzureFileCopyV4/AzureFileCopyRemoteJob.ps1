@@ -35,46 +35,6 @@ $AzureFileCopyRemoteJob = {
         # Get-SecureAzCopyCommandPath-Placeholder
     }
 
-    function Set-SecureAzCopySearchPath
-    {
-        param(
-            [string]$LegacyPath,
-            [string]$ManagedPath
-        )
-
-        function Get-UpdatedPath
-        {
-            param(
-                [string]$Path
-            )
-
-            $entries = if ([string]::IsNullOrEmpty($Path)) { @() } else { @($Path -split ';') }
-            $entries = @($entries | Where-Object {
-                -not [string]::Equals($_, $LegacyPath, [System.StringComparison]::OrdinalIgnoreCase) -and
-                ([string]::IsNullOrEmpty($ManagedPath) -or
-                    -not [string]::Equals($_, $ManagedPath, [System.StringComparison]::OrdinalIgnoreCase))
-            })
-            if (-not [string]::IsNullOrEmpty($ManagedPath))
-            {
-                $entries = @($ManagedPath) + $entries
-            }
-            return $entries -join ';'
-        }
-
-        $machinePath = [Environment]::GetEnvironmentVariable("Path", [System.EnvironmentVariableTarget]::Machine)
-        $updatedMachinePath = Get-UpdatedPath -Path $machinePath
-        if (-not [string]::Equals($updatedMachinePath, $machinePath, [System.StringComparison]::Ordinal))
-        {
-            [Environment]::SetEnvironmentVariable("Path", $updatedMachinePath, [System.EnvironmentVariableTarget]::Machine)
-        }
-
-        $updatedProcessPath = Get-UpdatedPath -Path $env:Path
-        if (-not [string]::Equals($updatedProcessPath, $env:Path, [System.StringComparison]::Ordinal))
-        {
-            $env:Path = $updatedProcessPath
-        }
-    }
-
     # Expand only environment references, once; their values are never evaluated as PowerShell.
     function Expand-EnvironmentReferences
     {
@@ -108,19 +68,13 @@ $AzureFileCopyRemoteJob = {
             try
             {
                 $legacyAzCopyFolderPath = Join-Path -Path $env:systemdrive -ChildPath "ADO_AzCopyV10"
-                $azCopyFolderPath = Join-Path -Path $env:systemdrive -ChildPath "ADO_AzCopyV10_Secure"
+                $legacyAzCopyExecutablePath = Join-Path -Path $legacyAzCopyFolderPath -ChildPath 'AzCopy'
+                $azCopyFolderPath = Join-Path -Path $env:ProgramFiles -ChildPath "ADO_AzCopyV10_Secure"
                 $azCopySelection = Get-SecureAzCopyCommandPath -CacheRoot $azCopyFolderPath `
                     -MinimumVersion ([version]"10.8.0") `
-                    -DownloadUrl 'https://vstsagenttools.blob.core.windows.net/tools/azcopy/10.8/AzCopy.zip'
+                    -DownloadUrl 'https://vstsagenttools.blob.core.windows.net/tools/azcopy/10.8/AzCopy.zip' `
+                    -LegacyPath $legacyAzCopyExecutablePath
                 $azCopyExecutablePath = $azCopySelection.Path
-                $managedAzCopyFolderPath = if ($azCopySelection.Source -eq 'ManagedCache') {
-                    Split-Path -Path $azCopyExecutablePath -Parent
-                } else {
-                    $null
-                }
-                Set-SecureAzCopySearchPath `
-                    -LegacyPath (Join-Path -Path $legacyAzCopyFolderPath -ChildPath 'AzCopy') `
-                    -ManagedPath $managedAzCopyFolderPath
             }
             catch
             {
