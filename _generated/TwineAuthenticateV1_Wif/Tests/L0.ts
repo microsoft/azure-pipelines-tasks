@@ -5,5 +5,6 @@ import './L0.Authentication';
 import './L0.TokenHandling';
 import './L0.ErrorHandling';
 import './L0.Telemetry';
+import './L0.Utilities';
 import './L0.WIF';
 import './L0.URLValidation';
