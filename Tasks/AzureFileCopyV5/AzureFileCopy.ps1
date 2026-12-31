@@ -105,6 +105,12 @@ Import-Module $PSScriptRoot\ps_modules\TelemetryHelper
 $useSanitizerCall = Get-SanitizerCallStatus
 $useSanitizerActivate = Get-SanitizerActivateStatus
 $useSourcePathHardening = Get-SourcePathHardeningFeatureFlag
+$useSecureAzCopy = $false
+if ($destination -ne "AzureBlob")
+{
+    $useSecureAzCopy = Initialize-AzureFileCopySecureAzCopy -TaskRoot $PSScriptRoot `
+        -FeatureName 'AzureFileCopy.EnableSecureAzCopyProvisioning'
+}
 
 if ($useSanitizerCall) {
     $sanitizedArgumentsForBlobCopy = Protect-ScriptArguments -InputArgs $additionalArgumentsForBlobCopy -TaskName "AzureFileCopyV5"
@@ -298,13 +304,24 @@ if ($useSanitizerActivate) {
                                                 -fileCopyJobScript $AzureFileCopyRemoteJob `
                                                 -enableDetailedLogging $enableDetailedLogging `
                                                 -useSanitizerActivate $useSanitizerActivate `
-                                                -useSourcePathHardening $useSourcePathHardening
+                                                -useSourcePathHardening $useSourcePathHardening `
+                                                -useSecureAzCopy $useSecureAzCopy
+
+        if ($useSecureAzCopy)
+        {
+            Publish-SecureAzCopyTelemetry -TaskRoot $PSScriptRoot -Outcome 'Succeeded' -InspectionComplete $true
+        }
 
         Write-Output (ConvertTo-SafeConsoleText -Text (Get-VstsLocString -Key "AFC_CopySuccessful" -ArgumentList $sourcePath, $environmentName))
     }
     catch
     {
         Write-Verbose $_.Exception.ToString()
+
+        if ($useSecureAzCopy)
+        {
+            Publish-SecureAzCopyTelemetry -TaskRoot $PSScriptRoot -Outcome 'Failed' -InspectionComplete $false
+        }
 
         Write-Telemetry "Task_InternalError" "CopyingToAzureVMFailed"
         throw

@@ -7,7 +7,8 @@ $AzureFileCopyRemoteJob = {
         [switch]$EnableDetailedLogging,
         [switch]$useSanitizerActivate,
         [switch]$useSourcePathHardening,
-        [switch]$disableTargetPathHardening
+        [switch]$disableTargetPathHardening,
+        [switch]$useSecureAzCopy
     )
 
     function Write-DetailLogs
@@ -26,6 +27,11 @@ $AzureFileCopyRemoteJob = {
     function Split-AdditionalArguments
     {
         # Split-AdditionalArguments-Placeholder
+    }
+
+    function Get-SecureAzCopyCommandPath
+    {
+        # Get-SecureAzCopyCommandPath-Placeholder
     }
 
     # Replaces only $env:NAME and ${env:NAME} with the value of that environment variable (an unset
@@ -47,9 +53,6 @@ $AzureFileCopyRemoteJob = {
 
         $useDefaultArguments = ($additionalArguments -eq "")
 
-        # Argument to check whether azcopy.exe needs to be downloaded on VM or it is already present on VM
-        $shouldDownload = $false
-
         if($CleanTargetBeforeCopy)
         {
             if (Test-Path $targetPath -PathType Container)
@@ -63,49 +66,75 @@ $AzureFileCopyRemoteJob = {
             }
         }
 
-        try
-        {
-            $azCopyVersionCommand = azcopy --version
-            $azCopyVersion = $azCopyVersionCommand.split(' ')[2]
-            if([version]$azCopyVersion -lt [version]"10.25.1")
-            {
-                $shouldDownload = $true
-            }
-        }
-        catch
-        {
-            $shouldDownload = $true
-        }
-        
-        if($shouldDownload)
+        $azCopyExecutablePath = $null
+        if ($useSecureAzCopy)
         {
             try
             {
-                $azCopyFolderName = "ADO_AzCopyV10"
-                $azCopyFolderPath = Join-Path -Path $env:systemdrive -ChildPath $azCopyFolderName
-
-                New-Item -ItemType Directory -Force -Path $azCopyFolderPath
-                $azCopyZipPath = Join-Path -Path $azCopyFolderPath -ChildPath "AzCopy.zip"
-
-                # Downloading AzCopy from URL and copying it in $azcopyZipPath
-                $webclient = New-Object System.Net.WebClient
-                $webclient.DownloadFile('https://vstsagenttools.blob.core.windows.net/tools/azcopy/10.25.1/AzCopy.zip',$azCopyZipPath)
-
-                #Unzipping the azcopy zip to $azcopyFolderPath
-                Expand-Archive $azCopyZipPath -DestinationPath $azCopyFolderPath -Force
-
-                $azCopyFolderEnvPath = Join-Path -Path $azCopyFolderPath -ChildPath "AzCopy"
-
-                #setting path at machine level so that when user again do copy on VM, there is no need to download the azcopy.exe again
-                [Environment]::SetEnvironmentVariable("Path", $azCopyFolderEnvPath + ';' + $env:Path, [System.EnvironmentVariableTarget]::Machine)
-
-                #setting $env:Path at user level to include azcopy.exe path as the above command used do set the path at machine level and not at user level
-                $env:Path = $azCopyFolderEnvPath + ';' + $env:Path
+                $legacyAzCopyFolderPath = Join-Path -Path $env:systemdrive -ChildPath "ADO_AzCopyV10"
+                $legacyAzCopyExecutablePath = Join-Path -Path $legacyAzCopyFolderPath -ChildPath 'AzCopy'
+                $azCopyFolderPath = Join-Path -Path $env:ProgramFiles -ChildPath "ADO_AzCopyV10_Secure"
+                $azCopySelection = Get-SecureAzCopyCommandPath -CacheRoot $azCopyFolderPath `
+                    -MinimumVersion ([version]"10.25.1") `
+                    -DownloadUrl 'https://vstsagenttools.blob.core.windows.net/tools/azcopy/10.25.1/AzCopy.zip' `
+                    -LegacyPath $legacyAzCopyExecutablePath
+                $azCopyExecutablePath = $azCopySelection.Path
             }
             catch
             {
                 $exceptionMessage = $_.Exception.Message.ToString()
-                throw "Failed while downloading azcopy.exe from the URL with exception $exceptionMessage. Please download azcopy.exe 10.25.1 and set this extracted path in env:Path"
+                throw "Failed while securing azcopy.exe from the URL with exception $exceptionMessage. Please download azcopy.exe 10.25.1 and place it in a restricted path."
+            }
+        }
+        else
+        {
+            # Argument to check whether azcopy.exe needs to be downloaded on VM or it is already present on VM
+            $shouldDownload = $false
+
+            try
+            {
+                $azCopyVersionCommand = azcopy --version
+                $azCopyVersion = $azCopyVersionCommand.split(' ')[2]
+                if([version]$azCopyVersion -lt [version]"10.25.1")
+                {
+                    $shouldDownload = $true
+                }
+            }
+            catch
+            {
+                $shouldDownload = $true
+            }
+
+            if($shouldDownload)
+            {
+                try
+                {
+                    $azCopyFolderName = "ADO_AzCopyV10"
+                    $azCopyFolderPath = Join-Path -Path $env:systemdrive -ChildPath $azCopyFolderName
+
+                    New-Item -ItemType Directory -Force -Path $azCopyFolderPath
+                    $azCopyZipPath = Join-Path -Path $azCopyFolderPath -ChildPath "AzCopy.zip"
+
+                    # Downloading AzCopy from URL and copying it in $azcopyZipPath
+                    $webclient = New-Object System.Net.WebClient
+                    $webclient.DownloadFile('https://vstsagenttools.blob.core.windows.net/tools/azcopy/10.25.1/AzCopy.zip',$azCopyZipPath)
+
+                    #Unzipping the azcopy zip to $azcopyFolderPath
+                    Expand-Archive $azCopyZipPath -DestinationPath $azCopyFolderPath -Force
+
+                    $azCopyFolderEnvPath = Join-Path -Path $azCopyFolderPath -ChildPath "AzCopy"
+
+                    #setting path at machine level so that when user again do copy on VM, there is no need to download the azcopy.exe again
+                    [Environment]::SetEnvironmentVariable("Path", $azCopyFolderEnvPath + ';' + $env:Path, [System.EnvironmentVariableTarget]::Machine)
+
+                    #setting $env:Path at user level to include azcopy.exe path as the above command used do set the path at machine level and not at user level
+                    $env:Path = $azCopyFolderEnvPath + ';' + $env:Path
+                }
+                catch
+                {
+                    $exceptionMessage = $_.Exception.Message.ToString()
+                    throw "Failed while downloading azcopy.exe from the URL with exception $exceptionMessage. Please download azcopy.exe 10.25.1 and set this extracted path in env:Path"
+                }
             }
         }
 
@@ -122,12 +151,20 @@ $AzureFileCopyRemoteJob = {
         if ($useSourcePathHardening) {
             $sanitizedArguments = @(Split-AdditionalArguments -additionalArguments $additionalArguments)
             Write-DetailLogs "##[command] & azcopy copy `"$containerURL`" `"$targetPath`" $sanitizedArguments"
-            & azcopy copy "$containerURL/*" "$targetPath" @sanitizedArguments
+            if ($useSecureAzCopy) {
+                & $azCopyExecutablePath copy "$containerURL/*" "$targetPath" @sanitizedArguments
+            } else {
+                & azcopy copy "$containerURL/*" "$targetPath" @sanitizedArguments
+            }
         } elseif ($useSanitizerActivate) {
             # Splitting arguments on space, but not on space inside quotes
             $sanitizedArguments = [regex]::Split($additionalArguments, ' (?=(?:[^"]|"[^"]*")*$)')
             Write-DetailLogs "##[command] & azcopy copy `"$containerURL`" `"$targetPath`" $sanitizedArguments"
-            & azcopy copy "$containerURL/*" "$targetPath" $sanitizedArguments
+            if ($useSecureAzCopy) {
+                & $azCopyExecutablePath copy "$containerURL/*" "$targetPath" $sanitizedArguments
+            } else {
+                & azcopy copy "$containerURL/*" "$targetPath" $sanitizedArguments
+            }
         } elseif (-not $disableTargetPathHardening) {
             # New secure default (rollback not engaged). TargetPath, ContainerURL and the additional arguments
             # reach azcopy as data: the arguments are split into a list by a parser that evaluates nothing,
@@ -139,10 +176,19 @@ $AzureFileCopyRemoteJob = {
                 ForEach-Object { Expand-EnvironmentReferences $_ })
             [string[]]$azCopyArguments = @('copy', "$containerURL/*", $expandedTargetPath) + $argumentTokens
             Write-DetailLogs "##[command] & azcopy copy `"$containerURL`" `"$expandedTargetPath`" $argumentTokens"
-            & azcopy @azCopyArguments
+            if ($useSecureAzCopy) {
+                & $azCopyExecutablePath @azCopyArguments
+            } else {
+                & azcopy @azCopyArguments
+            }
         } else {
             Write-DetailLogs "##[command] & azcopy copy `"$containerURL`" `"$targetPath`" $additionalArguments"
-            $azCopyCommand = "& azcopy copy `"$containerURL/*`" `"$targetPath`" $additionalArguments"
+            if ($useSecureAzCopy) {
+                $escapedAzCopyExecutablePath = [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($azCopyExecutablePath)
+                $azCopyCommand = "& '$escapedAzCopyExecutablePath' copy `"$containerURL/*`" `"$targetPath`" $additionalArguments"
+            } else {
+                $azCopyCommand = "& azcopy copy `"$containerURL/*`" `"$targetPath`" $additionalArguments"
+            }
             Invoke-Expression $azCopyCommand
         }
     }

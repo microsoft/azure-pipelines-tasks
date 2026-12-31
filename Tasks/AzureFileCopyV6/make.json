@@ -32,6 +32,10 @@
             "type": "ps"
         },
         {
+            "module": "../Common/AzureFileCopyRemoteJob",
+            "type": "ps"
+        },
+        {
             "module": "../Common/Sanitizer",
             "type": "ps"
         },

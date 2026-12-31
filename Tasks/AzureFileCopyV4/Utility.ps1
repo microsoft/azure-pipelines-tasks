@@ -9,6 +9,38 @@ $ErrorActionPreference = 'Stop'
 $azureStackEnvironment = "AzureStack"
 $jobId = $env:SYSTEM_JOBID;
 
+function Get-AzureFileCopySecureAzCopyFeatureFlag
+{
+    param(
+        [string]$FeatureName
+    )
+
+    try
+    {
+        return (Get-VstsPipelineFeature -FeatureName $FeatureName -ErrorAction Stop) -eq $true
+    }
+    catch
+    {
+        throw "Failed to read $FeatureName. Secure AzCopy provisioning cannot continue: $($_.Exception.Message)"
+    }
+}
+
+function Initialize-AzureFileCopySecureAzCopy
+{
+    param(
+        [string]$TaskRoot,
+        [string]$FeatureName
+    )
+
+    $enabled = Get-AzureFileCopySecureAzCopyFeatureFlag -FeatureName $FeatureName
+    if ($enabled)
+    {
+        Import-Module (Join-Path -Path $TaskRoot -ChildPath 'ps_modules\AzureFileCopyRemoteJob') -ErrorAction Stop
+    }
+
+    return $enabled
+}
+
 function Get-AzureCmdletsVersion
 {
     return (Get-Module AzureRM -ListAvailable).Version
@@ -1050,7 +1082,8 @@ function Copy-FilesToAzureVMsFromStorageContainer
         [scriptblock]$fileCopyJobScript,
         [bool]$enableDetailedLogging,
         [bool]$useSanitizerActivate = $false,
-        [bool]$useSourcePathHardening = $false
+        [bool]$useSourcePathHardening = $false,
+        [bool]$useSecureAzCopy = $false
     )
 
     # Generate storage container URL
@@ -1108,6 +1141,16 @@ function Copy-FilesToAzureVMsFromStorageContainer
             throw "Split-AdditionalArguments function was not found. Ensure the Sanitizer module is imported."
         }
         $inlineScriptText = $inlineScriptText.Replace('# Split-AdditionalArguments-Placeholder', $splitAdditionalArgumentsFunctionInfo.ScriptBlock.ToString())
+    }
+    if($useSecureAzCopy)
+    {
+        $scriptBlockArgs += " -useSecureAzCopy"
+        $secureAzCopyFunctionInfo = Get-Item -Path function:Get-SecureAzCopyCommandPath -ErrorAction SilentlyContinue
+        if(!$secureAzCopyFunctionInfo)
+        {
+            throw "Get-SecureAzCopyCommandPath function was not found. Ensure the AzureFileCopyRemoteJob module is imported when secure AzCopy provisioning is enabled."
+        }
+        $inlineScriptText = $inlineScriptText.Replace('# Get-SecureAzCopyCommandPath-Placeholder', $secureAzCopyFunctionInfo.ScriptBlock.ToString())
     }
 
     $remoteScriptJobArguments = @{
