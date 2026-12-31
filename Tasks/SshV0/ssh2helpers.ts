@@ -120,7 +120,11 @@ function handleStreamClose(command: string, stdErrWritten: boolean, defer: Q.Def
  */
 export async function copyScriptToRemoteMachine(absolutePath: string, remotePath: string, sftpConfig: SftpClient.ConnectOptions): Promise<string> {
     const defer = Q.defer<string>();
-    const sftpClient = new SftpClient();
+    const sftpClient = new SftpClient('sftp', {
+        error: (err: Error) => tl.debug(escapeVsoCommands(`sftpClient: ${err.message}`)),
+        end: () => tl.debug('sftpClient: end event raised'),
+        close: () => tl.debug('sftpClient: close event raised')
+    });
 
     try {
         await sftpClient.connect(sftpConfig);
