@@ -13,7 +13,7 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 0,
-    "Minor": 283,
+    "Minor": 284,
     "Patch": 0
   },
   "demands": [],
@@ -65,6 +65,10 @@
     "DownloadDockerFailedFromLocation": "ms-resource:loc.messages.DownloadDockerFailedFromLocation",
     "DockerNotFoundInFolder": "ms-resource:loc.messages.DockerNotFoundInFolder",
     "DockerDownloadFailed": "ms-resource:loc.messages.DockerDownloadFailed",
-    "VerifyDockerInstallation": "ms-resource:loc.messages.VerifyDockerInstallation"
+    "VerifyDockerInstallation": "ms-resource:loc.messages.VerifyDockerInstallation",
+    "LatestRequiresStable": "ms-resource:loc.messages.LatestRequiresStable",
+    "ResolvedDockerVersion": "ms-resource:loc.messages.ResolvedDockerVersion",
+    "NoStableDockerVersion": "ms-resource:loc.messages.NoStableDockerVersion",
+    "ResolveDockerVersionFailed": "ms-resource:loc.messages.ResolveDockerVersionFailed"
   }
 }
