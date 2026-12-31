@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import * as fs from 'fs';
 import * as tl from 'azure-pipelines-task-lib/task';
-import * as mocker from 'mockery';
+import * as mocker from 'azure-pipelines-task-lib/lib-mocker';
 
 describe('Manifest logging safety', function () {
     const marker = 'synthetic-manifest-password';

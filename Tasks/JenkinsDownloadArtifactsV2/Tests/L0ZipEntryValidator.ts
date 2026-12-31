@@ -15,6 +15,7 @@ describe('ZipEntryValidator', function () {
     });
 
     describe('Jenkins legacy ZIP extraction', function () {
+        const archiveEntry = 'archive/hello.txt';
         let root: string;
 
         beforeEach(() => {
@@ -65,11 +66,29 @@ describe('ZipEntryValidator', function () {
             return taskExports.unzip;
         }
 
-        function createArchive(entry = 'archive/hello.txt'): string {
+        function createArchive(): string {
             const archive = new AdmZip();
-            archive.addFile(entry, Buffer.from('artifact contents'));
+            archive.addFile(archiveEntry, Buffer.from('artifact contents'));
             const zip = path.join(root, 'artifacts.zip');
             archive.writeZip(zip);
+            return zip;
+        }
+
+        // adm-zip 0.6+ strips "../" when adding entries, so write a same-length name and rename it in the ZIP bytes.
+        function createTraversalArchive(): string {
+            const placeholder = Buffer.from('xx/outside.txt');
+            const traversal = Buffer.from('../outside.txt');
+            const archive = new AdmZip();
+            archive.addFile(placeholder.toString(), Buffer.from('artifact contents'));
+            const bytes = archive.toBuffer();
+            let renamed = 0;
+            for (let i = bytes.indexOf(placeholder); i !== -1; i = bytes.indexOf(placeholder, i + traversal.length)) {
+                traversal.copy(bytes, i);
+                renamed++;
+            }
+            assert.strictEqual(renamed, 2, 'the local header and central directory names should both be renamed');
+            const zip = path.join(root, 'artifacts.zip');
+            fs.writeFileSync(zip, bytes);
             return zip;
         }
 
@@ -83,7 +102,7 @@ describe('ZipEntryValidator', function () {
 
         it('rejects an entry outside the destination before extracting', async () => {
             const destination = path.join(root, 'output');
-            await assert.rejects(loadUnzip()(createArchive('../outside.txt'), destination), /ZipEntryOutsideTargetDirectory/);
+            await assert.rejects(loadUnzip()(createTraversalArchive(), destination), /ZipEntryOutsideTargetDirectory/);
             assert.strictEqual(fs.existsSync(path.join(root, 'outside.txt')), false);
             assert.strictEqual(fs.existsSync(destination), false);
         });

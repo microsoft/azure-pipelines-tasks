@@ -207,10 +207,10 @@ if (process.env["__useMissingFileMessageFallback__"] !== undefined) {
     taskLib.setVariable("DistributedTask.Tasks.UseDockerComposeMissingFileMessageFallback", process.env["__useMissingFileMessageFallback__"]);
 }
 if (process.env["__failMissingFileFormatter__"] === "true") {
-    const commandUtils = require('azure-pipelines-tasks-docker-common/dockercommandutils');
-    tr.registerMock('azure-pipelines-tasks-docker-common/dockercommandutils', {
-        ...commandUtils,
-        sanitizeDockerOutput: () => { throw new Error("Synthetic formatter failure"); }
+    const externalOutput = require('azure-pipelines-task-lib/externaloutput');
+    tr.registerMock('azure-pipelines-task-lib/externaloutput', {
+        ...externalOutput,
+        filterExternalOutput: () => { throw new Error("Synthetic formatter failure"); }
     });
 }
 

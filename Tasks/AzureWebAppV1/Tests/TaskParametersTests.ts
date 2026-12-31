@@ -3,7 +3,7 @@ import { setAgentsData, setEndpointData, mockTaskArgument } from './utils';
 
 import path = require('path');
 import * as JSZip from "jszip"
-import * as uuid from 'uuid';
+import { v4 as uuidV4 } from 'uuid';
 import * as fs from 'fs';
 
 const tempDir = path.join(__dirname, 'temp');
@@ -47,7 +47,7 @@ export class TaskParametersTests {
         zip.file("file:../s.txt", `1\n`);
 
         const content = await zip.generateAsync({ type: "nodebuffer" });
-        const outZipPath = path.join(tempDir, `${uuid.v1()}.zip`);
+        const outZipPath = path.join(tempDir, `${uuidV4()}.zip`);
         fs.writeFileSync(outZipPath, content);
         return outZipPath;
     }
