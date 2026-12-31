@@ -642,6 +642,26 @@ describe('Kubernetes Suite', function() {
         console.log(tr.stderr);
     });
 
+    it('does not delete the file referenced by a secret KUBECONFIG variable on logout', async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kubernetesv1-'));
+        const secretKubeConfigPath = path.join(tempDir, 'secret-kubeconfig');
+        fs.writeFileSync(secretKubeConfigPath, 'apiVersion: v1');
+        process.env['SECRET_KUBECONFIG'] = secretKubeConfigPath;
+        try {
+            let tp = path.join(__dirname, 'TestSetup.js');
+            let tr : ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+            process.env[shared.TestEnvVars.command] = 'logout';
+            process.env[shared.TestEnvVars.connectionType] = shared.ConnectionType.KubernetesServiceConnection;
+            await tr.runAsync();
+
+            assert(tr.stdout.indexOf('loc_mock_SecretKubeConfigVariableIgnored') != -1, 'a warning about the ignored secret variable should be logged');
+            assert(fs.existsSync(secretKubeConfigPath), 'the file referenced by the secret variable must not be deleted');
+        } finally {
+            delete process.env['SECRET_KUBECONFIG'];
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
 });
 
 // Unit tests for sanitizeForLoggingCommand (MSRC 122198 - prevent ##vso[ command injection)

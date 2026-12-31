@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import * as assert from 'assert';
 import * as ttm from 'azure-pipelines-task-lib/mock-test';
@@ -247,6 +248,32 @@ describe('Kubernetes Manifests Suite', function () {
         await tr.runAsync();
         assert(tr.succeeded, 'task should have succeeded');
         assert(tr.stdout.indexOf('set manifestsBundle') > -1, 'task should have set manifestsBundle output variable');
+    });
+
+    it('does not change permissions of the file referenced by a secret KUBECONFIG variable during helm bake', async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kubernetesmanifestv1-'));
+        const secretKubeConfigPath = path.join(tempDir, 'secret-kubeconfig');
+        fs.writeFileSync(secretKubeConfigPath, 'apiVersion: v1');
+        fs.chmodSync(secretKubeConfigPath, 0o444);
+        process.env['SECRET_KUBECONFIG'] = secretKubeConfigPath;
+        try {
+            const tp = path.join(__dirname, 'TestSetup.js');
+            const tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+            process.env[shared.TestEnvVars.action] = shared.Actions.bake;
+            process.env[shared.TestEnvVars.namespace] = 'namespacefrominput';
+            process.env[shared.TestEnvVars.helmChart] = 'helmChart';
+            process.env[shared.TestEnvVars.renderType] = 'helm';
+            process.env[shared.TestEnvVars.helmVersion] = "v3";
+            await tr.runAsync();
+
+            assert(tr.succeeded, 'task should have succeeded');
+            assert(tr.stdout.indexOf('loc_mock_SecretKubeConfigVariableIgnored') > -1, 'a warning about the ignored secret variable should be logged');
+            assert.strictEqual(fs.statSync(secretKubeConfigPath).mode & 0o200, 0, 'the file referenced by the secret variable must stay read-only');
+        } finally {
+            delete process.env['SECRET_KUBECONFIG'];
+            fs.chmodSync(secretKubeConfigPath, 0o644);
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
     });
 
     it('Run should succeed with helm2 type (backward compat) with helm2 and honor namespace field', async () => {

@@ -13,7 +13,7 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 0,
-    "Minor": 285,
+    "Minor": 286,
     "Patch": 0
   },
   "demands": [],
@@ -573,6 +573,7 @@
     "InvalidChartReference": "The chart reference '%s' starts with '-', which Helm's own command-line parser could misinterpret as an option. Set a valid chart name or repository value.",
     "OverrideValuesContainOptionLikeText": "An overrideValues entry contains text that looks like a command-line option. The entry is passed to Helm as part of the --set value and is not interpreted as an option.",
     "KubernetesServiceConnectionNotFound": "Kubernetes service connection details not found.",
+    "SecretKubeConfigVariableIgnored": "The KUBECONFIG variable is defined as a secret variable (for example, mapped from an Azure Key Vault secret) and is not used as the kubeconfig file path. Define KUBECONFIG as a non-secret pipeline variable or as an agent environment variable.",
     "ExpiredServicePrincipal": "Could not fetch access token for Azure. Verify if the Service Principal used is valid and not expired.",
     "SaveSupportedInHelmsV3Only": "Save chart to Azure Container Registry is only supported in Helms V3.",
     "OutputVariableDataSizeExceeded": "Output variable not set as Helm command output exceeded the maximum supported length. Output length: %s, Maximum supported length: %s",

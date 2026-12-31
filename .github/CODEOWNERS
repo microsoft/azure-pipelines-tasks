@@ -154,6 +154,8 @@ Tasks/Common/PowershellHelpers/  @microsoft/release-management-task-team @manole
 
 Tasks/Common/RemoteDeployer/   @microsoft/release-management-task-team @manolerazvan
 
+Tasks/Common/SecretVariableGuard/   @microsoft/release-management-task-team @manolerazvan
+
 Tasks/Common/ServiceFabricHelpers/   @microsoft/release-management-task-team @manolerazvan 
 
 Tasks/Common/TlsHelper_/      @microsoft/release-management-task-team @manolerazvan
