@@ -29,9 +29,9 @@
     "@types/mocha": "^5.2.7",
     "@types/node": "^24.10.0",
     "@types/uuid": "^8.3.0",
-    "azure-pipelines-task-lib": "^5.281.2",
-    "azure-pipelines-tasks-artifacts-common": "^2.282.1",
-    "azure-pipelines-tasks-packaging-common": "^3.281.0",
+    "azure-pipelines-task-lib": "^5.285.0",
+    "azure-pipelines-tasks-artifacts-common": "^2.284.0",
+    "azure-pipelines-tasks-packaging-common": "^3.284.1",
     "base-64": "^0.1.0",
     "toml": "^3.0.0",
     "utf8": "^2.1.0"
@@ -40,6 +40,6 @@
     "typescript": "^5.7.2"
   },
   "overrides": {
-    "uuid": "7.0.3"
+    "uuid": "11.1.1"
   }
 }

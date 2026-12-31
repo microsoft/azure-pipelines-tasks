@@ -17,6 +17,6 @@
   },
   "homepage": "https://github.com/Microsoft/azure-pipelines-tasks#readme",
   "overrides": {
-    "uuid": "7.0.3"
+    "uuid": "11.1.1"
   }
 }

@@ -13,8 +13,8 @@
   ],
   "version": {
     "Major": 1,
-    "Minor": 282,
-    "Patch": 3
+    "Minor": 286,
+    "Patch": 1
   },
   "minimumAgentVersion": "2.144.0",
   "instanceNameFormat": "NuGet Authenticate",
@@ -92,7 +92,7 @@
     "Warn_IgnoringFeedUrl": "Ignoring feedUrl"
   },
   "_buildConfigMapping": {
-    "Default": "1.282.2",
-    "wif_242": "1.282.3"
+    "Default": "1.286.0",
+    "wif_242": "1.286.1"
   }
 }
