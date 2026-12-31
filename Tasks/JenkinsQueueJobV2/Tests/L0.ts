@@ -19,7 +19,7 @@ describe('JenkinsQueueJob L0 Suite', function () {
         process.env['ENDPOINT_AUTH_ID1'] = '{\"scheme\":\"UsernamePassword\", \"parameters\": {\"username\": \"uname\", \"password\": \"pword\"}}';
         process.env['ENDPOINT_URL_ID1'] = 'bogusURL';
         //Environment variables must have _ in place of .
-        process.env['Build_StagingDirectory'] = 'someBuild_StagingDirectory';
+        process.env['BUILD_STAGINGDIRECTORY'] = 'someBuild_StagingDirectory';
 
     });
 

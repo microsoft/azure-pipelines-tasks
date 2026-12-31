@@ -21,8 +21,9 @@
     "@types/node": "^24.10.0",
     "@types/q": "^1.0.7",
     "@types/shelljs": "^0.3.0",
-    "azure-pipelines-task-lib": "^5.280.3",
-    "request": "^2.88.2"
+    "azure-pipelines-task-lib": "^5.285.0",
+    "request": "^2.88.2",
+    "shelljs": "^0.10.0"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

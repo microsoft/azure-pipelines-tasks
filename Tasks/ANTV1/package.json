@@ -13,7 +13,7 @@
   "dependencies": {
     "@types/mocha": "^5.2.7",
     "@types/node": "^24.10.0",
-    "azure-pipelines-task-lib": "^5.283.3",
+    "azure-pipelines-task-lib": "^5.285.0",
     "azure-pipelines-tasks-codecoverage-tools": "^3.284.0",
     "azure-pipelines-tasks-java-common": "^2.284.0",
     "xml2js": "^0.6.2"

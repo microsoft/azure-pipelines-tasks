@@ -29,9 +29,9 @@
     "@types/node": "^24.10.0",
     "@types/q": "^1.5.1",
     "@types/semver": "^5.5.0",
-    "azure-pipelines-task-lib": "^5.283.3",
-    "azure-pipelines-tasks-utility-common": "^3.284.0",
-    "azure-pipelines-tool-lib": "^2.283.0",
+    "azure-pipelines-task-lib": "^5.285.0",
+    "azure-pipelines-tasks-utility-common": "^3.284.2",
+    "azure-pipelines-tool-lib": "^2.284.0",
     "semver": "^5.7.2",
     "typed-rest-client": "^3.1.3"
   },

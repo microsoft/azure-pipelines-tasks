@@ -30,10 +30,10 @@
     "@types/q": "^1.0.7",
     "agent-base": "^6.0.2",
     "azp-tasks-az-blobstorage-provider": "^3.281.0",
-    "azure-pipelines-task-lib": "^5.280.3",
-    "azure-pipelines-tasks-azure-arm-rest": "^3.281.0",
-    "azure-pipelines-tasks-utility-common": "^3.281.0",
-    "azure-pipelines-tool-lib": "^2.281.0"
+    "azure-pipelines-task-lib": "^5.285.0",
+    "azure-pipelines-tasks-azure-arm-rest": "^3.285.1",
+    "azure-pipelines-tasks-utility-common": "^3.284.2",
+    "azure-pipelines-tool-lib": "^2.284.0"
   },
   "devDependencies": {
     "typescript": "^5.7.2"
