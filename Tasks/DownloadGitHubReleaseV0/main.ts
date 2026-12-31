@@ -207,6 +207,9 @@ async function main(): Promise<void> {
         downloaderOptions.itemPattern = itemPattern ? itemPattern : '**';
         var debugMode = tl.getVariable('System.Debug');
         downloaderOptions.verbose = debugMode ? debugMode.toLowerCase() != 'false' : false;
+        downloaderOptions.vsoCommandMode = tl.getPipelineFeature('EnableVsoCommandBlockingRMTasks')
+            ? 'blockAndTelemetry'
+            : 'telemetryOnly';
 
         if (parallelLimit) {
             downloaderOptions.parallelProcessingLimit = parallelLimit;

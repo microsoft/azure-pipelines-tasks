@@ -1,9 +1,15 @@
+import { SkipProjectNpmrcRestoreTaskVariable } from '../constants';
+
 // Test environment variable keys
 export const TestEnvVars = {
+    tempUserConfigScenario: '__npmauth_tempUserConfigScenario__',
+    tempUserConfigTestRoot: '__npmauth_tempUserConfigTestRoot__',
+    tempUserConfigEnabled: 'NPM_AUTHENTICATE_TEMP_USER_CONFIG',
+    useTempUserConfig: '__npmauth_useTempUserConfig__',
+    userSourcePath: '__npmauth_userSourcePath__',
     systemAccessToken: '__npmauth_systemAccessToken__',
     npmrcPath: '__npmauth_npmrcPath__',
     npmrcShouldExist: '__npmauth_npmrcShouldExist__',   // 'false' to simulate missing file
-    npmrcRegistries: '__npmauth_npmrcRegistries__',      // semicolon-separated registry URLs
     customEndpoint: '__npmauth_customEndpoint__',
     externalRegistryUrl: '__npmauth_externalRegistryUrl__',
     externalRegistryToken: '__npmauth_externalRegistryToken__',
@@ -24,6 +30,7 @@ export const TestEnvVars = {
     cleanupNpmrcShouldExist: '__npmcleanup_npmrcShouldExist__',
     cleanupTempDirectory: '__npmcleanup_tempDirectory__',
     cleanupTempDirExists: '__npmcleanup_tempDirExists__',
+    skipProjectNpmrcRestore: `VSTS_TASKVARIABLE_${SkipProjectNpmrcRestoreTaskVariable}`,
 
     // Endpoint credential tests
     endpointAuthScheme: '__npmauth_endpointAuthScheme__',    // 'Token' or 'UsernamePassword'
@@ -36,6 +43,8 @@ export const TestEnvVars = {
 
 // Test data constants
 export const TestData = {
+    tempUserConfigJobId: '6062b984-f4b4-45e8-9899-64b78668d8f6',
+
     // Tokens
     systemAccessToken: 'test-system-access-token-12345',
     externalRegistryToken: 'external-service-token-xyz',
