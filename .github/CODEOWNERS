@@ -349,7 +349,7 @@ Tasks/NodeTaskRunnerInstallerV0/    @microsoft/azure-pipelines-tasks-and-agent @
 Tasks/NodeToolV0/ @microsoft/azure-pipelines-tasks-and-agent @tarunramsinghani
 
 # DRI rotation: Azure Container Registry / Triage
-Tasks/NotationV0/ @Azure/azure-container-registry @JeyJeyGao @Two-Hearts @shizhMSFT @tarunramsinghani
+Tasks/NotationV0/ @Azure/azure-container-registry @cshung @northtyphoon
 
 Tasks/NpmV0/      @microsoft/azure-artifacts-packages
 
@@ -362,6 +362,8 @@ Tasks/NuGetV0/     @microsoft/azure-artifacts-packages
 Tasks/NuGetCommandV2/      @microsoft/azure-artifacts-packages
 
 Tasks/NuGetAuthenticateV1/      @microsoft/azure-artifacts-packages
+
+Tasks/NuGetTrustedPublishingV0/      @microsoft/azure-artifacts-packages
 
 Tasks/NuGetInstallerV0/      @microsoft/azure-artifacts-packages
 

@@ -26,9 +26,14 @@ export class TestHelpers {
         Object.values(TestEnvVars).forEach(v => delete process.env[v]);
         delete process.env['SYSTEM_ACCESSTOKEN'];
         delete process.env['AGENT_BUILDDIRECTORY'];
+        delete process.env['AGENT_TEMPDIRECTORY'];
+        delete process.env['SYSTEM_JOBID'];
+        delete process.env['SYSTEM_JOBATTEMPT'];
         delete process.env['SYSTEM_DEBUG'];
         delete process.env['SAVE_NPMRC_PATH'];
         delete process.env['NPM_AUTHENTICATE_TEMP_DIRECTORY'];
+        delete process.env['NPM_CONFIG_USERCONFIG'];
+        delete process.env['npm_config_userconfig'];
         delete process.env['VSTS_TASKVARIABLE_NPM_AUTHENTICATE_FILE_IDENTITY'];
         delete process.env['EXISTING_ENDPOINTS'];
     }
@@ -37,13 +42,18 @@ export class TestHelpers {
         Object.values(TestEnvVars).forEach(v => delete process.env[v]);
         delete process.env['SYSTEM_ACCESSTOKEN'];
         delete process.env['AGENT_BUILDDIRECTORY'];
+        delete process.env['AGENT_TEMPDIRECTORY'];
+        delete process.env['SYSTEM_JOBID'];
+        delete process.env['SYSTEM_JOBATTEMPT'];
         delete process.env['SYSTEM_DEBUG'];
         delete process.env['SAVE_NPMRC_PATH'];
         delete process.env['NPM_AUTHENTICATE_TEMP_DIRECTORY'];
+        delete process.env['NPM_CONFIG_USERCONFIG'];
+        delete process.env['npm_config_userconfig'];
         delete process.env['VSTS_TASKVARIABLE_NPM_AUTHENTICATE_FILE_IDENTITY'];
         delete process.env['EXISTING_ENDPOINTS'];
         for (const dir of this._tempDirs) {
-            try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
+            fs.rmSync(dir, { recursive: true, force: true });
         }
         this._tempDirs = [];
     }
@@ -72,33 +82,14 @@ export class TestHelpers {
             message || `Expected a warning containing "${expectedSubstring}".\nWarnings: ${JSON.stringify(tr.warningIssues)}`);
     }
 
-    static getAppendedAuth(tr: ttm.MockTestRunner, npmrcPath?: string): string[] {
-        const filePath = npmrcPath || process.env[TestEnvVars.npmrcPath] || '';
-        if (!filePath || !fs.existsSync(filePath)) {
+    static getAppendedAuth(npmrcPath: string): string[] {
+        if (!fs.existsSync(npmrcPath)) {
             return [];
         }
-        return fs.readFileSync(filePath, 'utf8')
+        return fs.readFileSync(npmrcPath, 'utf8')
             .split('\n')
             .map(l => l.trim())
             .filter(l => l.includes('_authToken=') || l.includes('_password=') || l.includes('always-auth='));
-    }
-
-    static assertAuthAppended(tr: ttm.MockTestRunner, expectedSubstring: string, message?: string): void {
-        const npmrcFilePath = process.env[TestEnvVars.npmrcPath] || '';
-        assert(npmrcFilePath, 'npmrcPath must be set to check appended auth');
-        const content = fs.readFileSync(npmrcFilePath, 'utf8');
-        assert(content.includes(expectedSubstring),
-            message || `Expected .npmrc to contain "${expectedSubstring}".\nContent:\n${content}`);
-    }
-
-    static assertNoAuthAppended(tr: ttm.MockTestRunner, message?: string): void {
-        const npmrcFilePath = process.env[TestEnvVars.npmrcPath] || '';
-        if (!npmrcFilePath || !fs.existsSync(npmrcFilePath)) {
-            return;
-        }
-        const content = fs.readFileSync(npmrcFilePath, 'utf8');
-        assert(!content.includes('_authToken='),
-            message || `Expected no auth but .npmrc contains _authToken.\nContent:\n${content}`);
     }
 
     static assertNpmrcContains(npmrcPath: string, expected: string, message?: string): void {

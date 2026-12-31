@@ -10,7 +10,8 @@ import {
 } from './constants';
 import * as ini from 'ini';
 import * as pkgLocationUtils from 'azure-pipelines-tasks-packaging-common/locationUtilities';
-import { resolveServiceEndpointCredential, NpmrcCredential } from './npmrcCredential';
+import { createTokenCredential, resolveServiceEndpointCredential } from './npmrcCredential';
+import type { NpmrcCredential } from './npmrcCredential';
 import { emitTelemetry } from 'azure-pipelines-tasks-artifacts-common/telemetry';
 
 export function writeRepositoryOutput(message: string): void {
@@ -171,9 +172,8 @@ export function validateNpmrcPath(): string {
 }
 
 export function getPreviouslyAuthenticatedUrls(): string[] {
-    return tl.getVariable('EXISTING_ENDPOINTS')
-        ? tl.getVariable('EXISTING_ENDPOINTS').split(',')
-        : [];
+    const existingEndpoints = tl.getVariable('EXISTING_ENDPOINTS');
+    return existingEndpoints ? existingEndpoints.split(',') : [];
 }
 
 export function initializeBackupDirectory(): string {
@@ -181,53 +181,42 @@ export function initializeBackupDirectory(): string {
         return tl.getVariable('SAVE_NPMRC_PATH');
     }
     const candidateDirectories = [tl.getVariable('Agent.HomeDirectory'), tl.getVariable('Agent.TempDirectory')]
-        .filter((candidate) => !!candidate);
-
-    let tempPath: string;
-    let backupDirectory: string;
-    let lastError: Error;
+        .filter((candidate): candidate is string => !!candidate);
+    let lastError: Error | undefined;
     for (let i = 0; i < candidateDirectories.length; i++) {
+        const tempPath = path.join(candidateDirectories[i], 'npmAuthenticateBackup');
+        let backupDirectory: string;
         try {
-            tempPath = path.join(candidateDirectories[i], 'npmAuthenticateBackup');
             tl.mkdirP(tempPath);
             backupDirectory = fs.mkdtempSync(tempPath + path.sep);
-            if (i > 0) {
-                tl.warning(tl.loc('Warning_HomeDirectoryNotWritable', lastError.message));
-            }
-            break;
-        } catch (err) {
-            lastError = err;
+        } catch (error) {
+            lastError = error instanceof Error ? error : new Error(String(error));
+            continue;
         }
+        if (i > 0 && lastError) {
+            tl.warning(tl.loc('Warning_HomeDirectoryNotWritable', lastError.message));
+        }
+        tl.setVariable('SAVE_NPMRC_PATH', backupDirectory, false);
+        tl.setVariable('NPM_AUTHENTICATE_TEMP_DIRECTORY', tempPath, false);
+        return backupDirectory;
     }
-    if (!backupDirectory) {
-        throw lastError || new Error(tl.loc('Error_NoWritableBackupDirectory'));
-    }
-
-    tl.setVariable('SAVE_NPMRC_PATH', backupDirectory, false);
-    tl.setVariable('NPM_AUTHENTICATE_TEMP_DIRECTORY', tempPath, false);
-    return backupDirectory;
+    throw lastError ?? new Error(tl.loc('Error_NoWritableBackupDirectory'));
 }
 
-export async function resolvePackagingLocation(): Promise<pkgLocationUtils.PackagingLocation> {
-    return await pkgLocationUtils.getPackagingUris(pkgLocationUtils.ProtocolType.Npm);
+export function resolvePackagingLocation(): Promise<pkgLocationUtils.PackagingLocation> {
+    return pkgLocationUtils.getPackagingUris(pkgLocationUtils.ProtocolType.Npm);
 }
 
-// Discovers registries from the .npmrc that match packaging service hosts,
-// and generates auth tokens for them using System.AccessToken.
+// Generates auth tokens using System.AccessToken for registries on packaging service hosts.
 export function resolveInternalFeedCredentials(
-    npmrc: string,
+    registries: string[],
     packagingUris: string[]
 ): NpmrcCredential[] {
-    if (!fs.existsSync(npmrc)) {
-        return [];
-    }
-
     const packagingOrigins = packagingUris
         .map(uri => { try { return new URL(uri).origin; } catch { return undefined; } })
         .filter((origin): origin is string => origin !== undefined && origin !== 'null');
 
-    const allRegistries = getRegistriesFromNpmrc(npmrc);
-    const localRegistries = allRegistries.filter(registryUrl => {
+    const localRegistries = registries.filter(registryUrl => {
         try {
             const origin = new URL(registryUrl).origin;
             return packagingOrigins.includes(origin);
@@ -239,15 +228,10 @@ export function resolveInternalFeedCredentials(
     tl.debug(tl.loc('FoundLocalRegistries', localRegistries.length));
 
     return localRegistries.map(registryUrl => {
-        const nerfed = toNerfDart(registryUrl);
         // SYSTEMVSSCONNECTION is always OAuth — throws if missing.
         const accessToken = tl.getEndpointAuthorizationParameter('SYSTEMVSSCONNECTION', 'AccessToken', false);
-        tl.setSecret(accessToken);
         tl.debug(tl.loc('FoundBuildCredentials'));
-        return {
-            url: registryUrl,
-            auth: `${nerfed}:_authToken=${accessToken}`
-        };
+        return createTokenCredential(registryUrl, accessToken, toNerfDart);
     });
 }
 
@@ -303,7 +287,7 @@ export function tryResolveFromLocalRegistries(
     return null;
 }
 
-export function getRegistriesFromNpmrc(npmrcPath: string): string[] {
+export function getRegistriesFromNpmrc(npmrcPath: string, mode?: 'readOnly'): string[] {
     if (!fs.existsSync(npmrcPath)) {
         tl.warning(tl.loc('Warning_NpmrcFileNotFound', npmrcPath));
         return [];
@@ -315,14 +299,21 @@ export function getRegistriesFromNpmrc(npmrcPath: string): string[] {
     for (const key in config) {
         const colonIndex = key.indexOf(':');
         if (key.substring(colonIndex + 1).toLowerCase() === 'registry') {
-            config[key] = normalizeRegistry(config[key]);
-            registries.push(config[key]);
+            const registryUrl: unknown = config[key];
+            if (typeof registryUrl !== 'string') {
+                writeRepositoryOutput(tl.loc('InvalidRegistryUrl', `[non-string ${typeof registryUrl}]`));
+                continue;
+            }
+            const normalizedRegistry = normalizeRegistry(registryUrl);
+            config[key] = normalizedRegistry;
+            registries.push(normalizedRegistry);
         }
     }
 
-    // Write normalized URLs back so downstream npm/yarn sees trailing slashes.
-    tl.writeFile(npmrcPath, ini.stringify(config));
-
+    if (mode !== 'readOnly') {
+        // Write normalized URLs back so downstream npm/yarn sees trailing slashes.
+        tl.writeFile(npmrcPath, ini.stringify(config));
+    }
     return registries;
 }
 
