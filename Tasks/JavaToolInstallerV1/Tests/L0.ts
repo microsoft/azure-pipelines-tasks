@@ -42,4 +42,14 @@ describe('JavaToolInstaller L0 Suite', function () {
 
         assert(testRunner.failed, 'task should have failed');
     });
+
+    it('should resolve lowercase arm64 JAVA_HOME when upgrading a .pkg in-place on macOS', async function () {
+        const testPath: string = path.join(__dirname, 'L0UpgradesPkgInPlaceArm64.js');
+        const testRunner: ttm.MockTestRunner = new ttm.MockTestRunner(testPath);
+
+        await testRunner.runAsync();
+
+        assert(testRunner.succeeded, 'task should have succeeded.');
+        assert(testRunner.stdOutContained('JAVA_HOME_21_arm64'), 'should resolve JAVA_HOME from lowercase arm64 env var');
+    });
 });

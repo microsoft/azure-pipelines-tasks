@@ -81,7 +81,7 @@ async function getJava(versionSpec: string, jdkArchitectureOption: string): Prom
             jdkFileName = taskLib.getInput('jdkFile', true);
         }
         compressedFileExtension = JavaFilesExtractor.getSupportedFileEnding(jdkFileName);
-        jdkDirectory = await installJDK(jdkFileName, compressedFileExtension, extractLocation, extendedJavaHome, versionSpec, cleanDestinationDirectory);
+        jdkDirectory = await installJDK(jdkFileName, compressedFileExtension, extractLocation, extendedJavaHome, versionSpec, jdkArchitectureOption, cleanDestinationDirectory);
     }
     console.log(taskLib.loc('SetExtendedJavaHome', extendedJavaHome, jdkDirectory));
     taskLib.setVariable(extendedJavaHome, jdkDirectory);
@@ -160,7 +160,7 @@ function cleanFolder(directory: string): boolean {
  * @param archiveExtractLocation Path to folder to extract a JDK.
  * @returns string
  */
-async function installJDK(sourceFile: string, fileExtension: string, archiveExtractLocation: string, extendedJavaHome: string, versionSpec: string, cleanDestinationDirectory: boolean): Promise<string> {
+async function installJDK(sourceFile: string, fileExtension: string, archiveExtractLocation: string, extendedJavaHome: string, versionSpec: string, jdkArchitectureOption: string, cleanDestinationDirectory: boolean): Promise<string> {
     let jdkDirectory: string;
     if (fileExtension === '.dmg' && os.platform() === 'darwin') {
         // Using set because 'includes' array method requires tsconfig option "lib": ["ES2017"]
@@ -172,14 +172,14 @@ async function installJDK(sourceFile: string, fileExtension: string, archiveExtr
 
         const pkgPath: string = getPackagePath(volumePath);
         try {
-            jdkDirectory = await installPkg(pkgPath, extendedJavaHome, versionSpec);
+            jdkDirectory = await installPkg(pkgPath, versionSpec, jdkArchitectureOption);
         } finally {
             // In case of an error, there is still a need to detach the disk image
             await taskutils.detach(volumePath);
         }
     }
     else if (fileExtension === '.pkg' && os.platform() === 'darwin') {
-        jdkDirectory = await installPkg(sourceFile, extendedJavaHome, versionSpec);
+        jdkDirectory = await installPkg(sourceFile, versionSpec, jdkArchitectureOption);
     }
     else {
         const createExtractDirectory: boolean = taskLib.getBoolInput('createExtractDirectory', false);
@@ -258,11 +258,11 @@ function getPackagePath(volumePath: string): string {
 /**
  * Install a .pkg file.
  * @param pkgPath Path to a .pkg file.
- * @param extendedJavaHome Extended JAVA_HOME.
  * @param versionSpec Version of JDK to install.
+ * @param jdkArchitectureOption Target JDK architecture.
  * @returns Promise<string>
  */
-async function installPkg(pkgPath: string, extendedJavaHome: string, versionSpec: string): Promise<string> {
+async function installPkg(pkgPath: string, versionSpec: string, jdkArchitectureOption: string): Promise<string> {
     if (!fs.existsSync(pkgPath)) {
         throw new Error('PkgPathDoesNotExist');
     }
@@ -279,7 +279,7 @@ async function installPkg(pkgPath: string, extendedJavaHome: string, versionSpec
     let jdkDirectory: string;
 
     if (newJDKs.length === 0) {
-        const preInstalledJavaDirectory: string | undefined = taskLib.getVariable(extendedJavaHome);
+        const preInstalledJavaDirectory: string | undefined = findPreInstalledJava(versionSpec, jdkArchitectureOption);
         if (!preInstalledJavaDirectory) {
             throw new Error(taskLib.loc('JavaNotPreinstalled', versionSpec));
         }
