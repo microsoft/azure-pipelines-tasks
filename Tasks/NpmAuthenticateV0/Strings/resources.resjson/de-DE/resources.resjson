@@ -47,8 +47,8 @@
   "loc.messages.Warning_NpmrcFileNotFound": "Die NPMRC-Datei wurde nicht gefunden: %s",
   "loc.messages.Warning_HomeDirectoryNotWritable": "Agent.HomeDirectory konnte nicht für die Sicherung von npmAuthenticate (%s) verwendet werden. Es wird auf Agent.TempDirectory zurückgegriffen, das möglicherweise für Jobcontainer beschreibbar ist.",
   "loc.messages.Error_NoWritableBackupDirectory": "Ein beschreibbares Sicherungsverzeichnis für npmAuthenticate konnte nicht ermittelt werden.",
-  "loc.messages.Info_SkippingUnverifiedWifRegistry": "Skipping WIF authentication for registry %s because it is not an Azure Artifacts feed.",
-  "loc.messages.Error_WifFeedUrlNotVerified": "The feedUrl input cannot be used with the workload identity service connection: %s",
+  "loc.messages.Info_SkippingUnverifiedWifRegistry": "Die WIF-Authentifizierung für die Registrierung %s wird übersprungen, da es sich nicht um einen Azure Artifacts-Feed handelt.",
+  "loc.messages.Error_WifFeedUrlNotVerified": "Die Eingabe feedUrl kann nicht mit der Workloadidentitätsdienstverbindung verwendet werden: %s",
   "loc.messages.Error_MixedRegistrySchemes": "Registrierungen unter „%s“, die HTTPS- und Nicht-HTTPS-URLs mischen, können nicht authentifiziert werden. npm-Anmeldeinformationen sind nicht nach Protokoll getrennt. Verwenden Sie HTTPS für alle Registrierungen auf diesem Host und Port.",
   "loc.messages.Debug_EndpointProbeTimedOut": "Timeout bei isEndpointInternal nach %dms.",
   "loc.messages.Debug_EndpointProbeFailed": "Fehler bei der isEndpointInternal-Prüfung: %s"

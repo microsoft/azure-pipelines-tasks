@@ -23,5 +23,15 @@
   "loc.messages.Error_FailedCleanupM2": "사용자 settings.xml 파일에서 자격 증명을 삭제하지 못함: %s",
   "loc.messages.Error_FailedToGetServiceConnectionAuth": "서비스 연결에서 페더레이션 자격 증명을 가져올 수 없습니다. %s.",
   "loc.messages.Warning_ChmodFailed": "%s에 대한 제한적인 권한을 설정할 수 없습니다(모드 %s): %s. 강화된 권한 없이 계속합니다.",
-  "loc.messages.Warning_StatFailed": "%s에 대한 권한을 읽을 수 없습니다. %s. 원래 사용 권한은 복원되지 않을 수 있습니다."
+  "loc.messages.Warning_StatFailed": "%s에 대한 권한을 읽을 수 없습니다. %s. 원래 사용 권한은 복원되지 않을 수 있습니다.",
+  "loc.messages.Warning_HomeEnvVarIgnored": "%s 환경 변수는 계정 홈 디렉터리와 달라 무시되었습니다. %s을(를) 사용합니다.",
+  "loc.messages.Warning_AccountHomeLookupFailed": "계정 홈 디렉터리를 확인할 수 없습니다. %s. 환경에서 홈 디렉터리로 대체합니다.",
+  "loc.messages.Warning_AccountHomeUnusable": "계정 홈 디렉터리 '%s'를 사용할 수 없습니다. 환경에서 홈 디렉터리로 대체합니다.",
+  "loc.messages.Error_FallbackHomeNotAbsolute": "환경의 홈 디렉터리('%s')가 절대 경로가 아니므로 자격 증명이 해당 위치에 기록되지 않습니다. 홈 디렉터리가 있는 계정으로 에이전트를 실행하거나 Maven 작업의 피드 인증을 대신 사용하세요.",
+  "loc.messages.Error_FallbackHomeUnreadable": "환경의 홈 디렉터리('%s')를 검사할 수 없음: %s. 자격 증명이 해당 위치에 기록되지 않습니다. 홈 디렉터리가 있는 계정으로 에이전트를 실행하거나 Maven 작업의 피드 인증을 대신 사용하세요.",
+  "loc.messages.Error_FallbackHomeInAgentFolder": "환경의 홈 디렉터리('%s')가 에이전트 폴더 '%s' 안에 있으므로 자격 증명이 해당 위치에 기록되지 않습니다. 홈 디렉터리가 있는 계정으로 에이전트를 실행하거나 Maven 작업의 피드 인증을 대신 사용하세요.",
+  "loc.messages.Error_FallbackHomeNotOwned": "환경의 홈 디렉터리('%s')가 현재 사용자의 소유가 아니므로 자격 증명이 해당 위치에 기록되지 않습니다. 홈 디렉터리가 있는 계정으로 에이전트를 실행하거나 Maven 작업의 피드 인증을 대신 사용하세요.",
+  "loc.messages.Error_FallbackHomeWritableByOthers": "환경의 홈 디렉터리('%s')는 다른 사용자가 쓸 수 있으므로 자격 증명이 해당 위치에 기록되지 않습니다. 홈 디렉터리가 있는 계정으로 에이전트를 실행하거나 Maven 작업의 피드 인증을 대신 사용하세요.",
+  "loc.messages.Error_FallbackHomeSymlink": "환경의 홈 디렉터리 아래에 있는 Maven 설정 경로 '%s'이(가) 기호 링크이므로 자격 증명이 해당 위치에 기록되지 않습니다. 홈 디렉터리가 있는 계정으로 에이전트를 실행하거나 Maven 작업의 피드 인증을 대신 사용하세요.",
+  "loc.messages.Warning_FallbackHomeJavaCompat": "%s에 자격 증명을 쓰는 중입니다. Java 18 및 이전 버전은 계정에 사용 가능한 홈 디렉터리가 없는 경우 이 위치에서 Maven 설정을 읽지 않습니다. 인증에 실패하면 Maven에 '-s %s'을 전달합니다."
 }

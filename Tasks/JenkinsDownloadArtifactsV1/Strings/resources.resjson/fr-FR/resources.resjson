@@ -130,5 +130,6 @@
   "loc.messages.NoAssociatedArtifacts": "Artefacts associés introuvables",
   "loc.messages.OperationFailed": "Échec dans %s. Erreur : %s",
   "loc.messages.RetryingOperation": "Erreur dans %s. Nouvelle tentative de l'opération => nouvelles tentatives en attente : %s",
-  "loc.messages.ExpiredServicePrincipal": "Impossible de récupérer (fetch) le jeton d'accès pour Azure. Vérifiez si le principal de service utilisé est valide et s'il n'a pas expiré."
+  "loc.messages.ExpiredServicePrincipal": "Impossible de récupérer (fetch) le jeton d'accès pour Azure. Vérifiez si le principal de service utilisé est valide et s'il n'a pas expiré.",
+  "loc.messages.InvalidAzureStorageContainerName": "The Azure Storage container name is invalid. Container names must be 3-63 characters long and contain only lowercase letters, numbers, and single hyphens, starting and ending with a letter or number."
 }

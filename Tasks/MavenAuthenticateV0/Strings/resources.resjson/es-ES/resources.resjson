@@ -23,5 +23,15 @@
   "loc.messages.Error_FailedCleanupM2": "No se pudieron eliminar las credenciales del archivo settings.xml del usuario: %s",
   "loc.messages.Error_FailedToGetServiceConnectionAuth": "No se pueden obtener las credenciales federadas de la conexión de servicio: %s.",
   "loc.messages.Warning_ChmodFailed": "No se pueden establecer permisos restrictivos en %s (modo %s): %s. Continuar sin permisos más estrictos.",
-  "loc.messages.Warning_StatFailed": "No se pueden leer los permisos en %s: %s. Es posible que no se restauren los permisos originales."
+  "loc.messages.Warning_StatFailed": "No se pueden leer los permisos en %s: %s. Es posible que no se restauren los permisos originales.",
+  "loc.messages.Warning_HomeEnvVarIgnored": "La variable de entorno %s difiere del directorio principal de la cuenta y se omitió. Usando %s.",
+  "loc.messages.Warning_AccountHomeLookupFailed": "No se puede determinar el directorio principal de la cuenta: %s. Revirtiendo al directorio principal desde el entorno.",
+  "loc.messages.Warning_AccountHomeUnusable": "No se puede usar el '%s' del directorio principal de la cuenta. Revirtiendo al directorio principal desde el entorno.",
+  "loc.messages.Error_FallbackHomeNotAbsolute": "El directorio principal del entorno (\"%s\") no es una ruta de acceso absoluta, por lo que las credenciales no se escribirán allí. Ejecute el agente con una cuenta que tenga un directorio principal o use la autenticación de la fuente de la tarea de Maven.",
+  "loc.messages.Error_FallbackHomeUnreadable": "No se pudo inspeccionar el directorio principal del entorno (\"%s\"): %s. Las credenciales no se escribirán allí. Ejecute el agente con una cuenta que tenga un directorio principal o use la autenticación de la fuente de la tarea de Maven.",
+  "loc.messages.Error_FallbackHomeInAgentFolder": "El directorio principal del entorno (\"%s\") está dentro de la carpeta del agente \"%s\", por lo que las credenciales no se escribirán allí. Ejecute el agente con una cuenta que tenga un directorio principal o use la autenticación de la fuente de la tarea de Maven.",
+  "loc.messages.Error_FallbackHomeNotOwned": "El directorio principal del entorno (\"%s\") no pertenece al usuario actual, por lo que las credenciales no se escribirán allí. Ejecute el agente con una cuenta que tenga un directorio principal o use la autenticación de la fuente de la tarea de Maven.",
+  "loc.messages.Error_FallbackHomeWritableByOthers": "Otros usuarios pueden escribir en el directorio principal del entorno (\"%s\"), por lo que las credenciales no se escribirán allí. Ejecute el agente con una cuenta que tenga un directorio principal o use la autenticación de la fuente de la tarea de Maven.",
+  "loc.messages.Error_FallbackHomeSymlink": "La ruta de configuración de Maven \"%s\" del directorio principal del entorno es un vínculo simbólico, por lo que las credenciales no se escribirán allí. Ejecute el agente con una cuenta que tenga un directorio principal o use la autenticación de la fuente de la tarea de Maven.",
+  "loc.messages.Warning_FallbackHomeJavaCompat": "Escribiendo credenciales en %s. Java 18 y las versiones anteriores no leen la configuración de Maven de esta ubicación cuando la cuenta no tiene un directorio principal utilizable. Si se produce un error en la autenticación, pase \"-s %s\" a Maven."
 }

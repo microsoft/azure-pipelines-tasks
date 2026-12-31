@@ -57,6 +57,6 @@
   "loc.messages.PathExists": "遠端電腦上有 %s",
   "loc.messages.PathNotExists": "遠端電腦上沒有 %s",
   "loc.messages.UploadFolderFailed": "無法將資料夾 %s 上傳到遠端機器上的 %s。%s。",
-  "loc.messages.TargetPathContainsBackslash": "File name '%s' contains a backslash, which is not supported when copying from this agent's operating system.",
-  "loc.messages.TargetPathEscapesTargetFolder": "File name '%s' would be copied outside the target folder '%s'."
+  "loc.messages.TargetPathContainsBackslash": "檔案名稱 '%s' 包含反斜線，從此代理程式的作業系統複製檔案時不支援反斜線。",
+  "loc.messages.TargetPathEscapesTargetFolder": "檔案名稱 '%s' 將複製到目標資料夾 '%s' 外部。"
 }

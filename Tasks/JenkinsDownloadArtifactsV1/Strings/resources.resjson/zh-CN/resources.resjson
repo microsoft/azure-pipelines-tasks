@@ -130,5 +130,6 @@
   "loc.messages.NoAssociatedArtifacts": "找不到任何关联项目",
   "loc.messages.OperationFailed": "%s 中失败，出现错误: %s",
   "loc.messages.RetryingOperation": "错误: 在 %s 中，正在重试 => 重试挂起: %s",
-  "loc.messages.ExpiredServicePrincipal": "无法提取 Azure 的访问令牌。请确保使用的服务主体有效且未过期。"
+  "loc.messages.ExpiredServicePrincipal": "无法提取 Azure 的访问令牌。请确保使用的服务主体有效且未过期。",
+  "loc.messages.InvalidAzureStorageContainerName": "The Azure Storage container name is invalid. Container names must be 3-63 characters long and contain only lowercase letters, numbers, and single hyphens, starting and ending with a letter or number."
 }

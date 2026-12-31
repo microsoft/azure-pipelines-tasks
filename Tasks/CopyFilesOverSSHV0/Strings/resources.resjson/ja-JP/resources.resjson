@@ -57,6 +57,6 @@
   "loc.messages.PathExists": "リモート マシンに %s が存在します",
   "loc.messages.PathNotExists": "リモート マシンに %s が存在しません",
   "loc.messages.UploadFolderFailed": "フォルダー %s をリモート コンピューター上の %s にアップロードできませんでした。%s。",
-  "loc.messages.TargetPathContainsBackslash": "File name '%s' contains a backslash, which is not supported when copying from this agent's operating system.",
-  "loc.messages.TargetPathEscapesTargetFolder": "File name '%s' would be copied outside the target folder '%s'."
+  "loc.messages.TargetPathContainsBackslash": "ファイル名 '%s' にはバックスラッシュが含まれています。このエージェントのオペレーティング システムからコピーする場合、バックスラッシュはサポートされません。",
+  "loc.messages.TargetPathEscapesTargetFolder": "ファイル名 '%s' はターゲット フォルダー '%s' の外部にコピーされます。"
 }

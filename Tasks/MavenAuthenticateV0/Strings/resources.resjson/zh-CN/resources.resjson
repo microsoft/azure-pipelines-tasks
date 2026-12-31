@@ -23,5 +23,15 @@
   "loc.messages.Error_FailedCleanupM2": "未能从用户 settings.xml 文件中删除凭据: %s",
   "loc.messages.Error_FailedToGetServiceConnectionAuth": "无法从服务连接 %s 获取联合凭据。",
   "loc.messages.Warning_ChmodFailed": "无法对 %s (模式 %s)设置限制性权限: %s。将在未收紧权限的情况下继续。",
-  "loc.messages.Warning_StatFailed": "无法读取 %s 的权限： %s。可能无法还原原始权限。"
+  "loc.messages.Warning_StatFailed": "无法读取 %s 的权限： %s。可能无法还原原始权限。",
+  "loc.messages.Warning_HomeEnvVarIgnored": "%s 环境变量与帐户主目录不同，已忽略该环境变量。正在使用 %s。",
+  "loc.messages.Warning_AccountHomeLookupFailed": "无法确定帐户主目录： %s。正在从环境中回退到主目录。",
+  "loc.messages.Warning_AccountHomeUnusable": "帐户主目录 '%s' 不可用。正在从环境中回退到主目录。",
+  "loc.messages.Error_FallbackHomeNotAbsolute": "环境中的主目录('%s')不是绝对路径，因此不会在其中写入凭据。请将智能体作为具有主目录的帐户运行，或改用 Maven 任务的源身份验证。",
+  "loc.messages.Error_FallbackHomeUnreadable": "无法检查环境中的主目录('%s'): %s。不会在其中写入凭据。请将智能体作为具有主目录的帐户运行，或改用 Maven 任务的源身份验证。",
+  "loc.messages.Error_FallbackHomeInAgentFolder": "环境中的主目录('%s')位于智能体文件夹 '%s' 内，因此不会在其中写入凭据。请将智能体作为具有主目录的帐户运行，或改用 Maven 任务的源身份验证。",
+  "loc.messages.Error_FallbackHomeNotOwned": "环境中的主目录('%s')不属于当前用户，因此不会在其中写入凭据。请将智能体作为具有主目录的帐户运行，或改用 Maven 任务的源身份验证。",
+  "loc.messages.Error_FallbackHomeWritableByOthers": "环境中的主目录('%s')可由其他用户写入，因此不会在其中写入凭据。请将智能体作为具有主目录的帐户运行，或改用 Maven 任务的源身份验证。",
+  "loc.messages.Error_FallbackHomeSymlink": "环境中的主目录下的 Maven 设置路径 '%s' 是符号链接，因此不会在其中写入凭据。请将智能体作为具有主目录的帐户运行，或改用 Maven 任务的源身份验证。",
+  "loc.messages.Warning_FallbackHomeJavaCompat": "正在将凭据写入 %s。当帐户没有可用的主目录时，Java 18 及更早版本不会从此位置读取 Maven 设置。如果身份验证失败，请将 '-s %s' 传递到 Maven。"
 }

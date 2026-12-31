@@ -130,5 +130,6 @@
   "loc.messages.NoAssociatedArtifacts": "找不到任何相關成品",
   "loc.messages.OperationFailed": "無法於 %s，錯誤: %s",
   "loc.messages.RetryingOperation": "錯誤: 在 %s，正在重試作業 => 暫止的重試次數: %s",
-  "loc.messages.ExpiredServicePrincipal": "無法擷取 Azure 的存取權杖。請驗證使用的服務主體是否有效且未過期。"
+  "loc.messages.ExpiredServicePrincipal": "無法擷取 Azure 的存取權杖。請驗證使用的服務主體是否有效且未過期。",
+  "loc.messages.InvalidAzureStorageContainerName": "The Azure Storage container name is invalid. Container names must be 3-63 characters long and contain only lowercase letters, numbers, and single hyphens, starting and ending with a letter or number."
 }

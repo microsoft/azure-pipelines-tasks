@@ -130,5 +130,6 @@
   "loc.messages.NoAssociatedArtifacts": "Non sono stati trovati artefatti associati",
   "loc.messages.OperationFailed": "Operazione non riuscita in %s. Errore: %s",
   "loc.messages.RetryingOperation": "Errore in %s. L'operazione verrà ripetuta => Tentativi in sospeso: %s",
-  "loc.messages.ExpiredServicePrincipal": "Non è stato possibile recuperare il token di accesso per Azure. Verificare che l'entità servizio usata sia valida e non sia scaduta."
+  "loc.messages.ExpiredServicePrincipal": "Non è stato possibile recuperare il token di accesso per Azure. Verificare che l'entità servizio usata sia valida e non sia scaduta.",
+  "loc.messages.InvalidAzureStorageContainerName": "The Azure Storage container name is invalid. Container names must be 3-63 characters long and contain only lowercase letters, numbers, and single hyphens, starting and ending with a letter or number."
 }

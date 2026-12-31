@@ -57,6 +57,6 @@
   "loc.messages.PathExists": "远程计算机上仍存在 %s",
   "loc.messages.PathNotExists": "远程计算机上不存在 %s",
   "loc.messages.UploadFolderFailed": "未能将文件夹 %s 上传到远程计算机上的 %s。%s。",
-  "loc.messages.TargetPathContainsBackslash": "File name '%s' contains a backslash, which is not supported when copying from this agent's operating system.",
-  "loc.messages.TargetPathEscapesTargetFolder": "File name '%s' would be copied outside the target folder '%s'."
+  "loc.messages.TargetPathContainsBackslash": "文件名“%s”包含反斜杠，从此智能体的操作系统复制时不支持该字符。",
+  "loc.messages.TargetPathEscapesTargetFolder": "文件名“%s”将被复制到目标文件夹“%s”之外。"
 }
