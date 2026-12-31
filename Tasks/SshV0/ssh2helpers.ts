@@ -82,9 +82,9 @@ function handlePasswordInput(data: string, stream: any, password: string, dataBu
  * @param data
  */
 function handleError(data: any): void {
-    tl.debug('stderr = ' + data);
+    tl.debugExternalOutput('stderr = ' + data, { source: 'remote' });
     if (data && data.toString().trim() !== '') {
-        tl.error(data.toString('utf8'), IssueSource.CustomerScript);
+        tl.errorExternalOutput(data.toString('utf8'), { source: 'remote', issueSource: IssueSource.CustomerScript });
     }
 }
 
@@ -98,7 +98,7 @@ function handleError(data: any): void {
  * @param signal signal
  */
 function handleStreamClose(command: string, stdErrWritten: boolean, defer: Q.Deferred<string>, options: RemoteCommandOptions, code: any, signal: any): void {
-    tl.debug('code = ' + code + ', signal = ' + signal);
+    tl.debugExternalOutput('code = ' + code + ', signal = ' + signal, { source: 'remote' });
 
     //based on the options decide whether to fail the build or not if data was written to STDERR
     if (stdErrWritten && options.failOnStdErr) {
@@ -120,7 +120,11 @@ function handleStreamClose(command: string, stdErrWritten: boolean, defer: Q.Def
  */
 export async function copyScriptToRemoteMachine(absolutePath: string, remotePath: string, sftpConfig: SftpClient.ConnectOptions): Promise<string> {
     const defer = Q.defer<string>();
-    const sftpClient = new SftpClient();
+    const sftpClient = new SftpClient('sftp', {
+        error: (err: Error) => tl.debugExternalOutput(`sftpClient: ${err.message}`, { source: 'remote' }),
+        end: () => tl.debug('sftpClient: end event raised'),
+        close: () => tl.debug('sftpClient: close event raised')
+    });
 
     try {
         await sftpClient.connect(sftpConfig);
@@ -133,11 +137,11 @@ export async function copyScriptToRemoteMachine(absolutePath: string, remotePath
 
     try {
         sftpClient.on('error', (err) => {
-            tl.debug(`sftpClient: Ignoring error diconnecting: ${err}`);
+            tl.debugExternalOutput(`sftpClient: Ignoring error diconnecting: ${err}`, { source: 'remote' });
         }); // ignore logout errors - since there could be spontaneous ECONNRESET errors after logout; see: https://github.com/mscdex/node-imap/issues/695
         await sftpClient.end();
     } catch(err) {
-        tl.debug(`Failed to close SFTP client: ${err}`);
+        tl.debugExternalOutput(`Failed to close SFTP client: ${err}`, { source: 'remote' });
     }
     return defer.promise;
 }
