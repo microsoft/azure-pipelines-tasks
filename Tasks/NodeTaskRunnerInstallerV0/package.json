@@ -11,8 +11,8 @@
   "dependencies": {
     "@types/node": "^24.10.0",
     "@types/mocha": "^10.0.10",
-    "azure-pipelines-task-lib": "^5.280.3",
-    "azure-pipelines-tool-lib": "^2.281.0"
+    "azure-pipelines-task-lib": "^5.285.0",
+    "azure-pipelines-tool-lib": "^2.284.0"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

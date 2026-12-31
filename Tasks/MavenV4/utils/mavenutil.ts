@@ -15,7 +15,7 @@ import { addPropToJson } from './addPropToJson';
 let stripbom = require('strip-bom');
 let base64 = require('base-64');
 let utf8 = require('utf8');
-let uuidV4 = require("uuid/v4");
+import { v4 as uuidV4 } from 'uuid';
 
 const accessTokenEnvSetting: string = 'ENV_MAVEN_ACCESS_TOKEN';
 
