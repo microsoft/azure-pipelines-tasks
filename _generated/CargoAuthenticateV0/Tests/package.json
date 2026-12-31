@@ -20,6 +20,6 @@
     "undici-types": "^5.26.5"
   },
   "overrides": {
-    "uuid": "7.0.3"
+    "uuid": "11.1.1"
   }
 }

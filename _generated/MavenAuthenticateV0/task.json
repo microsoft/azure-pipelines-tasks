@@ -9,7 +9,7 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 0,
-    "Minor": 283,
+    "Minor": 285,
     "Patch": 0
   },
   "runsOn": [
@@ -122,7 +122,7 @@
     "Warning_FallbackHomeJavaCompat": "Writing credentials to %s. Java 18 and earlier don't read Maven settings from this location when the account has no usable home directory. If authentication fails, pass '-s %s' to Maven."
   },
   "_buildConfigMapping": {
-    "Default": "0.283.0",
-    "wif_242": "0.283.1"
+    "Default": "0.285.0",
+    "wif_242": "0.285.1"
   }
 }
