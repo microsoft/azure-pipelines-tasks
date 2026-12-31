@@ -309,7 +309,7 @@ async function isTargetPowerShell(sshClient: any): Promise<boolean> {
             });
         });
     } catch (err) {
-        tl.debug(`PowerShell detection probe failed: ${err}`);
+        tl.debugExternalOutput(`PowerShell detection probe failed: ${err}`, { source: 'remote' });
         return false;
     } finally {
         clearTimeout(timeout);
