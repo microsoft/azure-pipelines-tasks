@@ -8,6 +8,9 @@ import { goodAnswers } from './goodAnswers';
 const taskPath: string = path.join(__dirname, '..', 'publishbuildartifacts.js');
 const taskRunner = new TaskMockRunner(taskPath);
 
+process.env['DISTRIBUTEDTASK_TASKS_ENABLEARTIFACTNAMEVALIDATION'] = 'true';
+process.env['DISTRIBUTEDTASK_TASKS_ENABLEARTIFACTNAMEVALIDATIONTELEMETRY'] = 'true';
+
 taskRunner.setInput('PathtoPublish', 'C:\\bin\\release');
 taskRunner.setInput('ArtifactName', 'drop');
 taskRunner.setInput('ArtifactType', 'FilePath');

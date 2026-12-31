@@ -12,7 +12,6 @@ const npmrcPath = process.env[TestEnvVars.cleanupNpmrcPath] || '';
 if (npmrcPath) {
     tr.setInput('workingFile', npmrcPath);
 }
-
 const saveNpmrcPath = process.env[TestEnvVars.cleanupSaveNpmrcPath] || '';
 if (saveNpmrcPath) {
     process.env['SAVE_NPMRC_PATH'] = saveNpmrcPath;
@@ -32,17 +31,14 @@ if (indexFilePath) { existAnswers[indexFilePath] = indexShouldExist; }
 if (npmrcPath)     { existAnswers[npmrcPath]     = npmrcShouldExist; }
 if (tempDirectory) { existAnswers[tempDirectory] = tempDirExists;    }
 
-const rmRFAnswers: { [key: string]: { success: boolean } } = {};
-if (tempDirectory) { rmRFAnswers[tempDirectory] = { success: true }; }
-
 const answers: ma.TaskLibAnswers = {
     which: {},
     checkPath: {},
     exist: existAnswers,
-    rmRF: rmRFAnswers,
     stats: {}
 };
 tr.setAnswers(answers);
+tr.registerMockExport('rmRF', (directory: string) => console.log(`rmRF ${directory}`));
 
 if (require.main === module) {
     tr.run();
