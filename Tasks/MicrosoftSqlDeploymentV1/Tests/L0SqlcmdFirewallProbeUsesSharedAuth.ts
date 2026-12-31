@@ -47,11 +47,11 @@ const a: ma.TaskLibAnswers = {
     exec: {
         // Probe: master database, 15s login timeout, same auth mapping as the deployment.
         // Succeeding here means no firewall rule is needed.
-        [`/usr/bin/sqlcmd -S myserver.database.windows.net -d master --authentication-method ActiveDirectoryServicePrincipal -U my-client-id@my-tenant-id -l 15 -Q ${probeQuery}`]: {
+        [`/usr/bin/sqlcmd -S myserver.database.windows.net -d master --authentication-method ActiveDirectoryServicePrincipal -U my-client-id@my-tenant-id -N true -l 15 -Q ${probeQuery}`]: {
             code: 0,
             stdout: 'Validating connection from Azure Pipelines SQL Deployment Task'
         },
-        '/usr/bin/sqlcmd -S myserver.database.windows.net -d testdb --authentication-method ActiveDirectoryServicePrincipal -U my-client-id@my-tenant-id -l 30 -b -i test.sql': {
+        '/usr/bin/sqlcmd -S myserver.database.windows.net -d testdb --authentication-method ActiveDirectoryServicePrincipal -U my-client-id@my-tenant-id -N true -l 30 -b -i test.sql': {
             code: 0,
             stdout: 'Changed database context to testdb.'
         }

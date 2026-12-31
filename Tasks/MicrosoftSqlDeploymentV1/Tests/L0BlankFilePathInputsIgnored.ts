@@ -44,7 +44,7 @@ const a: ma.TaskLibAnswers = {
     which: { '/usr/bin/sqlcmd': '/usr/bin/sqlcmd' },
     exec: {
         // The password is passed via environment rather than on the command line.
-        '/usr/bin/sqlcmd -S localhost -d testdb -U sa -l 30 -b -i test.sql': {
+        '/usr/bin/sqlcmd -S localhost -d testdb -U sa -N true -l 30 -b -i test.sql': {
             code: 0,
             stdout: 'Changed database context to testdb.'
         }

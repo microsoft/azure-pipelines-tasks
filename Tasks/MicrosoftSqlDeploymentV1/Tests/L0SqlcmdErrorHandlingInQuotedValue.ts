@@ -32,7 +32,7 @@ const a: ma.TaskLibAnswers = {
 
 // Only the form carrying the task's own -b is answered, so suppressing it leaves the command
 // unmatched instead of passing on a run that would not stop at a failing statement.
-(a.exec as any)[`/usr/bin/sqlcmd -S myserver.database.windows.net -d db -U sa -l 30 -b -i ${scriptPath} -v Label=release -b canary`] = {
+(a.exec as any)[`/usr/bin/sqlcmd -S myserver.database.windows.net -d db -U sa -N true -l 30 -b -i ${scriptPath} -v Label=release -b canary`] = {
     code: 0,
     stdout: 'Changed database context to db.'
 };
