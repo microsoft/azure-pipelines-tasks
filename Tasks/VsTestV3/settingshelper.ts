@@ -8,7 +8,6 @@ import * as version from './vstestversion';
 import * as fs from 'fs';
 
 const xml2js = require('./node_modules/xml2js');
-const uuid = require('uuid');
 
 const parser = new xml2js.Parser();
 const builder = new xml2js.Builder();

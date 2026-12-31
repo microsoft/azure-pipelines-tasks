@@ -110,7 +110,7 @@ describe('Coverage publisher containment launch', function () {
             },
             statSync: () => ({ isDirectory: () => isDirectory })
         });
-        mocker.registerMock('uuid/v4', () => 'report');
+        mocker.registerMock('uuid', { v4: () => 'report' });
         mocker.registerMock('child_process', { execSync: () => {} });
         publisher = await import('coveragepublisher/coveragepublisher');
     });

@@ -1,5 +1,5 @@
 import { WebRequest, sendRequest } from 'azure-pipelines-tasks-utility-common/restutilities';
-let uuid = require('uuid');
+import { v4 as uuidV4 } from 'uuid';
 import * as tl from 'azure-pipelines-task-lib/task';
 import * as dockerCommandUtils from "azure-pipelines-tasks-docker-common/dockercommandutils";
 import { writeFileSync } from 'fs';
@@ -114,7 +114,7 @@ export class TestResultPublisher {
         let resultFilePath: string = null;
         try {
             const agentTempDirectory = tl.getVariable('Agent.TempDirectory');
-            resultFilePath = path.join(agentTempDirectory, uuid.v1() + '.json');
+            resultFilePath = path.join(agentTempDirectory, uuidV4() + '.json');
     
             writeFileSync(resultFilePath, fileContent);
         } catch (ex) {
@@ -176,7 +176,7 @@ export class TestResultPublisher {
           };
 
           return {
-            name: uuid.v1(),
+            name: uuidV4(),
             description: "Test Results from Container structure test",
             resourceUri:[resourceUri],
             kind: "ATTESTATION",
