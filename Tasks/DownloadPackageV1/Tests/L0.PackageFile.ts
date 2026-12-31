@@ -2,6 +2,10 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { pipeline } from 'stream';
+import * as zlib from 'zlib';
+
+const tar = require('tar-fs');
 
 // PackageFile constructor uses tl.getVariable('Agent.TempDirectory').
 // We stub the task-lib module to avoid any real task-lib side effects.
@@ -160,8 +164,8 @@ describe('DownloadPackageV1 L0 Suite - PackageFile Unit Behavior', function () {
             fs.mkdirSync(outside);
         });
 
-        afterEach(() => {
-            fs.rmSync(testRoot, { recursive: true, force: true });
+        afterEach(async () => {
+            await fs.promises.rm(testRoot, { recursive: true, force: true, maxRetries: 3 });
         });
 
         function createDirectoryLink(target: string, linkPath: string): void {
@@ -176,6 +180,240 @@ describe('DownloadPackageV1 L0 Suite - PackageFile Unit Behavior', function () {
                 return undefined;
             };
             return archivePath;
+        }
+
+        async function writeTarArchive(
+            entries = [{ name: 'entry.txt', content: 'package contents' }],
+            links: { name: string; target: string }[] = []
+        ): Promise<string> {
+            const input = path.join(testRoot, 'tar-input');
+            fs.mkdirSync(input);
+            for (const entry of entries) {
+                const filePath = path.join(input, entry.name);
+                fs.mkdirSync(path.dirname(filePath), { recursive: true });
+                fs.writeFileSync(filePath, entry.content);
+            }
+            for (const link of links) {
+                const linkPath = path.join(input, link.name);
+                fs.mkdirSync(path.dirname(linkPath), { recursive: true });
+                fs.symlinkSync(link.target, linkPath, 'file');
+            }
+            const archivePath = path.join(testRoot, 'package.tgz');
+            await new Promise<void>((resolve, reject) => {
+                pipeline(
+                    tar.pack(input),
+                    zlib.createGzip(),
+                    fs.createWriteStream(archivePath),
+                    error => error ? reject(error) : resolve()
+                );
+            });
+            (tl as any).getVariable = (name: string) => {
+                if (name === 'Agent.TempDirectory') return testRoot;
+                return undefined;
+            };
+            return archivePath;
+        }
+
+        it('waits for npm extraction and overwrites regular nested files', async () => {
+            fs.mkdirSync(path.join(destination, 'lib'));
+            fs.writeFileSync(path.join(destination, 'lib', 'target.txt'), 'original contents');
+            await writeTarArchive([
+                { name: 'lib/target.txt', content: 'replacement contents' },
+                { name: '..cache/target.txt', content: 'nested contents' }
+            ]);
+
+            await new PackageFile(true, destination, 'package.tgz').process();
+
+            assert.strictEqual(fs.readFileSync(path.join(destination, 'lib', 'target.txt'), 'utf8'), 'replacement contents');
+            assert.strictEqual(fs.readFileSync(path.join(destination, '..cache', 'target.txt'), 'utf8'), 'nested contents');
+        });
+
+        for (const linkType of ['existing', 'dangling', 'chained', 'linked parent', 'dangling linked parent', 'empty member']) {
+            it(`rejects a TAR write through an outside file link (${linkType})`, async () => {
+                const sibling = path.join(testRoot, 'destination-sibling');
+                fs.mkdirSync(sibling);
+                const targetPath = path.join(sibling, 'target.txt');
+                if (!linkType.startsWith('dangling')) {
+                    fs.writeFileSync(targetPath, 'original contents');
+                }
+                let linkTarget = targetPath;
+                if (linkType === 'chained') {
+                    linkTarget = path.join(destination, 'forwarder');
+                    fs.symlinkSync(targetPath, linkTarget, 'file');
+                } else if (linkType.endsWith('linked parent')) {
+                    createDirectoryLink(sibling, path.join(destination, 'target-parent'));
+                    linkTarget = path.join(destination, 'target-parent', 'target.txt');
+                }
+                fs.mkdirSync(path.join(destination, 'nested'));
+                fs.symlinkSync(linkTarget, path.join(destination, 'nested', 'entry.txt'), 'file');
+                await writeTarArchive([{ name: 'nested/entry.txt', content: linkType === 'empty member' ? '' : 'package contents' }]);
+
+                await assert.rejects(() => new PackageFile(true, destination, 'package.tgz').process(), /InvalidArchiveEntryLink/);
+
+                if (linkType.startsWith('dangling')) {
+                    assert.strictEqual(fs.existsSync(targetPath), false);
+                } else {
+                    assert.strictEqual(fs.readFileSync(targetPath, 'utf8'), 'original contents');
+                }
+            });
+        }
+
+        for (const linkType of ['existing', 'dangling', 'chained dangling', 'linked parent']) {
+            it(`allows a TAR write through an internal file link (${linkType})`, async () => {
+                fs.mkdirSync(path.join(destination, '..cache'));
+                const targetPath = path.join(destination, '..cache', 'target.txt');
+                if (linkType === 'existing') {
+                    fs.writeFileSync(targetPath, 'original contents');
+                }
+                let linkTarget = path.join('..cache', 'target.txt');
+                if (linkType === 'chained dangling') {
+                    fs.symlinkSync(linkTarget, path.join(destination, 'forwarder'), 'file');
+                    linkTarget = 'forwarder';
+                } else if (linkType === 'linked parent') {
+                    createDirectoryLink(path.join(destination, '..cache'), path.join(destination, 'target-parent'));
+                    linkTarget = path.join('target-parent', 'target.txt');
+                }
+                fs.symlinkSync(linkTarget, path.join(destination, 'entry.txt'), 'file');
+                await writeTarArchive();
+
+                await new PackageFile(true, destination, 'package.tgz').process();
+
+                assert.strictEqual(fs.readFileSync(targetPath, 'utf8'), 'package contents');
+                assert.ok(fs.lstatSync(path.join(destination, 'entry.txt')).isSymbolicLink());
+            });
+        }
+
+        describe('POSIX TAR link-target resolution', function () {
+            before(function () {
+                if (process.platform === 'win32') {
+                    this.skip();
+                }
+            });
+
+            for (const targetExists of [true, false]) {
+                it(`rejects an outside target after a linked directory and parent segment (existing: ${targetExists})`, async () => {
+                    fs.mkdirSync(path.join(outside, 'deep'));
+                    const targetPath = path.join(outside, 'target.txt');
+                    if (targetExists) {
+                        fs.writeFileSync(targetPath, 'original contents');
+                    }
+                    const lexicalTarget = path.join(destination, 'target.txt');
+                    fs.writeFileSync(lexicalTarget, 'internal contents');
+                    createDirectoryLink(path.join(outside, 'deep'), path.join(destination, 'alias'));
+                    fs.symlinkSync('alias/../target.txt', path.join(destination, 'entry.txt'), 'file');
+                    await writeTarArchive();
+
+                    await assert.rejects(() => new PackageFile(true, destination, 'package.tgz').process(), /InvalidArchiveEntryLink/);
+
+                    assert.strictEqual(fs.readFileSync(lexicalTarget, 'utf8'), 'internal contents');
+                    if (targetExists) {
+                        assert.strictEqual(fs.readFileSync(targetPath, 'utf8'), 'original contents');
+                    } else {
+                        assert.strictEqual(fs.existsSync(targetPath), false);
+                    }
+                });
+
+                it(`allows an internal target after a linked directory and parent segment (existing: ${targetExists})`, async () => {
+                    const parent = path.join(destination, 'real');
+                    fs.mkdirSync(path.join(parent, 'deep'), { recursive: true });
+                    const targetPath = path.join(parent, 'target.txt');
+                    if (targetExists) {
+                        fs.writeFileSync(targetPath, 'original contents');
+                    }
+                    const lexicalTarget = path.join(testRoot, 'target.txt');
+                    fs.writeFileSync(lexicalTarget, 'outside contents');
+                    createDirectoryLink(path.join(parent, 'deep'), path.join(testRoot, 'alias'));
+                    fs.symlinkSync('../alias/../target.txt', path.join(destination, 'entry.txt'), 'file');
+                    await writeTarArchive();
+
+                    await new PackageFile(true, destination, 'package.tgz').process();
+
+                    assert.strictEqual(fs.readFileSync(targetPath, 'utf8'), 'package contents');
+                    assert.strictEqual(fs.readFileSync(lexicalTarget, 'utf8'), 'outside contents');
+                });
+            }
+
+            it('preserves internal symbolic links supplied by a TAR archive', async () => {
+                await writeTarArchive(
+                    [{ name: 'target.txt', content: 'package contents' }],
+                    [{ name: 'entry.txt', target: 'target.txt' }]
+                );
+
+                await new PackageFile(true, destination, 'package.tgz').process();
+
+                assert.ok(fs.lstatSync(path.join(destination, 'entry.txt')).isSymbolicLink());
+                assert.strictEqual(fs.readFileSync(path.join(destination, 'entry.txt'), 'utf8'), 'package contents');
+            });
+
+            it('resolves linked ancestors physically before selecting the TAR extraction root', async () => {
+                fs.mkdirSync(path.join(outside, 'deep'));
+                fs.mkdirSync(path.join(outside, 'output'));
+                createDirectoryLink(path.join(outside, 'deep'), path.join(testRoot, 'alias'));
+                const linkedParent = path.join(testRoot, 'linked-parent');
+                fs.symlinkSync('alias/..', linkedParent, 'dir');
+                await writeTarArchive();
+
+                await new PackageFile(true, path.join(linkedParent, 'output'), 'package.tgz').process();
+
+                assert.strictEqual(fs.readFileSync(path.join(outside, 'output', 'entry.txt'), 'utf8'), 'package contents');
+                assert.strictEqual(fs.existsSync(path.join(testRoot, 'output')), false);
+            });
+        });
+
+        it('rejects a TAR write through a circular file link', async () => {
+            fs.symlinkSync('forwarder', path.join(destination, 'entry.txt'), 'file');
+            fs.symlinkSync('entry.txt', path.join(destination, 'forwarder'), 'file');
+            await writeTarArchive();
+
+            await assert.rejects(() => new PackageFile(true, destination, 'package.tgz').process(), /InvalidArchiveEntryLink/);
+        });
+
+        it('allows a link above a new TAR extraction destination', async () => {
+            const linkedParent = path.join(testRoot, 'linked-parent');
+            createDirectoryLink(outside, linkedParent);
+            await writeTarArchive();
+
+            await new PackageFile(true, path.join(linkedParent, 'new-output'), 'package.tgz').process();
+
+            assert.strictEqual(fs.readFileSync(path.join(outside, 'new-output', 'entry.txt'), 'utf8'), 'package contents');
+        });
+
+        it('rejects a TAR write through an outside directory link', async () => {
+            createDirectoryLink(outside, path.join(destination, 'nested'));
+            await writeTarArchive([{ name: 'nested/entry.txt', content: 'package contents' }]);
+
+            await assert.rejects(() => new PackageFile(true, destination, 'package.tgz').process());
+
+            assert.strictEqual(fs.existsSync(path.join(outside, 'entry.txt')), false);
+        });
+
+        it('does not extract a TAR archive when extraction is disabled', async () => {
+            const targetPath = path.join(outside, 'target.txt');
+            fs.writeFileSync(targetPath, 'original contents');
+            fs.symlinkSync(targetPath, path.join(destination, 'entry.txt'), 'file');
+            await writeTarArchive();
+
+            await new PackageFile(false, destination, 'package.tgz').process();
+
+            assert.strictEqual(fs.readFileSync(targetPath, 'utf8'), 'original contents');
+        });
+
+        for (const archiveType of ['missing', 'invalid gzip', 'truncated gzip', 'invalid tar']) {
+            it(`propagates a TAR extraction error for ${archiveType}`, async () => {
+                const archivePath = await writeTarArchive();
+                if (archiveType === 'missing') {
+                    fs.unlinkSync(archivePath);
+                } else if (archiveType === 'invalid gzip') {
+                    fs.writeFileSync(archivePath, 'not a gzip archive');
+                } else if (archiveType === 'truncated gzip') {
+                    const archive = fs.readFileSync(archivePath);
+                    fs.writeFileSync(archivePath, archive.subarray(0, archive.length - 8));
+                } else {
+                    fs.writeFileSync(archivePath, zlib.gzipSync('not a tar archive'));
+                }
+
+                await assert.rejects(() => new PackageFile(true, destination, 'package.tgz').process());
+            });
         }
 
         it('extracts a regular NuGet package', async () => {
