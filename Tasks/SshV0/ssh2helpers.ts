@@ -121,7 +121,7 @@ function handleStreamClose(command: string, stdErrWritten: boolean, defer: Q.Def
 export async function copyScriptToRemoteMachine(absolutePath: string, remotePath: string, sftpConfig: SftpClient.ConnectOptions): Promise<string> {
     const defer = Q.defer<string>();
     const sftpClient = new SftpClient('sftp', {
-        error: (err: Error) => tl.debug(escapeVsoCommands(`sftpClient: ${err.message}`)),
+        error: (err: Error) => tl.debugExternalOutput(`sftpClient: ${err.message}`, { source: 'remote' }),
         end: () => tl.debug('sftpClient: end event raised'),
         close: () => tl.debug('sftpClient: close event raised')
     });
@@ -137,11 +137,11 @@ export async function copyScriptToRemoteMachine(absolutePath: string, remotePath
 
     try {
         sftpClient.on('error', (err) => {
-            tl.debug(`sftpClient: Ignoring error diconnecting: ${err}`);
+            tl.debugExternalOutput(`sftpClient: Ignoring error diconnecting: ${err}`, { source: 'remote' });
         }); // ignore logout errors - since there could be spontaneous ECONNRESET errors after logout; see: https://github.com/mscdex/node-imap/issues/695
         await sftpClient.end();
     } catch(err) {
-        tl.debug(`Failed to close SFTP client: ${err}`);
+        tl.debugExternalOutput(`Failed to close SFTP client: ${err}`, { source: 'remote' });
     }
     return defer.promise;
 }
