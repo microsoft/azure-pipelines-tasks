@@ -19,9 +19,9 @@ tmr.setAnswers({
         },
         "notation plugin list": {
             "code": 0,
-            "stdout": "extracted" 
+            "stdout": "plugin output"
         },
-        "notation sign localhost:5000/e2e@sha256:xxxxxx --plugin azure-kv --id https://xxx.vault.azure.net/keys/self-signed-cert/a12c1ba176df4476a9325ca48ff796ad --signature-format cose --plugin-config=self_signed=true --debug": {
+        "notation sign localhost:5000/e2e@sha256:xxxxxx --plugin azure-kv --id https://xxx.vault.azure.net/keys/self-signed-cert/a12c1ba176df4476a9325ca48ff796ad --signature-format cose --timestamp-url=https://timestamp.example.test --timestamp-root-cert=/tmp/timestamp-root.pem --plugin-config=ca_certs=/tmp/ca-bundle.pem --plugin-config=self_signed=true --debug": {
             "code": 0,
             "stdout": "extracted" 
         }
@@ -59,5 +59,8 @@ tmr.setInput('plugin', 'azureKeyVault');
 tmr.setInput('azurekvServiceConection', 'akv-service-connection');
 tmr.setInput('keyid', 'https://xxx.vault.azure.net/keys/self-signed-cert/a12c1ba176df4476a9325ca48ff796ad')
 tmr.setInput('selfSigned', 'true');
+tmr.setInput('timestampURL', '  https://timestamp.example.test  ');
+tmr.setInput('timestampRootCert', '  /tmp/timestamp-root.pem  ');
+tmr.setInput('caCertBundle', '  /tmp/ca-bundle.pem  ');
 
 tmr.run();

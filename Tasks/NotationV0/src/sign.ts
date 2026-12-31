@@ -1,12 +1,12 @@
 import * as taskLib from 'azure-pipelines-task-lib/task';
-import { IExecOptions, ToolRunner } from 'azure-pipelines-task-lib/toolrunner';
 import * as fs from 'fs';
 import * as path from 'path';
-import { AZURE_KV_PLUGIN_VERSION_FILE, NOTATION_BINARY, PLUGINS } from './lib/constants';
+import { AZURE_KV_PLUGIN_VERSION_FILE, PLUGINS } from './lib/constants';
 import { removeCredentialFile } from './lib/credentialFile';
 import { getVaultCredentials } from './lib/credentials';
 import { copyLegacyRegistryConfig, createSigningRoot, getPinnedNotationEnv } from './lib/env';
 import { getDownloadInfo, installFromURL } from './lib/install';
+import { execNotationSync } from './lib/notation';
 import { notationRunner } from './lib/runner';
 import { getArtifactReferences } from './lib/variables';
 
@@ -52,22 +52,17 @@ export async function sign(): Promise<void> {
                 try {
                     const keyVaultPluginEnv = { ...env, ...credentials.env };
 
-                    await notationRunner(artifactRefs, async (notation: ToolRunner, artifactRef: string, execOptions: IExecOptions) => {
-                        execOptions.env = keyVaultPluginEnv;
-                        return notation
-                            .arg(['sign', artifactRef,
-                                '--plugin', 'azure-kv',
-                                '--id', keyid,
-                                '--signature-format', signatureFormat])
-                            .argIf(timestampURL, `--timestamp-url=${timestampURL}`)
-                            .argIf(timestampRootCert, `--timestamp-root-cert=${timestampRootCert}`)
-                            .argIf(allowReferrerAPI, '--allow-referrers-api')
-                            .argIf(caCertBundle, `--plugin-config=ca_certs=${caCertBundle}`)
-                            .argIf(selfSignedCert, '--plugin-config=self_signed=true')
-                            .argIf(isSupportCredentialType(installedVersion), `--plugin-config=credential_type=${credentials.credentialType}`)
-                            .argIf(debug && debug.toLowerCase() === 'true', '--debug')
-                            .exec(execOptions);
-                    })
+                    await notationRunner(artifactRefs, (artifactRef: string) => {
+                        const args = ['sign', artifactRef, '--plugin', 'azure-kv', '--id', keyid, '--signature-format', signatureFormat];
+                        if (timestampURL) args.push(`--timestamp-url=${timestampURL.trim()}`);
+                        if (timestampRootCert) args.push(`--timestamp-root-cert=${timestampRootCert.trim()}`);
+                        if (allowReferrerAPI) args.push('--allow-referrers-api');
+                        if (caCertBundle) args.push(`--plugin-config=ca_certs=${caCertBundle.trim()}`);
+                        if (selfSignedCert) args.push('--plugin-config=self_signed=true');
+                        if (isSupportCredentialType(installedVersion)) args.push(`--plugin-config=credential_type=${credentials.credentialType}`);
+                        if (debug && debug.toLowerCase() === 'true') args.push('--debug');
+                        return args;
+                    }, { env: keyVaultPluginEnv });
                 } finally {
                     removeCredentialFile(credentials.credentialFile);
                 }
@@ -82,7 +77,7 @@ export async function sign(): Promise<void> {
 
 // Probe the installed CLI, not the requested plugin version or a previous install step.
 function supportsLibexec(): boolean {
-    const result = taskLib.tool(NOTATION_BINARY).arg('version').execSync({ silent: true });
+    const result = execNotationSync(['version'], { silent: true });
     if (result.error) {
         throw result.error;
     }
@@ -109,7 +104,7 @@ async function installAzureKV(versionPrefix: string, signingRoot: string, env: {
     // keep the archive in the task-owned directory so it is removed with it and repeated sign steps
     // in the same job do not collide on the download path
     await installFromURL(downloadInfo.url, downloadInfo.checksum, pluginDir, signingRoot);
-    taskLib.tool(NOTATION_BINARY).arg(['plugin', 'list']).execSync({ env });
+    execNotationSync(['plugin', 'list'], { env });
     return downloadInfo.version;
 }
 
