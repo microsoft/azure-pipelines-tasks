@@ -6,7 +6,7 @@ import path = require('path');
 import process = require('process');
 import stream = require('stream');
 import tl = require('azure-pipelines-task-lib/task');
-import { createJenkinsConsoleOutputStream } from '../job';
+import { createJenkinsConsoleOutputStream, validateJenkinsResultsDestination } from '../job';
 import { JobState, checkStateTransitions } from '../states';
 import { StringWritable } from '../util';
 
@@ -110,6 +110,27 @@ describe('JenkinsQueueJob L0 Suite', function () {
             assert(tr.failed, 'task should have failed');
         }, tr);
     });
+
+    it('accepts nested job result directories', () => {
+        const resultsRoot = path.resolve('jenkinsResults');
+        assert.doesNotThrow(() => validateJenkinsResultsDestination(resultsRoot, path.join(resultsRoot, 'folder', 'job')));
+    });
+
+    it('requires a job result directory below the configured root', () => {
+        const resultsRoot = path.resolve('jenkinsResults');
+        const sibling = path.resolve('jenkinsResults-other');
+        const message = /Jenkins results destination must be inside the results directory/;
+        assert.throws(() => validateJenkinsResultsDestination(resultsRoot, resultsRoot), message);
+        assert.throws(() => validateJenkinsResultsDestination(resultsRoot, sibling), message);
+    });
+
+    if (process.platform === 'win32') {
+        it('rejects ambiguous Windows result directory names', () => {
+            const resultsRoot = path.resolve('jenkinsResults');
+            assert.throws(() => validateJenkinsResultsDestination(resultsRoot, path.join(resultsRoot, 'job ')),
+                /Jenkins results destination must be inside the results directory/);
+        });
+    }
 
     it('[Job state] Run the longest test scenario of the state transitions', () => {
         let currentState: JobState = JobState.New;
