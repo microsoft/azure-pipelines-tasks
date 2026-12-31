@@ -76,6 +76,9 @@ async function main(): Promise<void> {
         let downloaderOptions = new engine.ArtifactEngineOptions();
         downloaderOptions.itemPattern = itemPattern;
         downloaderOptions.verbose = isVerbose;
+        downloaderOptions.vsoCommandMode = tl.getPipelineFeature('EnableVsoCommandBlockingRMTasks')
+            ? 'blockAndTelemetry'
+            : 'telemetryOnly';
 
         if (parallelLimit) {
             downloaderOptions.parallelProcessingLimit = parallelLimit;
