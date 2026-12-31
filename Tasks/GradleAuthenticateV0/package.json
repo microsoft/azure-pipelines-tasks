@@ -21,7 +21,7 @@
     "dependencies": {
         "@types/mocha": "^5.2.7",
         "@types/node": "^20.11.0",
-        "azure-pipelines-task-lib": "^5.283.3",
+        "azure-pipelines-task-lib": "^5.285.0",
         "azure-pipelines-tasks-artifacts-common": "^2.284.0",
         "mocha": "^10.2.0"
     },

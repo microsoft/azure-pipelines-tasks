@@ -13,7 +13,7 @@
   ],
   "version": {
     "Major": 1,
-    "Minor": 285,
+    "Minor": 286,
     "Patch": 1
   },
   "minimumAgentVersion": "2.144.0",
@@ -92,7 +92,7 @@
     "Warn_IgnoringFeedUrl": "Ignoring feedUrl"
   },
   "_buildConfigMapping": {
-    "Default": "1.285.0",
-    "wif_242": "1.285.1"
+    "Default": "1.286.0",
+    "wif_242": "1.286.1"
   }
 }

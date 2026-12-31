@@ -20,8 +20,8 @@
   "homepage": "https://github.com/Microsoft/azure-pipelines-tasks#readme",
   "dependencies": {
     "@types/mocha": "^5.2.7",
-    "azure-pipelines-task-lib": "^5.283.3",
-    "azure-pipelines-tasks-packaging-common": "^3.284.0",
+    "azure-pipelines-task-lib": "^5.285.0",
+    "azure-pipelines-tasks-packaging-common": "^3.284.1",
     "azure-pipelines-tasks-utility-common": "^3.284.2",
     "@types/node": "^24.10.0",
     "@types/semver": "6.0.1",

@@ -9,8 +9,8 @@
   "category": "Package",
   "version": {
     "Major": 1,
-    "Minor": 285,
-    "Patch": 3
+    "Minor": 286,
+    "Patch": 1
   },
   "runsOn": [
     "Agent",
@@ -153,7 +153,7 @@
     }
   },
   "_buildConfigMapping": {
-    "Default": "1.285.2",
-    "wif_242": "1.285.3"
+    "Default": "1.286.0",
+    "wif_242": "1.286.1"
   }
 }
