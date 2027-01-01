@@ -14,12 +14,16 @@ export class AzureAppServiceUtilityExt {
         this._appService = appService;
     }
 
-    public async updateScmTypeAndConfigurationDetails() : Promise<void>{
+    /**
+     * @param skipSiteConfigUpdate don't write the site configuration back, which a Flex Consumption site
+     * rejects because its configuration holds properties that are invalid for it.
+     */
+    public async updateScmTypeAndConfigurationDetails(skipSiteConfigUpdate: boolean = false) : Promise<void>{
         try {
             var configDetails = await this._appService.getConfiguration();
             var scmType: string = configDetails.properties.scmType;
             let shouldUpdateMetadata = false;
-            if (scmType && scmType.toLowerCase() === "none") {
+            if (scmType && scmType.toLowerCase() === "none" && !skipSiteConfigUpdate) {
                 configDetails.properties.scmType = 'VSTSRM';
                 tl.debug('updating SCM Type to VSTS-RM');
                 await this._appService.updateConfiguration(configDetails);
