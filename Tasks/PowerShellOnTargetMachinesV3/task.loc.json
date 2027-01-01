@@ -13,7 +13,7 @@
   "author": "Microsoft Corporation",
   "version": {
     "Major": 3,
-    "Minor": 283,
+    "Minor": 285,
     "Patch": 0
   },
   "groups": [
@@ -229,6 +229,8 @@
     "PS_TM_InvalidSessionVariablesInputFormat": "ms-resource:loc.messages.PS_TM_InvalidSessionVariablesInputFormat",
     "PS_TM_TaskFailed": "ms-resource:loc.messages.PS_TM_TaskFailed",
     "PS_TM_SessionConfigurationNameCannotBeNull": "ms-resource:loc.messages.PS_TM_SessionConfigurationNameCannotBeNull",
-    "PS_TM_UnableToParseSessionVariables": "ms-resource:loc.messages.PS_TM_UnableToParseSessionVariables"
+    "PS_TM_UnableToParseSessionVariables": "ms-resource:loc.messages.PS_TM_UnableToParseSessionVariables",
+    "InvalidScriptArguments0": "ms-resource:loc.messages.InvalidScriptArguments0",
+    "InvalidScriptPath0": "ms-resource:loc.messages.InvalidScriptPath0"
   }
 }
