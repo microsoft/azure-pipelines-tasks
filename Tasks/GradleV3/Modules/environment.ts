@@ -74,7 +74,10 @@ export function getExecOptions(): IExecOptions {
     const env: NodeJS.ProcessEnv = process.env;
     env[accessTokenEnvSetting] = env[accessTokenEnvSettingLegacy] = getSystemAccessToken();
     return <IExecOptions>{
-        env: env
+        env: env,
+        externalOutput: {
+            source: 'childProcess'
+        }
     };
 }
 
@@ -98,7 +101,11 @@ export function getGradleVersion(wrapperScript: string): string {
     const gradleVersionRunner: ToolRunner = tl.tool(wrapperScript);
     gradleVersionRunner.arg('--version');
 
-    const gradleOutput: string = gradleVersionRunner.execSync().stdout;
+    const gradleOutput: string = gradleVersionRunner.execSync({
+        externalOutput: {
+            source: 'childProcess'
+        }
+    }).stdout;
     const gradleVersion: string = extractGradleVersion(gradleOutput);
 
     if (gradleVersion === 'unknown'){

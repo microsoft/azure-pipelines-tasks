@@ -74,7 +74,10 @@ export function getExecOptions(): IExecOptions {
     const env: NodeJS.ProcessEnv = process.env;
     env[accessTokenEnvSetting] = env[accessTokenEnvSettingLegacy] = getSystemAccessToken();
     return <IExecOptions>{
-        env: env
+        env: env,
+        externalOutput: {
+            source: 'childProcess'
+        }
     };
 }
 

@@ -13,7 +13,11 @@ export function isMultiModuleProject(wrapperScript: string): boolean {
     gradleBuild.arg('properties');
     gradleBuild.line(tl.getInput('options', false));
 
-    const data: string = gradleBuild.execSync().stdout;
+    const data: string = gradleBuild.execSync({
+        externalOutput: {
+            source: 'childProcess'
+        }
+    }).stdout;
     if (typeof data !== 'undefined' && data) {
         const regex: RegExp = new RegExp('subprojects: .*');
         const subProjects: RegExpExecArray = regex.exec(data);

@@ -131,6 +131,24 @@ describe('Gradle L0 Suite', function () {
         }
     });
 
+    it('runs gradle with child process output options', async () => {
+        let tp: string = path.join(__dirname, 'L0ChildProcessOutputOptions.js');
+        let tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
+
+        try {
+            await tr.runAsync();
+
+            assert(tr.succeeded, 'task should have succeeded');
+            assert(tr.stdOutContained('Gradle run "properties" output source: childProcess'), 'should have run properties with child process output options');
+            assert(tr.stdOutContained('Gradle run "clean build jacocoTestReport" output source: childProcess'), 'should have run build with child process output options');
+        } catch (err) {
+            console.log(tr.stdout);
+            console.log(tr.stderr);
+            console.log(err);
+            throw err;
+        }
+    });
+
     it('run gradle with missing wrapperScript', async () => {
         let tp: string = path.join(__dirname, 'L0MissingWrapperScript.js');
         let tr: ttm.MockTestRunner = new ttm.MockTestRunner(tp);
