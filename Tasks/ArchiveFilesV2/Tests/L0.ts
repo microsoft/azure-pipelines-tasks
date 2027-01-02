@@ -1,4 +1,5 @@
 import * as assert from 'assert';
+import { execFileSync, spawnSync } from 'child_process';
 import * as utils from '../utils.js';
 import * as ttm from 'azure-pipelines-task-lib/mock-test';
 import fs = require('fs');
@@ -235,6 +236,74 @@ describe('ArchiveFiles L0 Suite', function () {
             });
         });
     }
+
+    describe('Exclusion patterns', function () {
+        const windows = process.platform === 'win32';
+        for (const includeRootFolder of [true, false]) {
+            it(`excludes files and subtrees from ZIP (includeRootFolder: ${includeRootFolder})`, function () {
+                this.timeout(10000);
+                const testDir = fs.mkdtempSync(path.join(__dirname, 'test_temp', 'exclusions-'));
+                const root = path.join(testDir, 'project');
+                const archive = path.join(testDir, 'filtered.zip');
+                const kept = ['.hidden', '--option.txt', 'nested/keep me.txt', '[literal].txt'];
+                const excluded = ['nested/draft.tmp', 'draft.tmp', 'nested/.git/config', 'l.txt'];
+                if (!windows) {
+                    kept.push('abc?');
+                    excluded.push('abcd');
+                }
+                try {
+                    fs.mkdirSync(path.join(root, 'empty'), { recursive: true });
+                    for (const file of [...kept, ...excluded]) {
+                        const absolute = path.join(root, file);
+                        fs.mkdirSync(path.dirname(absolute), { recursive: true });
+                        fs.writeFileSync(absolute, file);
+                    }
+                    const env = {
+                        ...process.env,
+                        AGENT_TEMPDIRECTORY: testDir,
+                        INPUT_ROOTFOLDERORFILE: root,
+                        INPUT_ARCHIVETYPE: 'zip',
+                        INPUT_ARCHIVEFILE: archive,
+                        INPUT_INCLUDEROOTFOLDER: String(includeRootFolder),
+                        INPUT_REPLACEEXISTINGARCHIVE: 'true',
+                        SYSTEM_DEBUG: 'false',
+                        DISTRIBUTEDTASK_TASKS_NODE_SKIPDEBUGLOGSWHENDEBUGMODEOFF: 'true',
+                        INPUT_EXCLUDEPATTERNS: '**/*.tmp\r\n**/.git\r\nl.txt\r\nabcd'
+                    };
+                    const entryPoint = path.join(__dirname, '..', 'archivefiles.js');
+                    const result = spawnSync(process.execPath, [entryPoint], { env, encoding: 'utf8' });
+                    assert.strictEqual(result.status, 0, result.stdout + result.stderr);
+
+                    let entries: string[];
+                    if (windows) {
+                        const sevenZip = path.join(__dirname, '..', '7zip', '7z.exe');
+                        const listing = execFileSync(sevenZip, ['l', '-slt', archive], { encoding: 'utf8' });
+                        entries = listing.split(/\r?\n/).filter(line => line.startsWith('Path = '))
+                            .slice(1).map(line => line.slice(7).replace(/\\/g, '/'));
+                    } else {
+                        entries = execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8' }).trimEnd().split('\n');
+                    }
+                    const prefix = includeRootFolder ? 'project/' : '';
+                    for (const file of kept) {
+                        assert(entries.includes(prefix + file), `Missing ${file}: ${entries.join(', ')}`);
+                    }
+                    for (const file of excluded) {
+                        assert(!entries.includes(prefix + file), `Unexpected entry ${file}`);
+                    }
+                    assert(entries.some(entry => entry.replace(/\/$/, '') === prefix + 'empty'));
+
+                    const saved = fs.readFileSync(archive);
+                    env.INPUT_EXCLUDEPATTERNS = '**';
+                    const empty = spawnSync(process.execPath, [entryPoint], { env, encoding: 'utf8' });
+                    assert(empty.stdout.includes('##vso[task.complete result=Failed;]'), empty.stdout + empty.stderr);
+                    assert(empty.stdout.includes('No files or empty directories remain'));
+                    assert.deepStrictEqual(fs.readFileSync(archive), saved);
+                } finally {
+                    fs.rmSync(testDir, { recursive: true, force: true });
+                }
+            });
+        }
+    });
 
     type ExternalOutputCall = {
         message: string;
