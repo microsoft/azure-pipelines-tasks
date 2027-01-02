@@ -5,7 +5,9 @@
   "loc.instanceNameFormat": "Archive $(rootFolderOrFile)",
   "loc.group.displayName.archive": "Archive",
   "loc.input.label.rootFolderOrFile": "Root folder or file to archive",
-  "loc.input.help.rootFolderOrFile": "Enter the root folder or file path to add to the archive. If a folder, everything under the folder will be added to the resulting archive.",
+  "loc.input.help.rootFolderOrFile": "Enter the root folder or file path to add to the archive. For a folder, all contents are included by default. Use Exclusion patterns to omit files or directories.",
+  "loc.input.label.excludePatterns": "Exclusion patterns",
+  "loc.input.help.excludePatterns": "Enter one exclusion glob per line, using forward slashes and paths relative to the selected folder. For a single file, match its name. Each pattern excludes matches. Do not prefix patterns with <code>!</code> or use them to re-include files. For example, use <code>**/*.tmp</code> to exclude temporary files and <code>**/.git</code> to exclude Git directories and their contents. Leave blank to archive all files. When filtering, exclude symbolic links and specify a file extension for ZIP and 7-Zip outputs. Existing entries are retained when appending. To filter a compressed TAR, create a new archive or enable replacement.",
   "loc.input.label.includeRootFolder": "Prepend root folder name to archive paths",
   "loc.input.help.includeRootFolder": "If selected, the root folder name will be prepended to file paths within the archive. Otherwise, all file paths will start one level lower.<p>For example, suppose the selected root folder is: <b>`/home/user/output/classes/`</b>, and contains: <b>`com/acme/Main.class`</b>. <ul><li>If selected, the resulting archive would contain: <b>`classes/com/acme/Main.class`</b>.</li><li>Otherwise, the resulting archive would contain: <b>`com/acme/Main.class`</b>.</li></ul>",
   "loc.input.label.archiveType": "Archive type",
@@ -31,5 +33,10 @@
   "loc.messages.FailedArchiveFile": "Specified archive file: %s cannot be created because it cannot be accessed: %s",
   "loc.messages.FoundNFiles": "Found %d files",
   "loc.messages.ArchivingFile": "Archiving file: %s",
+  "loc.messages.NoFilesAfterExclusions": "No files or empty directories remain after applying the archive exclusions.",
+  "loc.messages.FilteredArchiveSymbolicLink": "Cannot archive symbolic link with exclusion patterns: %s. Exclude the link or archive a directory containing regular files.",
+  "loc.messages.FilteredArchiveUnsupportedFileName": "The archive format cannot use an exclusion file list with a file name containing a line break or unsupported quote.",
+  "loc.messages.FilteredArchiveCannotAppendCompressedTar": "Cannot append to a compressed TAR with exclusions. Choose a new archive file or enable replacement.",
+  "loc.messages.FilteredArchiveRequiresExtension": "Exclusions require an explicit archive extension for ZIP and 7-Zip. Enter the complete archive file name.",
   "loc.messages.MoreFiles": "... %d more ..."
 }

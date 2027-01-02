@@ -19,7 +19,7 @@
   "minimumAgentVersion": "2.182.1",
   "version": {
     "Major": 2,
-    "Minor": 284,
+    "Minor": 286,
     "Patch": 0
   },
   "groups": [
@@ -38,6 +38,14 @@
       "defaultValue": "$(Build.BinariesDirectory)",
       "required": true,
       "helpMarkDown": "ms-resource:loc.input.help.rootFolderOrFile"
+    },
+    {
+      "name": "excludePatterns",
+      "type": "multiLine",
+      "label": "ms-resource:loc.input.label.excludePatterns",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "ms-resource:loc.input.help.excludePatterns"
     },
     {
       "name": "includeRootFolder",
@@ -169,6 +177,11 @@
     "FailedArchiveFile": "ms-resource:loc.messages.FailedArchiveFile",
     "FoundNFiles": "ms-resource:loc.messages.FoundNFiles",
     "ArchivingFile": "ms-resource:loc.messages.ArchivingFile",
+    "NoFilesAfterExclusions": "ms-resource:loc.messages.NoFilesAfterExclusions",
+    "FilteredArchiveSymbolicLink": "ms-resource:loc.messages.FilteredArchiveSymbolicLink",
+    "FilteredArchiveUnsupportedFileName": "ms-resource:loc.messages.FilteredArchiveUnsupportedFileName",
+    "FilteredArchiveCannotAppendCompressedTar": "ms-resource:loc.messages.FilteredArchiveCannotAppendCompressedTar",
+    "FilteredArchiveRequiresExtension": "ms-resource:loc.messages.FilteredArchiveRequiresExtension",
     "MoreFiles": "ms-resource:loc.messages.MoreFiles"
   }
 }

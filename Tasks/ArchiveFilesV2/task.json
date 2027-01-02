@@ -19,7 +19,7 @@
   "minimumAgentVersion": "2.182.1",
   "version": {
     "Major": 2,
-    "Minor": 284,
+    "Minor": 286,
     "Patch": 0
   },
   "groups": [
@@ -37,7 +37,15 @@
       "label": "Root folder or file to archive",
       "defaultValue": "$(Build.BinariesDirectory)",
       "required": true,
-      "helpMarkDown": "Enter the root folder or file path to add to the archive. If a folder, everything under the folder will be added to the resulting archive."
+      "helpMarkDown": "Enter the root folder or file path to add to the archive. For a folder, all contents are included by default. Use Exclusion patterns to omit files or directories."
+    },
+    {
+      "name": "excludePatterns",
+      "type": "multiLine",
+      "label": "Exclusion patterns",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "Enter one exclusion glob per line, using forward slashes and paths relative to the selected folder. For a single file, match its name. Each pattern excludes matches. Do not prefix patterns with <code>!</code> or use them to re-include files. For example, use <code>**/*.tmp</code> to exclude temporary files and <code>**/.git</code> to exclude Git directories and their contents. Leave blank to archive all files. When filtering, exclude symbolic links and specify a file extension for ZIP and 7-Zip outputs. Existing entries are retained when appending. To filter a compressed TAR, create a new archive or enable replacement."
     },
     {
       "name": "includeRootFolder",
@@ -169,6 +177,11 @@
     "FailedArchiveFile": "Specified archive file: %s cannot be created because it cannot be accessed: %s",
     "FoundNFiles": "Found %d files",
     "ArchivingFile": "Archiving file: %s",
+    "NoFilesAfterExclusions": "No files or empty directories remain after applying the archive exclusions.",
+    "FilteredArchiveSymbolicLink": "Cannot archive symbolic link with exclusion patterns: %s. Exclude the link or archive a directory containing regular files.",
+    "FilteredArchiveUnsupportedFileName": "The archive format cannot use an exclusion file list with a file name containing a line break or unsupported quote.",
+    "FilteredArchiveCannotAppendCompressedTar": "Cannot append to a compressed TAR with exclusions. Choose a new archive file or enable replacement.",
+    "FilteredArchiveRequiresExtension": "Exclusions require an explicit archive extension for ZIP and 7-Zip. Enter the complete archive file name.",
     "MoreFiles": "... %d more ..."
   }
 }
