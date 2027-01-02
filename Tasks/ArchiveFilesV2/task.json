@@ -37,7 +37,7 @@
       "label": "Root folder or file to archive",
       "defaultValue": "$(Build.BinariesDirectory)",
       "required": true,
-      "helpMarkDown": "Enter the root folder or file path to add to the archive. If a folder, everything under the folder will be added to the resulting archive."
+      "helpMarkDown": "Enter the root folder or file path to add to the archive. For a folder, all contents are included by default. Use Exclusion patterns to omit files or directories."
     },
     {
       "name": "excludePatterns",
@@ -45,7 +45,7 @@
       "label": "Exclusion patterns",
       "defaultValue": "",
       "required": false,
-      "helpMarkDown": "Enter one exclusion glob per line, using forward slashes and paths relative to the selected folder. For a single file, match its name. For example, use <code>**/*.tmp</code> to exclude temporary files and <code>**/.git</code> to exclude Git directories and their contents. Leave blank to archive all files. With exclusions, symbolic links must be excluded. Existing entries are retained when appending. To filter a compressed TAR, create a new archive or enable replacement."
+      "helpMarkDown": "Enter one exclusion glob per line, using forward slashes and paths relative to the selected folder. For a single file, match its name. Each pattern excludes matches. Do not prefix patterns with <code>!</code> or use them to re-include files. For example, use <code>**/*.tmp</code> to exclude temporary files and <code>**/.git</code> to exclude Git directories and their contents. Leave blank to archive all files. When filtering, exclude symbolic links and specify a file extension for ZIP and 7-Zip outputs. Existing entries are retained when appending. To filter a compressed TAR, create a new archive or enable replacement."
     },
     {
       "name": "includeRootFolder",
