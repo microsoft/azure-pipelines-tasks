@@ -240,6 +240,36 @@ describe('ArchiveFiles L0 Suite', function () {
     describe('Exclusion patterns', function () {
         const windows = process.platform === 'win32';
 
+        it('leaves both possible output files intact when a ZIP destination has no extension', function () {
+            this.timeout(10000);
+            const testDir = fs.mkdtempSync(path.join(__dirname, 'test_temp', 'dotless-output-'));
+            const root = path.join(testDir, 'project');
+            const archive = path.join(root, 'existing');
+            const inferredArchive = `${archive}.zip`;
+            try {
+                fs.mkdirSync(root);
+                fs.writeFileSync(archive, 'configured file');
+                fs.writeFileSync(inferredArchive, 'inferred file');
+                const env = {
+                    ...process.env,
+                    AGENT_TEMPDIRECTORY: testDir,
+                    INPUT_ROOTFOLDERORFILE: root,
+                    INPUT_ARCHIVETYPE: 'zip',
+                    INPUT_ARCHIVEFILE: archive,
+                    INPUT_INCLUDEROOTFOLDER: 'false',
+                    INPUT_REPLACEEXISTINGARCHIVE: 'true',
+                    INPUT_EXCLUDEPATTERNS: '**/*.tmp'
+                };
+                const result = spawnSync(process.execPath, [path.join(__dirname, '..', 'archivefiles.js')], { env, encoding: 'utf8' });
+                assert(result.stdout.includes('##vso[task.complete result=Failed;]'), result.stdout + result.stderr);
+                assert(result.stdout.includes('Exclusions require an explicit archive extension'));
+                assert.strictEqual(fs.readFileSync(archive, 'utf8'), 'configured file');
+                assert.strictEqual(fs.readFileSync(inferredArchive, 'utf8'), 'inferred file');
+            } finally {
+                fs.rmSync(testDir, { recursive: true, force: true });
+            }
+        });
+
         it('keeps an existing compressed TAR intact when a filtered append is requested', function () {
             this.timeout(10000);
             const testDir = fs.mkdtempSync(path.join(__dirname, 'test_temp', 'compressed-append-'));

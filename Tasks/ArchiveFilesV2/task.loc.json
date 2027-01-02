@@ -181,6 +181,7 @@
     "FilteredArchiveSymbolicLink": "ms-resource:loc.messages.FilteredArchiveSymbolicLink",
     "FilteredArchiveUnsupportedFileName": "ms-resource:loc.messages.FilteredArchiveUnsupportedFileName",
     "FilteredArchiveCannotAppendCompressedTar": "ms-resource:loc.messages.FilteredArchiveCannotAppendCompressedTar",
+    "FilteredArchiveRequiresExtension": "ms-resource:loc.messages.FilteredArchiveRequiresExtension",
     "MoreFiles": "ms-resource:loc.messages.MoreFiles"
   }
 }

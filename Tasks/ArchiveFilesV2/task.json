@@ -181,6 +181,7 @@
     "FilteredArchiveSymbolicLink": "Cannot archive symbolic link with exclusion patterns: %s. Exclude the link or archive a directory containing regular files.",
     "FilteredArchiveUnsupportedFileName": "The archive format cannot use an exclusion file list with a file name containing a line break or unsupported quote.",
     "FilteredArchiveCannotAppendCompressedTar": "Cannot append to a compressed TAR with exclusions. Choose a new archive file or enable replacement.",
+    "FilteredArchiveRequiresExtension": "Exclusions require an explicit archive extension for ZIP and 7-Zip. Enter the complete archive file name.",
     "MoreFiles": "... %d more ..."
   }
 }

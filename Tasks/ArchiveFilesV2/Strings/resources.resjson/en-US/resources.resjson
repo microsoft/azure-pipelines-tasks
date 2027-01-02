@@ -37,5 +37,6 @@
   "loc.messages.FilteredArchiveSymbolicLink": "Cannot archive symbolic link with exclusion patterns: %s. Exclude the link or archive a directory containing regular files.",
   "loc.messages.FilteredArchiveUnsupportedFileName": "The archive format cannot use an exclusion file list with a file name containing a line break or unsupported quote.",
   "loc.messages.FilteredArchiveCannotAppendCompressedTar": "Cannot append to a compressed TAR with exclusions. Choose a new archive file or enable replacement.",
+  "loc.messages.FilteredArchiveRequiresExtension": "Exclusions require an explicit archive extension for ZIP and 7-Zip. Enter the complete archive file name.",
   "loc.messages.MoreFiles": "... %d more ..."
 }

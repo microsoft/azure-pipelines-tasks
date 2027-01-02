@@ -451,6 +451,13 @@ async function doWork(): Promise<void> {
                     : rootFolderOrFile;
                 archiveFile = path.resolve(archiveCwd, archiveFile);
             }
+            // ZIP and 7-Zip may write to a different file than the one the task checks.
+            const archiveName = path.basename(archiveFile);
+            const usesSevenZip = win || (archiveType !== 'zip' && archiveType !== 'default' && archiveType !== 'tar');
+            if (((usesSevenZip || archiveType !== 'tar') && !archiveName.includes('.')) ||
+                (usesSevenZip && archiveName.endsWith('.'))) {
+                failTask(tl.loc('FilteredArchiveRequiresExtension'));
+            }
             // Compressed TAR tools cannot append safely, and 7-Zip can silently replace the contents.
             if (archiveType === 'tar' && !replaceExistingArchive && tl.exist(archiveFile) &&
                 tl.getInput('tarCompression', true) !== 'none') {
