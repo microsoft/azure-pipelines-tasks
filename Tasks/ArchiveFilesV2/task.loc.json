@@ -180,6 +180,7 @@
     "NoFilesAfterExclusions": "ms-resource:loc.messages.NoFilesAfterExclusions",
     "FilteredArchiveSymbolicLink": "ms-resource:loc.messages.FilteredArchiveSymbolicLink",
     "FilteredArchiveUnsupportedFileName": "ms-resource:loc.messages.FilteredArchiveUnsupportedFileName",
+    "FilteredArchiveCannotAppendCompressedTar": "ms-resource:loc.messages.FilteredArchiveCannotAppendCompressedTar",
     "MoreFiles": "ms-resource:loc.messages.MoreFiles"
   }
 }

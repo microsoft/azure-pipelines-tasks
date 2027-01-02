@@ -239,6 +239,68 @@ describe('ArchiveFiles L0 Suite', function () {
 
     describe('Exclusion patterns', function () {
         const windows = process.platform === 'win32';
+
+        it('keeps an existing compressed TAR intact when a filtered append is requested', function () {
+            this.timeout(10000);
+            const testDir = fs.mkdtempSync(path.join(__dirname, 'test_temp', 'compressed-append-'));
+            const root = path.join(testDir, 'project');
+            const archive = path.join(testDir, 'existing.tar.gz');
+            try {
+                fs.mkdirSync(root);
+                fs.writeFileSync(path.join(root, 'keep.txt'), 'kept');
+                const original = Buffer.from('original archive bytes');
+                fs.writeFileSync(archive, original);
+                const env = {
+                    ...process.env,
+                    AGENT_TEMPDIRECTORY: testDir,
+                    INPUT_ROOTFOLDERORFILE: root,
+                    INPUT_ARCHIVETYPE: 'tar',
+                    INPUT_TARCOMPRESSION: 'gz',
+                    INPUT_ARCHIVEFILE: archive,
+                    INPUT_INCLUDEROOTFOLDER: 'false',
+                    INPUT_REPLACEEXISTINGARCHIVE: 'false',
+                    INPUT_EXCLUDEPATTERNS: '**/*.tmp'
+                };
+                const result = spawnSync(process.execPath, [path.join(__dirname, '..', 'archivefiles.js')], { env, encoding: 'utf8' });
+                assert(result.stdout.includes('##vso[task.complete result=Failed;]'), result.stdout + result.stderr);
+                assert(result.stdout.includes('Cannot append to a compressed TAR'));
+                assert.deepStrictEqual(fs.readFileSync(archive), original);
+            } finally {
+                fs.rmSync(testDir, { recursive: true, force: true });
+            }
+        });
+
+        if (!windows) {
+            it('excludes the existing output even when its parent is accessed through an alias', function () {
+                this.timeout(10000);
+                const testDir = fs.mkdtempSync(path.join(__dirname, 'test_temp', 'alias-'));
+                const root = path.join(testDir, 'project');
+                const alias = path.join(testDir, 'alias');
+                const archive = path.join(alias, 'existing.zip');
+                try {
+                    fs.mkdirSync(root);
+                    fs.symlinkSync(root, alias, 'dir');
+                    fs.writeFileSync(path.join(root, 'keep.txt'), 'kept');
+                    fs.writeFileSync(archive, 'old archive bytes');
+                    const env = {
+                        ...process.env,
+                        AGENT_TEMPDIRECTORY: testDir,
+                        INPUT_ROOTFOLDERORFILE: root,
+                        INPUT_ARCHIVETYPE: 'zip',
+                        INPUT_ARCHIVEFILE: archive,
+                        INPUT_INCLUDEROOTFOLDER: 'false',
+                        INPUT_REPLACEEXISTINGARCHIVE: 'true',
+                        INPUT_EXCLUDEPATTERNS: '**/*.tmp'
+                    };
+                    const result = spawnSync(process.execPath, [path.join(__dirname, '..', 'archivefiles.js')], { env, encoding: 'utf8' });
+                    assert(result.stdout.includes('##vso[task.complete result=Succeeded;]'), result.stdout + result.stderr);
+                    const listing = execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8' });
+                    assert.deepStrictEqual(listing.trimEnd().split('\n'), ['keep.txt']);
+                } finally {
+                    fs.rmSync(testDir, { recursive: true, force: true });
+                }
+            });
+        }
         for (const includeRootFolder of [true, false]) {
             it(`excludes files and subtrees from ZIP (includeRootFolder: ${includeRootFolder})`, function () {
                 this.timeout(10000);

@@ -63,6 +63,14 @@ function findFiles(): string[] {
 function findFilteredFiles(): string[] {
     const sourceInfo = fs.lstatSync(rootFolderOrFile);
     const outputPath = path.resolve(archiveFile);
+    // Resolve the existing output's spelling and parent aliases without following output symlinks.
+    const sourcePath = sourceInfo.isSymbolicLink() ? undefined : fs.realpathSync.native(rootFolderOrFile);
+    const existingOutput = fs.existsSync(outputPath) && !fs.lstatSync(outputPath).isSymbolicLink()
+        ? fs.realpathSync.native(outputPath)
+        : undefined;
+    function samePath(left: string, right: string): boolean {
+        return win ? left.toLowerCase() === right.toLowerCase() : left === right;
+    }
     const entries: string[] = [];
     const directories = new Map<string, number>();
     const links = new Set<string>();
@@ -70,7 +78,9 @@ function findFilteredFiles(): string[] {
     function collect(fullPath: string, relativePath: string, isDirectory: boolean, isLink: boolean) {
         const matchPath = './' + relativePath;
         const absolute = path.resolve(fullPath);
-        const isOutput = win ? absolute.toLowerCase() === outputPath.toLowerCase() : absolute === outputPath;
+        const canonical = sourceInfo.isDirectory() ? path.join(sourcePath, relativePath) : sourcePath;
+        const isOutput = samePath(absolute, outputPath) ||
+            (existingOutput !== undefined && canonical !== undefined && samePath(canonical, existingOutput));
         if (relativePath && !isOutput) {
             entries.push(matchPath);
             if (isLink) {
@@ -145,7 +155,13 @@ function withFileList(contents: string, useFile: (file: string) => void): void {
         fs.writeFileSync(file, contents, { encoding: 'utf8' });
         useFile(file);
     } finally {
-        fs.rmSync(directory, { recursive: true, force: true });
+        try {
+            if (fs.existsSync(file)) {
+                fs.unlinkSync(file);
+            }
+        } finally {
+            fs.rmdirSync(directory);
+        }
     }
 }
 
@@ -386,11 +402,11 @@ async function createArchive(files: string[], filtered: boolean): Promise<void> 
                     } else if (tarCompression == 'bz2') {
                         sevenZipCompressionFlag = 'bzip2';
                     }
-                    sevenZipArchive(archiveFile, sevenZipCompressionFlag, [tarFile]);
+                    sevenZipArchive(archiveFile, sevenZipCompressionFlag, [tarFile], filtered);
                 } finally {
                     // delete the tar file if we created it.
                     if (tempDir) {
-                        fs.rmSync(tempDir, { recursive: true, force: true });
+                        tl.rmRF(tempDir);
                     } else if (!tarExists) {
                         tl.rmRF(tarFile);
                     }
@@ -426,6 +442,21 @@ async function doWork(): Promise<void> {
         tl.setResourcePath(path.join( __dirname, 'task.json'));
 
         const filtered = excludePatterns.length > 0;
+        if (filtered) {
+            // Resolve relative destinations the same way as the archive tools.
+            if (!path.isAbsolute(archiveFile)) {
+                const sourceInfo = fs.lstatSync(rootFolderOrFile);
+                const archiveCwd = includeRootFolder || !sourceInfo.isDirectory()
+                    ? path.dirname(rootFolderOrFile)
+                    : rootFolderOrFile;
+                archiveFile = path.resolve(archiveCwd, archiveFile);
+            }
+            // Compressed TAR tools cannot append safely, and 7-Zip can silently replace the contents.
+            if (archiveType === 'tar' && !replaceExistingArchive && tl.exist(archiveFile) &&
+                tl.getInput('tarCompression', true) !== 'none') {
+                failTask(tl.loc('FilteredArchiveCannotAppendCompressedTar'));
+            }
+        }
         const selectedFiles = filtered ? findFilteredFiles() : undefined;
         if (filtered && (win || archiveType !== 'tar')) {
             // ZIP and 7-Zip name lists are line-delimited; 7-Zip also uses double quotes.
